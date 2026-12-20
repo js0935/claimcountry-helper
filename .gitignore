@@ -1,0 +1,9 @@
+node_modules/
+main.js
+lib.js
+*.log
+*.py
+scan*.txt
+v*json.txt
+v*parts.txt
+v*b64.txt

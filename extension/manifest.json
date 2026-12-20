@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Claim Your Country 點擊助手",
+  "version": "7.2",
+  "description": "自動點擊 + 配額顯示 + 自動切換目標 + 外星人模式（v7.2）",
+  "content_scripts": [
+    {
+      "matches": ["https://claimcountry.world/*", "https://www.claimcountry.world/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ]
+}
