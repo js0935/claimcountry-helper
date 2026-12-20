@@ -73,6 +73,11 @@ ok('Q15 _locales zh_TW/en 存在', fs.existsSync(path.join(root, 'extension/_loc
 ok('Q14 options 頁存在', fs.existsSync(path.join(root, 'extension/options.html')) && fs.existsSync(path.join(root, 'extension/options.js')) && manifest.options_page === 'options.html');
 ok('Q12 mock 測試頁存在', fs.existsSync(path.join(root, 'tests/mock.html')));
 ok('Q18 webhook 按鈕存在', user.includes('cc-h-hook') && user.includes('S.webhook'));
+ok('Q20 多語系補齊', ['nl', 'vi', 'th', 'id', 'uk', 'hi'].every(l => user.includes("LANG.startsWith('" + l + "')")));
+ok('Q23 排程', user.includes('cc-h-sched') && user.includes('function inSchedule'));
+ok('Q24 手機 UX CSS', user.includes('@media(max-width:360px)'));
+ok('Q25 一鍵回報', user.includes('cc-h-report') && user.includes('issues/new'));
+ok('Q29 統計頁', user.includes('cc-h-stats') && user.includes('function showStats'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));

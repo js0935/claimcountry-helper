@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      7.8
+// @version      7.9
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -37,6 +37,12 @@
     if (LANG.startsWith('pl')) return { title: '🎯 Pomocnik klikania v7', start: 'Start', stop: 'Stop', my: 'Mój kraj', statusInit: 'F4 aby zacząć', quotaWait: 'Limit: czekam…', quotaPre: 'Zostało ', quotaCap: ' / limit ', quotaBlocked: ' · ⛔zablokowane', quotaRefill: ' · uzupełnienie ', sent: 'wysłano ', accepted: ' · zaliczono ', times: '', autoJoin: 'Auto-pomoc', autoSwitch: 'Auto-przełączanie', autoNext: 'Następny kraj', humanRest: 'Odpoczynek', autoVote: 'Auto-głos', notify: 'Powiadomienia', rest: 'Odpoczynek…', protected: 'Chroniony…', waitPanel: 'Czekam na panel…', tooFast: 'Za szybko — 10s…', quotaOut: 'Kliknięcia skończone', noBtn: 'Brak przycisku', restDone: 'Koniec odpoczynku' };
     if (LANG.startsWith('tr')) return { title: '🎯 Tıklama Yardımcısı v7', start: 'Başlat', stop: 'Durdur', my: 'Ülkem', statusInit: 'Başlamak için F4', quotaWait: 'Kota: bekleniyor…', quotaPre: 'Kalan ', quotaCap: ' / sınır ', quotaBlocked: ' · ⛔engelli', quotaRefill: ' · yenileme ', sent: 'gönderilen ', accepted: ' · sayılan ', times: '', autoJoin: 'Oto-yardım', autoSwitch: 'Oto-geçiş', autoNext: 'Sonraki ülke', humanRest: 'Dinlenme', autoVote: 'Oto-oy', notify: 'Bildirim', rest: 'Dinlenme…', protected: 'Korumalı…', waitPanel: 'Panel bekleniyor…', tooFast: 'Çok hızlı — 10sn…', quotaOut: 'Tıklama bitti', noBtn: 'Buton yok', restDone: 'Dinlenme bitti' };
     if (LANG.startsWith('it')) return { title: '🎯 Aiuto-clic v7', start: 'Avvia', stop: 'Ferma', my: 'Il mio paese', statusInit: 'F4 per iniziare', quotaWait: 'Quota: attesa…', quotaPre: 'Rimasti ', quotaCap: ' / limite ', quotaBlocked: ' · ⛔bloccato', quotaRefill: ' · ricarica ', sent: 'inviati ', accepted: ' · contati ', times: '', autoJoin: 'Auto-aiuto', autoSwitch: 'Auto-cambio', autoNext: 'Prossimo paese', humanRest: 'Riposo', autoVote: 'Auto-voto', notify: 'Notifiche', rest: 'Riposo…', protected: 'Protetto…', waitPanel: 'Attesa pannello…', tooFast: 'Troppo veloce — 10s…', quotaOut: 'Clic esauriti', noBtn: 'Pulsante non trovato', restDone: 'Riposo finito' };
+    if (LANG.startsWith('nl')) return { title: '🎯 Klik-hulp v7', start: 'Start', stop: 'Stop', my: 'Mijn land', statusInit: 'F4 om te starten', quotaWait: 'Quota: wachten…', quotaPre: 'Over ', quotaCap: ' / max ', quotaBlocked: ' · ⛔geblokkeerd', quotaRefill: ' · aanvullen ', sent: 'verzonden ', accepted: ' · geteld ', times: '', autoJoin: 'Auto-hulp', autoSwitch: 'Auto-wissel', autoNext: 'Volgend land', humanRest: 'Pauze', autoVote: 'Auto-stem', notify: 'Melding', rest: 'Pauze…', protected: 'Beschermd…', waitPanel: 'Wachten op paneel…', tooFast: 'Te snel — 10s…', quotaOut: 'Kliks op', noBtn: 'Knop niet gevonden', restDone: 'Pauze voorbij' };
+    if (LANG.startsWith('vi')) return { title: '🎯 Trợ lý click v7', start: 'Bắt đầu', stop: 'Dừng', my: 'Quốc gia của tôi', statusInit: 'F4 để bắt đầu', quotaWait: 'Hạn mức: chờ…', quotaPre: 'Còn ', quotaCap: ' / giới hạn ', quotaBlocked: ' · ⛔bị chặn', quotaRefill: ' · nạp ', sent: 'đã gửi ', accepted: ' · tính ', times: '', autoJoin: 'Tự tham gia', autoSwitch: 'Tự chuyển', autoNext: 'Nước kế tiếp', humanRest: 'Nghỉ', autoVote: 'Tự bỏ phiếu', notify: 'Thông báo', rest: 'Đang nghỉ…', protected: 'Được bảo vệ…', waitPanel: 'Chờ bảng…', tooFast: 'Quá nhanh — 10s…', quotaOut: 'Hết lượt', noBtn: 'Không thấy nút', restDone: 'Hết nghỉ' };
+    if (LANG.startsWith('th')) return { title: '🎯 ตัวช่วยคลิก v7', start: 'เริ่ม', stop: 'หยุด', my: 'ประเทศของฉัน', statusInit: 'กด F4 เพื่อเริ่ม', quotaWait: 'โควตา: รอ…', quotaPre: 'เหลือ ', quotaCap: ' / สูงสุด ', quotaBlocked: ' · ⛔ถูกบล็อก', quotaRefill: ' · เติม ', sent: 'ส่งแล้ว ', accepted: ' · นับ ', times: '', autoJoin: 'ช่วยอัตโนมัติ', autoSwitch: 'สลับอัตโนมัติ', autoNext: 'ประเทศถัดไป', humanRest: 'พัก', autoVote: 'โหวตอัตโนมัติ', notify: 'แจ้งเตือน', rest: 'กำลังพัก…', protected: 'ถูกป้องกัน…', waitPanel: 'รอแผง…', tooFast: 'เร็วเกิน — 10วิ…', quotaOut: 'คลิกหมด', noBtn: 'ไม่พบปุ่ม', restDone: 'พักเสร็จ' };
+    if (LANG.startsWith('id')) return { title: '🎯 Asisten klik v7', start: 'Mulai', stop: 'Berhenti', my: 'Negara saya', statusInit: 'Tekan F4 untuk mulai', quotaWait: 'Kuota: menunggu…', quotaPre: 'Sisa ', quotaCap: ' / batas ', quotaBlocked: ' · ⛔diblokir', quotaRefill: ' · isi ulang ', sent: 'terkirim ', accepted: ' · dihitung ', times: '', autoJoin: 'Bantu otomatis', autoSwitch: 'Ganti otomatis', autoNext: 'Negara berikutnya', humanRest: 'Istirahat', autoVote: 'Vote otomatis', notify: 'Notifikasi', rest: 'Istirahat…', protected: 'Dilindungi…', waitPanel: 'Menunggu panel…', tooFast: 'Terlalu cepat — 10d…', quotaOut: 'Klik habis', noBtn: 'Tombol tidak ada', restDone: 'Istirahat selesai' };
+    if (LANG.startsWith('uk')) return { title: '🎯 Помічник кліків v7', start: 'Старт', stop: 'Стоп', my: 'Моя країна', statusInit: 'F4 — старт', quotaWait: 'Квота: очікування…', quotaPre: 'Залишилось ', quotaCap: ' / ліміт ', quotaBlocked: ' · ⛔заблоковано', quotaRefill: ' · поповнення ', sent: 'надіслано ', accepted: ' · зараховано ', times: '', autoJoin: 'Авто-допомога', autoSwitch: 'Авто-ціль', autoNext: 'Наступна країна', humanRest: 'Відпочинок', autoVote: 'Авто-голос', notify: 'Сповіщення', rest: 'Відпочинок…', protected: 'Захист…', waitPanel: 'Очікування панелі…', tooFast: 'Занадто швидко — 10с…', quotaOut: 'Кліки закінчились', noBtn: 'Кнопку не знайдено', restDone: 'Відпочинок завершено' };
+    if (LANG.startsWith('hi')) return { title: '🎯 क्लिक सहायक v7', start: 'शुरू', stop: 'रोकें', my: 'मेरा देश', statusInit: 'शुरू करने के लिए F4', quotaWait: 'कोटा: प्रतीक्षा…', quotaPre: 'शेष ', quotaCap: ' / सीमा ', quotaBlocked: ' · ⛔अवरुद्ध', quotaRefill: ' · रिफिल ', sent: 'भेजा ', accepted: ' · गिना ', times: '', autoJoin: 'ऑटो-सहायता', autoSwitch: 'ऑटो-स्विच', autoNext: 'अगला देश', humanRest: 'विश्राम', autoVote: 'ऑटो वोट', notify: 'सूचना', rest: 'विश्राम…', protected: 'सुरक्षित…', waitPanel: 'पैनल की प्रतीक्षा…', tooFast: 'बहुत तेज़ — 10से…', quotaOut: 'क्लिक खत्म', noBtn: 'बटन नहीं मिला', restDone: 'विश्राम समाप्त' };
     if (LANG.startsWith('zh')) return { title: '🎯 點擊助手 v6', start: '開始', stop: '停止', my: '我的國家', statusInit: '按 F4 開始', quotaWait: '配額：等待狀態…', quotaPre: '配額：剩 ', quotaCap: ' / 上限 ', quotaBlocked: ' · ⛔不可點', quotaRefill: ' · 補充 ', sent: '已送 ', accepted: ' · 計入 ', times: ' 次', autoJoin: '自動加入求助', autoSwitch: '自動切換目標', autoNext: '自動選下一國', humanRest: '人味休息', autoVote: '自動投票', notify: '通知', rest: '人味休息中…', protected: '目標受保護，切換中…', waitPanel: '等國家面板出現…', tooFast: '系統警告太快，等 10 秒…', quotaOut: '點擊已用完，已停止', noBtn: '找不到按鈕（遊戲可能改版）', restDone: '休息結束' };
     return { title: '🎯 CC Helper v6', start: 'Start', stop: 'Stop', my: 'My country', statusInit: 'Press F4 to start', quotaWait: 'Quota: waiting…', quotaPre: 'Quota: ', quotaCap: ' / cap ', quotaBlocked: ' · ⛔blocked', quotaRefill: ' · refill ', sent: 'sent ', accepted: ' · counted ', times: '', autoJoin: 'Auto-join help', autoSwitch: 'Auto-switch', autoNext: 'Auto next country', humanRest: 'Human rest', autoVote: 'Auto vote', notify: 'Notify', rest: 'Resting…', protected: 'Protected, switching…', waitPanel: 'Waiting for panel…', tooFast: 'Too fast — wait 10s…', quotaOut: 'Out of clicks', noBtn: 'Button not found', restDone: 'Rest over' };
   })();
@@ -59,9 +65,9 @@
     keys: store.get('keys', { toggle: 'F4', pause: 'F8', join: 'F9' }),
     instId: Math.random().toString(36).slice(2), banNotified: '', lastHref: location.href, targetAt: 0,
     protectUntil: 0, why: '', hourlyKey: '', alienSeen: false, bc: null,
-    webhook: store.get('webhook', ''),
+    webhook: store.get('webhook', ''), schedule: store.get('schedule', ''),
   };
-  const VERSION = '7.8';
+  const VERSION = '7.9';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -178,7 +184,7 @@
 
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
-  stl.textContent = '#cc-helper-ui{max-width:92vw}#cc-helper-ui button{min-height:26px}@media(max-width:480px){#cc-helper-ui{width:min(92vw,300px);font-size:14px}#cc-helper-ui button{min-height:34px}}';
+  stl.textContent = '#cc-helper-ui{max-width:92vw}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:54px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
   document.documentElement.appendChild(stl);
 
   const ui = document.createElement('div');
@@ -218,6 +224,7 @@
     cb('cc-h-alienpause', S.alienPause) + '外星人期間暫停一般點擊</label>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button></div>' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
     '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:70px;overflow:hidden"></div>' +
     '</div>';
@@ -425,6 +432,48 @@
     log(S.webhook ? 'Q18 Webhook 已設定' : 'Q18 Webhook 已關閉');
   }
   $('cc-h-hook').onclick = editWebhook;
+
+  // ── Q23 時段排程 ───────────────────────────────────
+  function editSchedule() {
+    let s = null;
+    try { s = prompt('排程時段（HH:MM-HH:MM，例 09:00-23:00，留空=不限）', S.schedule || ''); } catch (e) {}
+    if (s === null) return;
+    S.schedule = s.trim(); store.set('schedule', S.schedule);
+    log(S.schedule ? 'Q23 排程 → ' + S.schedule : 'Q23 排程已關閉');
+  }
+  $('cc-h-sched').onclick = editSchedule;
+  function inSchedule() {
+    if (!S.schedule) return true;
+    const m = S.schedule.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+    if (!m) return true;
+    const now = new Date(); const cur = now.getHours() * 60 + now.getMinutes();
+    const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+    return a <= b ? (cur >= a && cur < b) : (cur >= a || cur < b);
+  }
+
+  // ── Q29 統計表 ─────────────────────────────────────
+  function showStats() {
+    const hist = store.get('hist', []) || [];
+    const lines = ['每小時歷史（最多 12 筆）'];
+    for (const h of hist) lines.push('  ' + h.h + '  ' + h.n);
+    lines.push('');
+    lines.push('目前：已送 ' + S.sent + ' / 計入 ' + S.accepted + ' (' + (S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0) + '%)');
+    lines.push('小時 ' + S.hourly.n + '/150 · 每日 ' + S.daily.n + '/500');
+    const text = lines.join('\n');
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    try { prompt('統計（已複製）', text); } catch (e) {}
+  }
+  $('cc-h-stats').onclick = showStats;
+
+  // ── Q25 一鍵回報 issue ─────────────────────────────
+  function reportIssue() {
+    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, why: S.why, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent }, log: S.log.slice(-15) };
+    const body = '```json\n' + JSON.stringify(d, null, 1) + '\n```\n\n（請描述發生什麼事）';
+    const url = 'https://github.com/js0935/claimcountry-helper/issues/new?title=' + encodeURIComponent('[bug] ') + '&body=' + encodeURIComponent(body);
+    try { window.open(url, '_blank'); } catch (e) {}
+    log('Q25 已開啟 issue 草稿');
+  }
+  $('cc-h-report').onclick = reportIssue;
 
   // ── P15 每小時歷史圖表 ─────────────────────────────
   function histAdd(n) {
@@ -760,6 +809,8 @@
     if (turnstile()) { S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat(); S.timer = WT.later(loop, 1500); return; }
     if (S.tooFastUntil && now < S.tooFastUntil) { S.paused = true; S.pauseReason = 'fast'; status(T.tooFast + ' ' + Math.ceil((S.tooFastUntil - now) / 1000) + 's'); S.timer = WT.later(loop, 1000); return; }
     S.paused = false; S.pauseReason = '';
+    // Q23 時段排程
+    if (!inSchedule()) { status('排程外（' + S.schedule + '）'); stat(); S.timer = WT.later(loop, 30000); return; }
     // P18 外星人入侵模式
     if (S.alienMode) {
       if (alienActive()) {
