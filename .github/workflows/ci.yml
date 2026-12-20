@@ -21,7 +21,9 @@ jobs:
           node --check cc-helper.user.js
           node --check extension/content.js
           node --check extension/background.js
+          node --check extension/options.js
           node --check tests/static-check.js
+          node --check tests/dom-test.js
           node --check tests/smoke-test.js
 
       - name: Manifest JSON
@@ -29,3 +31,9 @@ jobs:
 
       - name: Static checks
         run: node tests/static-check.js
+
+      - name: Install dev deps (jsdom)
+        run: npm ci --no-audit --no-fund
+
+      - name: DOM end-to-end test (mock page)
+        run: node tests/dom-test.js

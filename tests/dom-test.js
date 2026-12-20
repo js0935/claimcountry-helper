@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+// Q22 / V2：用 jsdom 在本地 mock 頁跑端到端測試（不需要真站、不需要瀏覽器）
+// node tests/dom-test.js
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'tests', 'mock.html'), 'utf8');
+const src = fs.readFileSync(path.join(root, 'cc-helper.user.js'), 'utf8');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const R = [];
+const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
+
+(async () => {
+  const dom = new JSDOM(html, {
+    runScripts: 'dangerously',
+    url: 'https://claimcountry.world/',
+    pretendToBeVisual: true,
+  });
+  const w = dom.window;
+  const d = w.document;
+  w.PointerEvent = w.MouseEvent; // jsdom 沒有 PointerEvent
+
+  // jsdom 沒有版面：補上 offsetParent / getBoundingClientRect 讓助手看得到按鈕
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w.document.body; } });
+  w.HTMLElement.prototype.getBoundingClientRect = function () {
+    return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+  };
+
+  // 注入 userscript
+  w.eval(src);
+
+  const $ = id => d.getElementById(id);
+  const logText = () => $('log').textContent;
+  const goBtn = () => $('cc-h-go');
+
+  ok('面板建立', !!$('cc-helper-ui'));
+  ok('標題顯示版本 v7', /v7\.\d+$/.test(($('cc-h-head')?.querySelector('b')?.textContent || '').trim()));
+  ok('14 個開關', ['cc-h-join', 'cc-h-switch', 'cc-h-next', 'cc-h-rest', 'cc-h-vote', 'cc-h-notify', 'cc-h-rotate', 'cc-h-attack', 'cc-h-ally', 'cc-h-chat', 'cc-h-allyapply', 'cc-h-allyassist', 'cc-h-alien', 'cc-h-alienpause'].every(id => !!$(id)));
+  ok('按鈕列（P1/P8/P9/P13/P14/Q18）', ['cc-h-reset', 'cc-h-logall', 'cc-h-backup', 'cc-h-selftest', 'cc-h-diag', 'cc-h-hook'].every(id => !!$(id)));
+  ok('網站連結 🌐', $('cc-h-site')?.getAttribute('href') === 'https://claimcountry.world/');
+
+  // P1 重置
+  $('cc-h-reset').click();
+  ok('P1 重置 → hourly 0', JSON.parse(w.localStorage.getItem('c c h:hourly')).n === 0);
+
+  // 開始 → 應該對 button.claim 送 pointerdown
+  goBtn().click();
+  await sleep(1600);
+  const clickedClaim = (logText().match(/claim pointerdown/g) || []).length;
+  ok('開始後有送出 claim pointerdown（' + clickedClaim + ' 次）', clickedClaim > 0);
+  goBtn().click();
+  await sleep(300);
+  ok('停止後按鈕文字回到開始', /^(開始|Start)$/.test(goBtn().textContent.trim()));
+
+  // P18 外星人模式
+  $('alienBtn').click(); // 開 overlay
+  await sleep(100);
+  goBtn().click();
+  await sleep(1600);
+  const shipClicks = (logText().match(/ship pointerdown/g) || []).length;
+  ok('P18 外星人：對母艦送出 pointerdown（' + shipClicks + ' 次）', shipClicks > 0);
+  ok('P18 狀態列顯示外星人模式', /外星人模式/.test($('cc-h-status').textContent));
+  goBtn().click();
+  await sleep(200);
+  $('alienBtn').click(); // 關 overlay
+
+  // Q6 保護倒數（45s → 原地等）
+  $('modeBtn').click(); // → 受保護 45s後可進攻
+  await sleep(100);
+  goBtn().click();
+  await sleep(900);
+  ok('Q6 保護倒數 → 狀態顯示保護中', /保護中/.test($('cc-h-status').textContent));
+  goBtn().click();
+  await sleep(200);
+
+  // P17 不是目標 → 點 .target-mark
+  $('modeBtn').click(); // → 不是目標
+  await sleep(100);
+  goBtn().click();
+  await sleep(1500);
+  ok('P17 不是目標 → 點目標標記', /target-mark clicked/.test(logText()));
+  goBtn().click();
+  await sleep(200);
+
+  // 自測按鈕
+  $('cc-h-selftest').click();
+  await sleep(200);
+  ok('P13 自測 8/8', /8\/8 PASS/.test(w.localStorage.getItem('c c h:log') || ''));
+
+  const pass = R.filter(x => x.startsWith('PASS')).length;
+  const total = R.length;
+  R.push('---- ' + pass + '/' + total + ' PASS ----');
+  console.log(R.join('\n'));
+  w.close();
+  process.exit(pass === total ? 0 : 1);
+})().catch(e => {
+  console.error('dom-test crashed:', e);
+  process.exit(1);
+});
