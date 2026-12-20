@@ -56,8 +56,17 @@ const needles = [
   ['cc-h-hist', 'P15 歷史圖'],
   ['const SCHEMA = 2;', 'schema 2 遷移'],
   ["T.title = T.title.replace(", 'v7.6 標題動態版本'],
+  ['@updateURL', 'Q3 自動更新 URL'],
+  ['BroadcastChannel', 'Q5 多分頁同步'],
+  ['waitMs', 'Q6 保護倒數解析'],
+  ['Q7 配額預測', 'Q7 配額預測'],
+  ['S.why', 'Q8 失敗原因'],
+  ['Q9 整點重置', 'Q9 事件提醒'],
+  ['raw.settings', 'Q4 備份還原'],
 ];
 for (const [needle, label] of needles) ok(label + ' 存在', user.includes(needle));
+ok('Q2 右鍵選單（background.js）', read('extension/background.js').includes('contextMenus'));
+ok('manifest 有 contextMenus 權限', Array.isArray(manifest.permissions) && manifest.permissions.includes('contextMenus'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
