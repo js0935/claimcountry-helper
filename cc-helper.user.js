@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      8.0
+// @version      8.1
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -66,8 +66,9 @@
     instId: Math.random().toString(36).slice(2), banNotified: '', lastHref: location.href, targetAt: 0,
     protectUntil: 0, why: '', hourlyKey: '', alienSeen: false, bc: null,
     webhook: store.get('webhook', ''), schedule: store.get('schedule', ''), scoreMode: store.get('scoreMode', false),
+    stealth: store.get('stealth', false), alienHist: store.get('alienHist', []) || [], healthLogged: 0,
   };
-  const VERSION = '8.0';
+  const VERSION = '8.1';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -112,7 +113,8 @@
   function log(msg) { S.log.push(new Date().toLocaleTimeString() + ' ' + msg); if (S.log.length > 60) S.log.shift(); renderLog(); saveLog(); }
   function saveStats() { store.set('stats', { sent: S.sent, accepted: S.accepted }); }
   function notify(title, body) {
-    if (!S.notify) return;
+    if (!S.notify || S.stealth) return;
+    try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
     try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
     // Q18 Webhook 推播
@@ -223,6 +225,7 @@
     cb('cc-h-alien', S.alienMode) + '外星人模式</label>' +
     cb('cc-h-alienpause', S.alienPause) + '外星人期間暫停一般點擊</label>' +
     cb('cc-h-score', S.scoreMode) + '權重選國（Q28）</label>' +
+    cb('cc-h-stealth', S.stealth) + '低調模式（半透明/靜音）</label>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button></div>' +
@@ -307,11 +310,15 @@
   bindToggle('cc-h-chat', 'autoChat'); bindToggle('cc-h-allyapply', 'autoAllyApply'); bindToggle('cc-h-allyassist', 'allyAssist');
   bindToggle('cc-h-alien', 'alienMode'); bindToggle('cc-h-alienpause', 'alienPause');
   bindToggle('cc-h-score', 'scoreMode');
+  bindToggle('cc-h-stealth', 'stealth');
+  function applyStealth() { try { ui.style.opacity = S.stealth ? '0.35' : '1'; mini.style.opacity = S.stealth ? '0.5' : '1'; } catch (e) {} }
+  $('cc-h-stealth').onchange = () => { S.stealth = $('cc-h-stealth').checked; store.set('stealth', S.stealth); applyStealth(); };
+  applyStealth();
   $('cc-h-cps').oninput = e => { S.cps = +e.target.value; $('cc-h-cpsv').textContent = S.cps; store.set('cps', S.cps); };
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -461,6 +468,14 @@
     lines.push('');
     lines.push('目前：已送 ' + S.sent + ' / 計入 ' + S.accepted + ' (' + (S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0) + '%)');
     lines.push('小時 ' + S.hourly.n + '/150 · 每日 ' + S.daily.n + '/500');
+    // W3 外星人週期統計
+    const ah = S.alienHist || [];
+    if (ah.length >= 2) {
+      const gaps = []; for (let i = 1; i < ah.length; i++) gaps.push(ah[i] - ah[i - 1]);
+      const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+      lines.push('');
+      lines.push('外星人入侵 ' + ah.length + ' 次，平均間隔 ' + Math.round(avg / 60000) + ' 分，下次約 ' + new Date(ah[ah.length - 1] + avg).toLocaleTimeString());
+    }
     const text = lines.join('\n');
     try { navigator.clipboard.writeText(text); } catch (e) {}
     try { prompt('統計（已複製）', text); } catch (e) {}
@@ -477,25 +492,50 @@
   }
   $('cc-h-report').onclick = reportIssue;
 
-  // ── P15 每小時歷史圖表 ─────────────────────────────
+  // ── P15 每小時歷史圖（W4 月輪轉 + W11 SVG 折線）────────
   function histAdd(n) {
     try {
       const now = new Date();
-      const key = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate() + ' ' + now.getHours();
-      const hist = store.get('hist', []) || [];
+      const monthKey = now.getFullYear() + '-' + (now.getMonth() + 1);
+      const key = monthKey + '-' + now.getDate() + ' ' + now.getHours();
+      const curMonth = store.get('histMonth', monthKey);
+      let hist = store.get('hist', []) || [];
+      if (curMonth !== monthKey) {
+        if (hist.length) {
+          const months = store.get('histMonths', {}) || {};
+          months[curMonth] = hist;
+          const keys = Object.keys(months).sort();
+          while (keys.length > 12) delete months[keys.shift()];
+          store.set('histMonths', months);
+        }
+        hist = [];
+        store.set('histMonth', monthKey);
+        store.set('hist', hist);
+      }
       let e = hist.find(x => x.h === key);
       if (!e) { e = { h: key, n: 0 }; hist.push(e); }
       e.n += n;
-      while (hist.length > 12) hist.shift();
+      while (hist.length > 48) hist.shift();
       store.set('hist', hist);
       renderHist();
     } catch (e) {}
   }
   function renderHist() {
     const el = $('cc-h-hist'); if (!el) return;
-    const hist = store.get('hist', []) || [];
+    const hist = (store.get('hist', []) || []).slice(-12);
+    if (!hist.length) { el.innerHTML = ''; return; }
     const max = Math.max(1, ...hist.map(x => x.n));
-    el.innerHTML = hist.slice(-8).map(x => '<span title="' + x.h + ' ' + x.n + '" style="display:inline-block;width:10px;height:' + Math.max(2, Math.round(x.n / max * 26)) + 'px;background:#3a6;border-radius:1px"></span>').join('');
+    const w = 200, h = 26;
+    const pt = (x, i) => {
+      const px = hist.length === 1 ? w / 2 : (i / (hist.length - 1)) * w;
+      const py = h - (x.n / max) * (h - 3) - 1.5;
+      return [px.toFixed(1), py.toFixed(1)];
+    };
+    const pts = hist.map((x, i) => pt(x, i).join(',')).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+      '<polyline fill="none" stroke="#3a6" stroke-width="1.5" points="' + pts + '"></polyline>' +
+      hist.map((x, i) => { const p = pt(x, i); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.6" fill="#6f9"><title>' + x.h + ' ' + x.n + '</title></circle>'; }).join('') +
+      '</svg>';
   }
 
   // ── P11 主題跟隨（亮/暗）───────────────────────────
@@ -524,12 +564,24 @@
     else if (e.key === S.keys.join) { e.preventDefault(); S.autoJoin = !S.autoJoin; $('cc-h-join').checked = S.autoJoin; store.set('autoJoin', S.autoJoin); log('autoJoin=' + S.autoJoin); }
   }, true);
 
-  // ── N1 選擇器備援 ──────────────────────────────────
+  // ── N1 選擇器備援（W2：優先 class／aria-label，其次文字）──
   function findClaimBtn() {
     let b = document.querySelector('button.claim');
     if (b && b.offsetParent !== null) return b;
+    b = [...document.querySelectorAll('button[class*="claim" i], button[aria-label*="claim" i], button[data-action*="claim" i]')].find(x => x.offsetParent !== null);
+    if (b) return b;
     b = [...document.querySelectorAll('button')].find(x => x.offsetParent !== null && /^(防守|佔領|解放|攻擊|defend|claim|liberate|attack)/i.test((x.textContent || '').trim()));
     return b || null;
+  }
+
+  // ── W1 選擇器健康檢查 ──────────────────────────────
+  function healthCheck() {
+    try {
+      const cands = [...document.querySelectorAll('button')].filter(x => x.offsetParent !== null)
+        .map(x => (x.className || '(no-class)') + '|' + (x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24))
+        .slice(0, 8);
+      log('W1 找不到 claim 按鈕，候選: ' + cands.join(' ; '));
+    } catch (e) {}
   }
   // P17：目標國導向（地圖上的 .target-mark）
   function goToTarget() {
@@ -856,6 +908,7 @@
     const stt = claimState();
     if (!stt.exists) {
       if (!S.noBtnSince) S.noBtnSince = Date.now();
+      if (Date.now() - S.noBtnSince > 3000 && Date.now() - S.healthLogged > 15000) { S.healthLogged = Date.now(); healthCheck(); }
       if (Date.now() - S.noBtnSince > 60000) { stop(); status(T.noBtn, true); log('M13 無按鈕 60s → 暫停'); notify('Claim Your Country', T.noBtn); return; }
       if (Date.now() - S.openAt > 5000) { S.openAt = Date.now(); openMyCountry(); }
       status(T.waitPanel); S.timer = WT.later(loop, 800); return;
@@ -954,8 +1007,18 @@
       }
       S.hourlyKey = nowH;
       const al = alienActive();
-      if (al && !S.alienSeen) { S.alienSeen = true; log('Q9 外星人入侵開始'); notify('Claim Your Country', '外星人入侵開始'); }
+      if (al && !S.alienSeen) {
+        S.alienSeen = true;
+        S.alienHist.push(Date.now());
+        while (S.alienHist.length > 50) S.alienHist.shift();
+        store.set('alienHist', S.alienHist);
+        log('Q9 外星人入侵開始'); notify('Claim Your Country', '外星人入侵開始');
+      }
       else if (!al && S.alienSeen) { S.alienSeen = false; log('Q9 外星人入侵結束'); }
+      // W6 保護倒數每秒更新
+      if (S.protectUntil && Date.now() < S.protectUntil) {
+        status('保護中，' + Math.ceil((S.protectUntil - Date.now()) / 1000) + 's 後自動續點');
+      }
     } catch (e) {}
     if (S.running) instBeat();
     if (location.href !== S.lastHref) { S.lastHref = location.href; log('P16 路由 → ' + location.pathname + location.search); }
@@ -974,6 +1037,18 @@
   // ── P10 版本檢查 ───────────────────────────────────
   (function verCheck() {
     try { const last = store.get('lastVer', ''); if (last !== VERSION) { store.set('lastVer', VERSION); log('P10 版本 ' + (last || '?') + ' → ' + VERSION); } } catch (e) {}
+  })();
+
+  // ── W10 有新版提示（比對 GitHub raw 的 @version）─────
+  (function checkLatest() {
+    try {
+      fetch('https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js', { cache: 'no-store' })
+        .then(r => (r.ok ? r.text() : ''))
+        .then(t => {
+          const m = t.match(/\/\/ @version\s+([\d.]+)/);
+          if (m && m[1] && m[1] !== VERSION) { log('W10 有新版: v' + m[1] + '（目前 v' + VERSION + '）'); notify('Claim Your Country', '有新版 v' + m[1]); }
+        }).catch(() => {});
+    } catch (e) {}
   })();
 
   renderHist();

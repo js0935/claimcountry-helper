@@ -81,6 +81,16 @@ ok('Q29 統計頁', user.includes('cc-h-stats') && user.includes('function showS
 ok('Q28 權重選國', user.includes('cc-h-score') && user.includes('Q28 權重'));
 ok('Q21 popup 存在', fs.existsSync(path.join(root, 'extension/popup.html')) && manifest.action.default_popup === 'popup.html');
 ok('Q26 Pages 首頁存在', fs.existsSync(path.join(root, 'docs/index.html')));
+ok('W1 選擇器健康檢查', user.includes('function healthCheck'));
+ok('W2 按 class/aria-label 找按鈕', user.includes('button[class*="claim"'));
+ok('W3 外星人週期統計', user.includes('W3 外星人週期統計'));
+ok('W4 hist 月輪轉', user.includes('histMonths'));
+ok('W5 全設定匯出', user.includes('webhook: S.webhook, schedule: S.schedule'));
+ok('W6 保護倒數 UI', user.includes('W6 保護倒數'));
+ok('W7 手機震動', user.includes('navigator.vibrate'));
+ok('W8 低調模式', user.includes('cc-h-stealth'));
+ok('W10 有新版提示', user.includes('W10 有新版'));
+ok('W11 SVG 折線圖', user.includes('polyline'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
