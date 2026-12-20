@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>claimcountry-helper — Claim Your Country 點擊助手</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { font: 15px/1.7 system-ui, -apple-system, "Noto Sans TC", sans-serif; background: #0b0e14; color: #e8e8e8; margin: 0; padding: 48px 20px; }
+    main { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 28px; margin: 0 0 6px; }
+    .sub { color: #8a94a6; margin-bottom: 28px; }
+    .card { background: #131822; border: 1px solid #232a37; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+    a { color: #6aa9ff; }
+    code { background: #0b0e14; border: 1px solid #232a37; border-radius: 5px; padding: 1px 5px; font-size: 13px; }
+    pre { background: #0b0e14; border: 1px solid #232a37; border-radius: 8px; padding: 12px; overflow: auto; font-size: 13px; }
+    ul { padding-left: 20px; }
+    .btns a { display: inline-block; background: #2d6cdf; color: #fff; text-decoration: none; padding: 9px 16px; border-radius: 8px; margin-right: 8px; margin-bottom: 8px; }
+    .btns a.ghost { background: #1c2331; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>claimcountry-helper</h1>
+  <div class="sub">Claim Your Country（<a href="https://claimcountry.world/">claimcountry.world</a>）的自動點擊助手：userscript ＋ Chrome MV3 擴充，目前 v8.0。</div>
+
+  <div class="card btns">
+    <a href="https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js">⬇️ 下載 userscript</a>
+    <a class="ghost" href="https://github.com/js0935/claimcountry-helper">📦 GitHub 專案</a>
+    <a class="ghost" href="https://github.com/js0935/claimcountry-helper/releases/latest">🏷️ 最新 Release</a>
+  </div>
+
+  <div class="card">
+    <h2>安裝</h2>
+    <ul>
+      <li><b>Tampermonkey</b>：新增腳本 → 貼上 <code>cc-helper.user.js</code> → 開 <code>https://claimcountry.world/</code></li>
+      <li><b>Chrome 擴充</b>：<code>chrome://extensions</code> → 開發人員模式 → 載入未封裝 → 選 <code>extension/</code></li>
+      <li><b>DevTools</b>：F12 → Console → 貼上腳本 → Enter</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>功能</h2>
+    <ul>
+      <li>自動點擊（合成 pointerdown、隨機座標與間隔）、配額／補充倒數顯示</li>
+      <li>自動切換目標、優先防守、多目標輪替、進攻模式、權重選國、目標國導向</li>
+      <li>人味休息、太快警告自動停、Turnstile 偵測、斷線自動重載、小時 150／每日 500 守衛、封禁偵測</li>
+      <li>外星人入侵模式（P18）：自動開面板、對母艦連點，可勾選事件期間暫停一般點擊</li>
+      <li>統計（進度條／每小時歷史圖）、診斷、自測、備份、CSV、自訂快捷鍵、多語系、亮暗主題</li>
+      <li>分頁實例鎖、Worker 計時、多分頁同步、配額預測、失敗原因、事件提醒、Webhook 推播、時段排程</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>測試</h2>
+    <pre>node tests/static-check.js   # 靜態檢查（CI）
+node tests/dom-test.js       # jsdom 端到端測試（tests/mock.html）</pre>
+  </div>
+
+  <div class="card">
+    <h2>授權</h2>
+    <div>MIT · 只監看 socket 封包、不偽造封包、不做多帳號。</div>
+  </div>
+</main>
+</body>
+</html>

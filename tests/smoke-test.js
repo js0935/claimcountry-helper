@@ -8,7 +8,7 @@
   // 面板骨架
   ok('面板存在', has('cc-helper-ui'));
   ok('標題列（拖曳）', has('cc-h-head'));
-  ok('標題含版本 v7', /v7(\.\d+)?$/.test((document.querySelector('#cc-h-head b')?.textContent || '').trim()));
+  ok('標題含版本', /v\d+\.\d+$/.test((document.querySelector('#cc-h-head b')?.textContent || '').trim()));
   ok('配額列存在', has('cc-h-quota'));
   ok('統計列存在', has('cc-h-stat'));
   ok('日誌列存在', has('cc-h-log'));

@@ -78,6 +78,9 @@ ok('Q23 排程', user.includes('cc-h-sched') && user.includes('function inSchedu
 ok('Q24 手機 UX CSS', user.includes('@media(max-width:360px)'));
 ok('Q25 一鍵回報', user.includes('cc-h-report') && user.includes('issues/new'));
 ok('Q29 統計頁', user.includes('cc-h-stats') && user.includes('function showStats'));
+ok('Q28 權重選國', user.includes('cc-h-score') && user.includes('Q28 權重'));
+ok('Q21 popup 存在', fs.existsSync(path.join(root, 'extension/popup.html')) && manifest.action.default_popup === 'popup.html');
+ok('Q26 Pages 首頁存在', fs.existsSync(path.join(root, 'docs/index.html')));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));

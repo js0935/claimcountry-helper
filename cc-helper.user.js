@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      7.9
+// @version      8.0
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -65,9 +65,9 @@
     keys: store.get('keys', { toggle: 'F4', pause: 'F8', join: 'F9' }),
     instId: Math.random().toString(36).slice(2), banNotified: '', lastHref: location.href, targetAt: 0,
     protectUntil: 0, why: '', hourlyKey: '', alienSeen: false, bc: null,
-    webhook: store.get('webhook', ''), schedule: store.get('schedule', ''),
+    webhook: store.get('webhook', ''), schedule: store.get('schedule', ''), scoreMode: store.get('scoreMode', false),
   };
-  const VERSION = '7.9';
+  const VERSION = '8.0';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -222,6 +222,7 @@
     cb('cc-h-allyassist', S.allyAssist) + '盟友協助</label>' +
     cb('cc-h-alien', S.alienMode) + '外星人模式</label>' +
     cb('cc-h-alienpause', S.alienPause) + '外星人期間暫停一般點擊</label>' +
+    cb('cc-h-score', S.scoreMode) + '權重選國（Q28）</label>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button></div>' +
@@ -305,6 +306,7 @@
   bindToggle('cc-h-rotate', 'rotate'); bindToggle('cc-h-attack', 'attackMode'); bindToggle('cc-h-ally', 'autoAlly');
   bindToggle('cc-h-chat', 'autoChat'); bindToggle('cc-h-allyapply', 'autoAllyApply'); bindToggle('cc-h-allyassist', 'allyAssist');
   bindToggle('cc-h-alien', 'alienMode'); bindToggle('cc-h-alienpause', 'alienPause');
+  bindToggle('cc-h-score', 'scoreMode');
   $('cc-h-cps').oninput = e => { S.cps = +e.target.value; $('cc-h-cpsv').textContent = S.cps; store.set('cps', S.cps); };
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
@@ -610,6 +612,15 @@
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
         const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
         if (hit) { pick = hit; log('M3 盟友協助 → ' + nmOf(hit)); }
+      }
+      if (!pick && S.scoreMode) {
+        // Q28 權重選國：分數 = (100 - 控制度) + min(20, 線上士兵/100)
+        let best = -1e9; pick = rows[0];
+        for (const r of rows) {
+          const sc = (100 - ctrlOf(r)) + Math.min(20, hotOf(r) / 100);
+          if (sc > best) { best = sc; pick = r; }
+        }
+        log('Q28 權重 → ' + nmOf(pick) + ' (' + Math.round(best) + ')');
       }
       if (!pick && S.attackMode) {
         // N10 進攻模式：控制度最低的國家（解放/攻擊）

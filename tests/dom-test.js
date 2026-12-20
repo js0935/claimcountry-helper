@@ -37,7 +37,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   const goBtn = () => $('cc-h-go');
 
   ok('面板建立', !!$('cc-helper-ui'));
-  ok('標題顯示版本 v7', /v7\.\d+$/.test(($('cc-h-head')?.querySelector('b')?.textContent || '').trim()));
+  ok('標題顯示版本 v8', /v\d+\.\d+$/.test(($('cc-h-head')?.querySelector('b')?.textContent || '').trim()));
   ok('14 個開關', ['cc-h-join', 'cc-h-switch', 'cc-h-next', 'cc-h-rest', 'cc-h-vote', 'cc-h-notify', 'cc-h-rotate', 'cc-h-attack', 'cc-h-ally', 'cc-h-chat', 'cc-h-allyapply', 'cc-h-allyassist', 'cc-h-alien', 'cc-h-alienpause'].every(id => !!$(id)));
   ok('按鈕列（P1/P8/P9/P13/P14/Q18）', ['cc-h-reset', 'cc-h-logall', 'cc-h-backup', 'cc-h-selftest', 'cc-h-diag', 'cc-h-hook'].every(id => !!$(id)));
   ok('按鈕列（Q23/Q25/Q29）', ['cc-h-sched', 'cc-h-report', 'cc-h-stats'].every(id => !!$(id)));
