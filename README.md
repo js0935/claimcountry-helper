@@ -30,6 +30,7 @@
 
 - **Tampermonkey**：新增腳本 → 貼上 `cc-helper.user.js` 全文 → 開 `https://claimcountry.world/`
 - **Chrome 擴充**：`chrome://extensions` → 開發人員模式 → 載入未封裝 → 選 `extension/`
+  - 載入後**點工具列上的圖示**會直接開啟 `https://claimcountry.world/`（`background.js` 的 `chrome.action.onClicked`）
 - **DevTools**：F12 → Console → 貼上腳本 → Enter
 - **手機**：Kiwi Browser + Tampermonkey（詳見 `docs/USAGE.md`）
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      7.4
+// @version      7.5
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -57,7 +57,7 @@
     keys: store.get('keys', { toggle: 'F4', pause: 'F8', join: 'F9' }),
     instId: Math.random().toString(36).slice(2), banNotified: '', lastHref: location.href, targetAt: 0,
   };
-  const VERSION = '7.4';
+  const VERSION = '7.5';
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
   const WT = (function () {
