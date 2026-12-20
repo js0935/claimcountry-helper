@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      7.5
+// @version      7.6
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -57,7 +57,8 @@
     keys: store.get('keys', { toggle: 'F4', pause: 'F8', join: 'F9' }),
     instId: Math.random().toString(36).slice(2), banNotified: '', lastHref: location.href, targetAt: 0,
   };
-  const VERSION = '7.5';
+  const VERSION = '7.6';
+  try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
   const WT = (function () {
@@ -800,10 +801,21 @@
   if (store.get('wasRunning', false)) { setTimeout(() => { if (!S.running) start(); }, 3000); }
 
   // ── M9 設定 schema 版本遷移 ────────────────────────
-  const SCHEMA = 1;
+  const SCHEMA = 2;
   (function migrate() {
     const v = store.get('schema', 0);
-    if (v < SCHEMA) { store.set('schema', SCHEMA); log('M9 schema ' + v + ' → ' + SCHEMA); }
+    if (v < SCHEMA) {
+      if (v < 2) {
+        S.hourly = { h: '', n: 0 }; S.daily = { d: '', n: 0 }; S.sent = 0; S.accepted = 0;
+        store.set('hourly', S.hourly); store.set('daily', S.daily);
+        store.set('stats', { sent: 0, accepted: 0 });
+        store.set('hist', []);
+        refreshBars(); stat();
+        log('M9 清除 v1 被灌爆的計數（accepted > sent）');
+      }
+      store.set('schema', SCHEMA);
+      log('M9 schema ' + v + ' → ' + SCHEMA);
+    }
   })();
 
   // ── P7 計時器合併 + P6 Worker ticker + P16 路由偵測 ──
