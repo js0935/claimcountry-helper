@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用教學
+    url: https://js0935.github.io/claimcountry-helper/
+    about: 安裝、按鈕說明、常見問題
+  - name: 最新 Release
+    url: https://github.com/js0935/claimcountry-helper/releases/latest
+    about: 下載 userscript 與擴充 zip

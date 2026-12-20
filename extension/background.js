@@ -19,3 +19,12 @@ chrome.contextMenus.onClicked.addListener((info) => {
   const hit = MENU.find(m => m.id === info.menuItemId);
   if (hit) chrome.tabs.create({ url: hit.url });
 });
+
+// W9：圖示徽章（由 bridge.js 送來）
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg.type !== 'cc-badge') return;
+  const text = String(msg.text || '').slice(0, 4);
+  chrome.action.setBadgeText({ text });
+  chrome.action.setBadgeBackgroundColor({ color: msg.running ? '#2d6cdf' : '#3a6' });
+  sendResponse && sendResponse({ ok: true });
+});

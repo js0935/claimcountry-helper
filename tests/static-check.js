@@ -91,6 +91,12 @@ ok('W7 手機震動', user.includes('navigator.vibrate'));
 ok('W8 低調模式', user.includes('cc-h-stealth'));
 ok('W10 有新版提示', user.includes('W10 有新版'));
 ok('W11 SVG 折線圖', user.includes('polyline'));
+ok('W9 擴充徽章 bridge', fs.existsSync(path.join(root, 'extension/bridge.js')) && manifest.content_scripts.some(c => c.js.includes('bridge.js')) && read('extension/background.js').includes('setBadgeText'));
+ok('W13 日/韓 README', fs.existsSync(path.join(root, 'README.ja.md')) && fs.existsSync(path.join(root, 'README.ko.md')));
+ok('W14 商店文件', fs.existsSync(path.join(root, 'docs/STORE.md')) && fs.existsSync(path.join(root, 'docs/PRIVACY.md')));
+ok('W15 issue/PR 模板', fs.existsSync(path.join(root, '.github/ISSUE_TEMPLATE/bug_report.yml')) && fs.existsSync(path.join(root, '.github/PULL_REQUEST_TEMPLATE.md')));
+ok('W16 Dependabot', fs.existsSync(path.join(root, '.github/dependabot.yml')));
+ok('W12 dom-test 有排程測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('Q23 排程外'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));

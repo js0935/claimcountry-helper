@@ -93,6 +93,23 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   await sleep(200);
   ok('P13 自測 8/8', /8\/8 PASS/.test(w.localStorage.getItem('c c h:log') || ''));
 
+  // ── W12：Q23 排程外（另開一個 jsdom，預先寫入排程）──
+  const dom2 = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
+  const w2 = dom2.window;
+  w2.PointerEvent = w2.MouseEvent;
+  Object.defineProperty(w2.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w2.document.body; } });
+  w2.HTMLElement.prototype.getBoundingClientRect = function () {
+    return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+  };
+  const h = new Date().getHours();
+  const sched = String((h + 2) % 24).padStart(2, '0') + ':00-' + String((h + 3) % 24).padStart(2, '0') + ':00';
+  w2.localStorage.setItem('c c h:schedule', JSON.stringify(sched));
+  w2.eval(src);
+  w2.document.getElementById('cc-h-go').click();
+  await sleep(1200);
+  ok('Q23 排程外 → 狀態顯示排程外（' + sched + '）', /排程外/.test(w2.document.getElementById('cc-h-status').textContent));
+  w2.close();
+
   const pass = R.filter(x => x.startsWith('PASS')).length;
   const total = R.length;
   R.push('---- ' + pass + '/' + total + ' PASS ----');

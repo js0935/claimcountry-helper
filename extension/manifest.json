@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "default_locale": "zh_TW",
   "name": "__MSG_appName__",
-  "version": "8.1",
+  "version": "8.2",
   "description": "__MSG_appDesc__",
   "homepage_url": "https://claimcountry.world/",
   "permissions": ["contextMenus", "storage"],
@@ -25,6 +25,11 @@
       "js": ["content.js"],
       "run_at": "document_idle",
       "world": "MAIN"
+    },
+    {
+      "matches": ["https://claimcountry.world/*", "https://www.claimcountry.world/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
     }
   ]
 }

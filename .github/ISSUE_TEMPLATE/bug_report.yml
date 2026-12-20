@@ -1,0 +1,45 @@
+name: Bug report
+description: 助手行為異常 / 遊戲改版後失效
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感謝回報！請盡量附上面板「診斷」或「回報」按鈕產生的 JSON。
+  - type: textarea
+    id: what
+    attributes:
+      label: 發生什麼事
+      placeholder: 例：按 F4 後狀態一直停在「等國家面板出現…」
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 助手版本
+      placeholder: v8.1
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 安裝方式
+      options:
+        - Tampermonkey
+        - Chrome 擴充
+        - DevTools console
+        - 手機 (Kiwi)
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: 診斷 JSON
+      description: 面板「診斷」或「回報」複製的內容
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: 面板日誌（最近 10 行）
+      render: text
