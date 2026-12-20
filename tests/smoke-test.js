@@ -52,7 +52,8 @@
   ok('目標標記 .target-mark（P17）', !!document.querySelector('.target-mark') || document.querySelector('button.claim') === null);
 
   const pass = R.filter(x => x.startsWith('PASS')).length;
-  R.push('---- ' + pass + '/' + R.length + ' PASS ----');
+  const total = R.length;
+  R.push('---- ' + pass + '/' + total + ' PASS ----');
   console.log(R.join('\n'));
   return R;
 })();

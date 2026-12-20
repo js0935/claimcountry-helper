@@ -74,6 +74,7 @@ ok('userscript 語法可解析', syntaxOk);
 try { new Function(read('extension/background.js')); ok('background.js 語法可解析', true); } catch (e) { ok('background.js 語法可解析', false); }
 
 const pass = R.filter(x => x.startsWith('PASS')).length;
-R.push('---- ' + pass + '/' + R.length + ' PASS ----');
+const total = R.length;
+R.push('---- ' + pass + '/' + total + ' PASS ----');
 console.log(R.join('\n'));
-process.exit(pass === R.length ? 0 : 1);
+process.exit(pass === total ? 0 : 1);
