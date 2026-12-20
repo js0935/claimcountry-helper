@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      7.3
+// @version      7.4
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -57,7 +57,7 @@
     keys: store.get('keys', { toggle: 'F4', pause: 'F8', join: 'F9' }),
     instId: Math.random().toString(36).slice(2), banNotified: '', lastHref: location.href, targetAt: 0,
   };
-  const VERSION = '7.3';
+  const VERSION = '7.4';
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
   const WT = (function () {
@@ -163,7 +163,7 @@
   ui.style.cssText = 'position:fixed;top:70px;left:8px;z-index:2147483647;background:rgba(14,16,22,.94);color:#e8e8e8;font:13px/1.5 system-ui,sans-serif;padding:10px 12px;border-radius:12px;border:1px solid #2a2f3a;width:260px;user-select:none;box-shadow:0 4px 18px rgba(0,0,0,.5)';
   const cb = (id, on) => '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:2px"><input id="' + id + '" type="checkbox"' + (on ? ' checked' : '') + '> ';
   ui.innerHTML =
-    '<div id="cc-h-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;cursor:move"><b>' + T.title + '</b><span><span id="cc-h-ic" style="cursor:pointer;color:#889;font-size:13px;margin-right:6px">◱</span><span id="cc-h-min" style="cursor:pointer;color:#889;font-size:16px;line-height:1">–</span></span></div>' +
+    '<div id="cc-h-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;cursor:move"><b>' + T.title + '</b><span><a id="cc-h-site" href="https://claimcountry.world/" target="_blank" rel="noopener" title="開啟 claimcountry.world" style="color:#889;font-size:13px;margin-right:6px;text-decoration:none;cursor:pointer">🌐</a><span id="cc-h-ic" style="cursor:pointer;color:#889;font-size:13px;margin-right:6px">◱</span><span id="cc-h-min" style="cursor:pointer;color:#889;font-size:16px;line-height:1">–</span></span></div>' +
     '<div id="cc-h-body">' +
     '<div id="cc-h-status" style="color:#8a94a6;font-size:12px;margin-bottom:4px">' + T.statusInit + '</div>' +
     '<div id="cc-h-quota" style="color:#8a94a6;font-size:12px;margin-bottom:4px">' + T.quotaWait + '</div>' +
@@ -220,7 +220,7 @@
     const head = $('cc-h-head');
     let sx = 0, sy = 0, ox = 0, oy = 0, on = false;
     head.addEventListener('pointerdown', ev => {
-      if (ev.target && (ev.target.id === 'cc-h-min' || ev.target.id === 'cc-h-ic')) return;
+      if (ev.target && (ev.target.id === 'cc-h-min' || ev.target.id === 'cc-h-ic' || ev.target.id === 'cc-h-site')) return;
       on = true; sx = ev.clientX; sy = ev.clientY;
       const r = ui.getBoundingClientRect(); ox = r.left; oy = r.top;
       ev.preventDefault();
