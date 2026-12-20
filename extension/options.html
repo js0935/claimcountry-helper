@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>Claim Your Country 點擊助手 — 設定</title>
+  <style>
+    body { font: 14px/1.6 system-ui, sans-serif; background: #0e1016; color: #e8e8e8; margin: 0; padding: 24px; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .sub { color: #8a94a6; font-size: 12px; margin-bottom: 18px; }
+    .card { background: #161a22; border: 1px solid #2a2f3a; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; max-width: 620px; }
+    label { display: block; font-size: 12px; color: #8a94a6; margin-bottom: 4px; }
+    input, textarea { width: 100%; box-sizing: border-box; background: #0e1016; color: #e8e8e8; border: 1px solid #2a2f3a; border-radius: 7px; padding: 8px; font: 13px/1.5 ui-monospace, monospace; }
+    textarea { height: 120px; }
+    button { background: #2d6cdf; color: #fff; border: 0; border-radius: 7px; padding: 7px 14px; cursor: pointer; margin-right: 8px; }
+    button.ghost { background: #222836; }
+    a { color: #5aa2ff; }
+    .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+    .hint { color: #667; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Claim Your Country 點擊助手</h1>
+  <div class="sub" id="ver">v—</div>
+
+  <div class="card">
+    <label>快速連結</label>
+    <div class="row">
+      <button id="openSite">🌍 開啟 Claim Your Country</button>
+      <button class="ghost" id="openGithub">📦 GitHub 專案</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Webhook（Discord / Telegram 推播 URL，留空=關閉）</label>
+    <input id="webhook" placeholder="https://discord.com/api/webhooks/...">
+    <div class="row"><button id="saveHook">儲存</button><span class="hint" id="hookState"></span></div>
+    <div class="hint">推播內容來自助手的事件通知（整點重置、外星人入侵、上限停止…）。</div>
+  </div>
+
+  <div class="card">
+    <label>設定 JSON（備份 / 還原）</label>
+    <textarea id="json" placeholder='貼上 cc-helper-backup.json 內容，或按「匯出目前設定」'></textarea>
+    <div class="row">
+      <button id="exportBtn">匯出目前設定</button>
+      <button class="ghost" id="importBtn">套用貼上的 JSON</button>
+    </div>
+    <div class="hint" id="jsonState"></div>
+  </div>
+
+  <div class="card">
+    <label>說明</label>
+    <div class="hint">
+      遊戲內的面板（左上角）才是主要操作介面：開始/停止、開關、重置、診斷、自測、備份。<br>
+      這個選項頁只放擴充層級的東西（連結、Webhook、設定 JSON）。<br>
+      面板的 Webhook 也可以直接按「鉤子」按鈕設定（存在遊戲頁面的 localStorage）。
+    </div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      7.7
+// @version      7.8
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -59,8 +59,9 @@
     keys: store.get('keys', { toggle: 'F4', pause: 'F8', join: 'F9' }),
     instId: Math.random().toString(36).slice(2), banNotified: '', lastHref: location.href, targetAt: 0,
     protectUntil: 0, why: '', hourlyKey: '', alienSeen: false, bc: null,
+    webhook: store.get('webhook', ''),
   };
-  const VERSION = '7.7';
+  const VERSION = '7.8';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -108,6 +109,10 @@
     if (!S.notify) return;
     try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
+    // Q18 Webhook 推播
+    if (S.webhook) {
+      try { fetch(S.webhook, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '[' + title + '] ' + (body || '') }) }); } catch (e) {}
+    }
   }
 
   // ── socket 鉤子（me 事件、斷線偵測、c 封包監看）────────────
@@ -212,7 +217,7 @@
     cb('cc-h-alien', S.alienMode) + '外星人模式</label>' +
     cb('cc-h-alienpause', S.alienPause) + '外星人期間暫停一般點擊</label>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
-    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
     '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:70px;overflow:hidden"></div>' +
     '</div>';
@@ -410,6 +415,16 @@
     log('P9 備份已下載');
   }
   $('cc-h-backup').onclick = backupDownload;
+
+  // ── Q18 Webhook 設定 ───────────────────────────────
+  function editWebhook() {
+    let s = null;
+    try { s = prompt('Webhook URL（Discord/Telegram 皆可，留空=關閉）', S.webhook || ''); } catch (e) {}
+    if (s === null) return;
+    S.webhook = s.trim(); store.set('webhook', S.webhook);
+    log(S.webhook ? 'Q18 Webhook 已設定' : 'Q18 Webhook 已關閉');
+  }
+  $('cc-h-hook').onclick = editWebhook;
 
   // ── P15 每小時歷史圖表 ─────────────────────────────
   function histAdd(n) {

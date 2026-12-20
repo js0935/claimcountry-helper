@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "Claim Your Country Helper",
+    "description": "Extension name"
+  },
+  "appDesc": {
+    "message": "Auto clicker + quota display + auto target switch + alien mode",
+    "description": "Extension description"
+  }
+}

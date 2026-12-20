@@ -67,6 +67,12 @@ const needles = [
 for (const [needle, label] of needles) ok(label + ' 存在', user.includes(needle));
 ok('Q2 右鍵選單（background.js）', read('extension/background.js').includes('contextMenus'));
 ok('manifest 有 contextMenus 權限', Array.isArray(manifest.permissions) && manifest.permissions.includes('contextMenus'));
+ok('Q15 default_locale 已設', manifest.default_locale === 'zh_TW');
+ok('Q15 name 用 __MSG__', manifest.name === '__MSG_appName__');
+ok('Q15 _locales zh_TW/en 存在', fs.existsSync(path.join(root, 'extension/_locales/zh_TW/messages.json')) && fs.existsSync(path.join(root, 'extension/_locales/en/messages.json')));
+ok('Q14 options 頁存在', fs.existsSync(path.join(root, 'extension/options.html')) && fs.existsSync(path.join(root, 'extension/options.js')) && manifest.options_page === 'options.html');
+ok('Q12 mock 測試頁存在', fs.existsSync(path.join(root, 'tests/mock.html')));
+ok('Q18 webhook 按鈕存在', user.includes('cc-h-hook') && user.includes('S.webhook'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));

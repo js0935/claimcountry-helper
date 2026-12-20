@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>cc-helper mock 測試頁</title>
+  <style>
+    body { font: 14px/1.6 system-ui, sans-serif; background: #05070d; color: #e8e8e8; padding: 24px; }
+    button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #2a2f3a; background: #161a22; color: #e8e8e8; cursor: pointer; }
+    button.claim { background: #2d6cdf; border-color: #2d6cdf; }
+    button.claim.locked { background: #3a3f4a; }
+    .target-mark { position: fixed; right: 40px; top: 60px; font-size: 28px; cursor: pointer; }
+    .alien-ov { display: none; position: fixed; inset: 0; background: rgba(5,7,13,.85); z-index: 10; padding: 40px; }
+    .alien-ov.show { display: block; }
+    button.ship { width: 240px; height: 120px; background: #113; color: #6f6; font-size: 18px; }
+    .ab-mine { margin: 10px 0; color: #8a94a6; }
+    pre { background: #0e1016; border: 1px solid #2a2f3a; padding: 10px; border-radius: 8px; max-height: 200px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>cc-helper mock 測試頁（Q12）</h1>
+  <p>這個頁面模擬遊戲的關鍵 DOM，讓助手可以在不連真站的情況下測試。</p>
+
+  <div class="target-mark" id="tm" title="目標標記">🎯</div>
+
+  <p>
+    <button class="claim" id="claim">防守 為 測試國 守住</button>
+    <button id="modeBtn">切換狀態</button>
+    <button id="alienBtn">外星人事件 開/關</button>
+  </p>
+  <div class="ab-mine" id="mine">剩餘 10 次點選</div>
+
+  <div class="alien-ov" id="ov">
+    <button class="ab-close" id="close">×</button>
+    <button class="ship" id="ship">👽 點選母艦</button>
+    <div class="ab-pct">外星人：剩餘 50%</div>
+  </div>
+
+  <pre id="log">按鈕點擊紀錄會出現在這裡</pre>
+
+  <p>
+    測試方式：把 <code>cc-helper.user.js</code> 內容貼到 DevTools console 執行（或用 Tampermonkey 對 localhost 開權限），
+    然後按面板 F4 開始。
+  </p>
+
+  <script>
+    const logEl = document.getElementById('log');
+    const add = s => { logEl.textContent += '\n' + new Date().toLocaleTimeString() + ' ' + s; };
+    const claim = document.getElementById('claim');
+    const modes = [
+      { cls: 'claim', txt: '防守 為 測試國 守住' },
+      { cls: 'claim', txt: '受保護 剛被佔領 · 45s後可進攻' },
+      { cls: 'claim locked', txt: '🎯 不是目標目標：測試國 · 投票更改' },
+      { cls: 'claim', txt: '受保護 剛被佔領 · 5m 0s後可進攻' }
+    ];
+    let mi = 0;
+    claim.addEventListener('pointerdown', ev => add('claim pointerdown @' + Math.round(ev.clientX) + ',' + Math.round(ev.clientY)));
+    document.getElementById('modeBtn').onclick = () => {
+      mi = (mi + 1) % modes.length;
+      claim.className = modes[mi].cls;
+      claim.textContent = modes[mi].txt;
+      add('mode → ' + modes[mi].txt);
+    };
+    document.getElementById('alienBtn').onclick = () => {
+      document.getElementById('ov').classList.toggle('show');
+      add('alien overlay ' + (document.getElementById('ov').classList.contains('show') ? 'ON' : 'OFF'));
+    };
+    document.getElementById('close').onclick = () => document.getElementById('ov').classList.remove('show');
+    document.getElementById('ship').addEventListener('pointerdown', ev => {
+      add('ship pointerdown @' + Math.round(ev.clientX) + ',' + Math.round(ev.clientY));
+      const mine = document.getElementById('mine');
+      const m = (mine.textContent.match(/(\d+)/) || [0, 0]);
+      const n = Math.max(0, Number(m[1]) - 1);
+      mine.textContent = '剩餘 ' + n + ' 次點選';
+    });
+    document.getElementById('tm').addEventListener('click', () => {
+      claim.className = 'claim';
+      claim.textContent = '防守 為 測試國 守住';
+      add('target-mark clicked → 回到目標國');
+    });
+  </script>
+</body>
+</html>
