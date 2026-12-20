@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Syntax check
+        run: |
+          node --check cc-helper.user.js
+          node --check extension/content.js
+          node --check extension/background.js
+          node --check tests/static-check.js
+          node --check tests/smoke-test.js
+
+      - name: Manifest JSON
+        run: node -e "const m=require('./extension/manifest.json'); if(m.manifest_version!==3) process.exit(1); console.log('manifest ok v'+m.version)"
+
+      - name: Static checks
+        run: node tests/static-check.js

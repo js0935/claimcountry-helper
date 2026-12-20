@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// 靜態檢查：不開瀏覽器也能在 CI 跑
+// node tests/static-check.js
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..');
+const R = [];
+const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+
+const user = read('cc-helper.user.js');
+const content = read('extension/content.js');
+const manifest = JSON.parse(read('extension/manifest.json'));
+
+// 版本一致
+const usVer = (user.match(/\/\/ @version\s+([\d.]+)/) || [])[1];
+const constVer = (user.match(/const VERSION = '([\d.]+)';/) || [])[1];
+ok('userscript @version 存在', !!usVer);
+ok('userscript VERSION 與 @version 一致', usVer === constVer);
+ok('manifest version 與 userscript 一致', manifest.version === usVer);
+
+// content.js 必須與 userscript 同步
+ok('extension/content.js 與 userscript 相同', content === user);
+
+// manifest 基本欄位
+ok('manifest_version 3', manifest.manifest_version === 3);
+ok('matches 含主網域', manifest.content_scripts[0].matches.includes('https://claimcountry.world/*'));
+ok('matches 含 www', manifest.content_scripts[0].matches.includes('https://www.claimcountry.world/*'));
+ok('world: MAIN', manifest.content_scripts[0].world === 'MAIN');
+ok('action 已設定（點圖示開站）', !!manifest.action);
+ok('background service_worker', manifest.background && manifest.background.service_worker === 'background.js');
+ok('homepage_url 指向遊戲站', manifest.homepage_url === 'https://claimcountry.world/');
+ok('icon 檔存在', ['icon16.png', 'icon48.png', 'icon128.png'].every(f => fs.existsSync(path.join(root, 'extension', f))));
+ok('background.js 會開 claimcountry.world', read('extension/background.js').includes('https://claimcountry.world/'));
+
+// userscript 標頭
+ok('@match 主網域', user.includes('// @match        https://claimcountry.world/*'));
+ok('@match www', user.includes('// @match        https://www.claimcountry.world/*'));
+
+// 關鍵選擇器 / 功能存在
+const needles = [
+  ['button.claim', 'claim 按鈕'],
+  ['div.lrow', '被攻擊清單'],
+  ['.target-mark', 'P17 目標標記'],
+  ['.alien-ov.show', 'P18 外星人面板偵測'],
+  ['button.alien-pill', 'P18 對抗外星人按鈕'],
+  ['button.ship', 'P18 母艦按鈕'],
+  ['.ab-mine', 'P18 剩餘點選'],
+  ['cc-h-site', 'v7.4 網站連結'],
+  ['cc-h-alienpause', 'P18 暫停開關'],
+  ['cc-h-reset', 'P1 重置'],
+  ['cc-h-selftest', 'P13 自測'],
+  ['cc-h-diag', 'P14 診斷'],
+  ['cc-h-backup', 'P9 備份'],
+  ['cc-h-logall', 'P8 日誌'],
+  ['cc-h-hist', 'P15 歷史圖'],
+  ['const SCHEMA = 2;', 'schema 2 遷移'],
+  ["T.title = T.title.replace(", 'v7.6 標題動態版本'],
+];
+for (const [needle, label] of needles) ok(label + ' 存在', user.includes(needle));
+
+// 反機器人 / 安全邏輯
+ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
+ok('delta 上限 25', user.includes('d <= 25'));
+ok('比率 clamp 100', user.includes('Math.min(100, Math.round(S.accepted / S.sent * 100))'));
+ok('每小時上限 150 守衛', user.includes('S.hourly.n >= 150'));
+ok('每日上限 500 守衛', user.includes('S.daily.n >= 500'));
+ok('不偽造 socket 封包（無 emit c）', !/emit\(['"]c['"]/.test(user));
+
+// 語法檢查
+let syntaxOk = true;
+try { new Function(user.replace(/^\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==/, '')); } catch (e) { syntaxOk = false; R.push('SYNTAX ' + e.message); }
+ok('userscript 語法可解析', syntaxOk);
+try { new Function(read('extension/background.js')); ok('background.js 語法可解析', true); } catch (e) { ok('background.js 語法可解析', false); }
+
+const pass = R.filter(x => x.startsWith('PASS')).length;
+R.push('---- ' + pass + '/' + R.length + ' PASS ----');
+console.log(R.join('\n'));
+process.exit(pass === R.length ? 0 : 1);
