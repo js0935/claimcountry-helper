@@ -104,7 +104,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
 
   // 自測按鈕
   $('cc-h-selftest').click();
-  await sleep(200);
+  await waitUntil(() => /8\/8 PASS/.test($('cc-h-log').textContent), 3000);
   ok('P13 自測 8/8', /8\/8 PASS/.test($('cc-h-log').textContent));
 
   // ── W12：Q23 排程外（另開一個 jsdom，預先寫入排程）──
@@ -178,6 +178,10 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   let parseCount = 0;
   const origParse = w5.JSON.parse;
   w5.JSON.parse = function (...a) { parseCount++; return origParse.apply(this, a); };
+  w5.localStorage.setItem('c c h:notify', 'true');
+  w5.localStorage.setItem('c c h:webhook', JSON.stringify('http://example.test/hook'));
+  const fetchCalls = [];
+  w5.fetch = (url, opts) => { fetchCalls.push({ url: String(url), body: opts && opts.body ? String(opts.body) : '' }); return Promise.resolve({ ok: true }); };
   w5.eval(src);
   const ws5 = new w5.WebSocket();
   ws5.send('42["c",[]]');
@@ -206,6 +210,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   const logX = w5.localStorage.getItem('c c h:log') || '';
   ok('X1 偵測「對方正在進攻」', /X1 對方正在進攻/.test(logX));
   ok('X2 偵測「⚡ 狂熱進行中」', /X2 ⚡ 狂熱開始/.test(logX));
+  ok('V4 webhook 推播（' + fetchCalls.length + ' 次）', fetchCalls.some(c => c.url === 'http://example.test/hook' && /狂熱/.test(c.body)));
   // X4：控制度變化兩次 → 曲線出現
   d22.textContent = '控制度 30%';
   await sleep(2600);
