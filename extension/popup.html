@@ -8,13 +8,16 @@
     a { color: #5aa2ff; }
     .hint { color: #667; font-size: 12px; }
     button { width: 100%; background: #2d6cdf; color: #fff; border: 0; border-radius: 7px; padding: 8px; cursor: pointer; margin-bottom: 8px; }
+    .stat { background: #161a22; border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 12px; }
+    .stat b { color: #3a6; }
   </style>
 </head>
 <body>
   <b>Claim Your Country 點擊助手</b>
   <div class="hint" id="ver">v—</div>
+  <div class="stat" id="status" style="display:none"></div>
   <button id="open">🌍 開啟 Claim Your Country</button>
-  <div class="hint">點圖示會直接開站（這個 popup 會自動關閉）。</div>
+  <div class="hint" id="note">沒有偵測到遊戲分頁時，點圖示會直接開站（popup 自動關閉）。</div>
   <div class="hint"><a href="#" id="opt">選項</a> · <a href="#" id="gh">GitHub</a></div>
   <script src="popup.js"></script>
 </body>

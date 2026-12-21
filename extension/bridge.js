@@ -1,5 +1,4 @@
-// W9：隔離世界橋接 — 讀 localStorage（同源共用）把狀態送給 background 更新圖示徽章
-// 注意：content.js 跑在 world: MAIN（沒有 chrome API），所以由這個 bridge 負責。
+// W9 / Y15：隔離世界橋接 — 讀 localStorage（同源共用）→ 送 background 更新徽章＋寫 chrome.storage 給 popup 顯示狀態
 (function () {
   const g = k => { try { return JSON.parse(localStorage.getItem('c c h:' + k)); } catch (e) { return null; } };
   let last = '';
@@ -15,6 +14,18 @@
         last = text;
         chrome.runtime.sendMessage({ type: 'cc-badge', text, running, hourly: n, accepted: (stats && stats.accepted) || 0 });
       }
+      // Y15：給 popup 的即時狀態（含時間戳）
+      try {
+        chrome.storage.local.set({
+          ccStatus: {
+            hourly: n,
+            accepted: (stats && stats.accepted) || 0,
+            sent: (stats && stats.sent) || 0,
+            running,
+            ts: Date.now()
+          }
+        });
+      } catch (e) {}
     } catch (e) {}
   }
   setInterval(send, 2000);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      9.9
+// @version      10.0
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -85,7 +85,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '9.9';
+  const VERSION = '10.0';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -298,6 +298,12 @@
   ui.innerHTML =
     '<div id="cc-h-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;cursor:move"><b>' + T.title + '</b><span><a id="cc-h-site" href="https://claimcountry.world/" target="_blank" rel="noopener" title="開啟 claimcountry.world" style="color:#889;font-size:13px;margin-right:6px;text-decoration:none;cursor:pointer">🌐</a><span id="cc-h-ic" style="cursor:pointer;color:#889;font-size:13px;margin-right:6px">◱</span><span id="cc-h-min" style="cursor:pointer;color:#889;font-size:16px;line-height:1">–</span></span></div>' +
     '<div id="cc-h-body">' +
+    '<div id="cc-h-tabs" style="display:flex;gap:4px;margin-bottom:6px">' +
+    '<button id="cc-h-tab1" style="flex:1;background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:3px 0;font-size:12px">主頁</button>' +
+    '<button id="cc-h-tab2" style="flex:1;border:0;border-radius:6px;padding:3px 0;font-size:12px">工具</button>' +
+    '<button id="cc-h-tab3" style="flex:1;border:0;border-radius:6px;padding:3px 0;font-size:12px">日誌</button>' +
+    '</div>' +
+    '<div id="cc-h-gA">' +
     '<div id="cc-h-status" style="color:#8a94a6;font-size:12px;margin-bottom:4px">' + T.statusInit + '</div>' +
     '<div id="cc-h-quota" style="color:#8a94a6;font-size:12px;margin-bottom:4px">' + T.quotaWait + '</div>' +
     '<div id="cc-h-bars" style="font-size:10px;color:#667;margin-bottom:8px">' +
@@ -308,6 +314,7 @@
     '</div>' +
     '<div id="cc-h-hist" style="height:28px;margin-bottom:6px;display:flex;align-items:flex-end;gap:2px"></div>' +
     '<div id="cc-h-hold" style="height:20px;margin-bottom:6px"></div>' +
+    '<div id="cc-h-rate" title="佔領成功率" style="height:6px;margin-bottom:6px;background:#222;border-radius:2px;overflow:hidden"><div id="cc-h-ratef" style="height:6px;width:0%;background:#e5a13a"></div></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px">' +
     '<button id="cc-h-open" style="flex:1">' + T.my + '</button>' +
     '<button id="cc-h-go" style="flex:1;background:#2d6cdf;color:#fff;border:0;border-radius:7px;padding:5px 0">' + T.start + '</button>' +
@@ -338,11 +345,16 @@
     cb('cc-h-adaptive', S.adaptiveDefend) + '自適應守／攻：本國 >60% 就轉攻（Y6）</label>' +
     cb('cc-h-defonly', S.defendOnly) + '只守不打目標（Y8）</label>' +
     '</div></details>' +
+    '</div>' +
+    '<div id="cc-h-gB" style="display:none">' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button><button id="cc-h-caps" style="flex:1">上限</button><button id="cc-h-preset" style="flex:1">預設</button></div>' +
+    '</div>' +
+    '<div id="cc-h-gC" style="display:none">' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
-    '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:70px;overflow:hidden"></div>' +
+    '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:140px;overflow:hidden"></div>' +
+    '</div>' +
     '</div>';
   document.documentElement.appendChild(ui);
   const mini = document.createElement('div');
@@ -358,6 +370,22 @@
     if (store.get('advOpen', false)) a.open = true;
     a.addEventListener('toggle', () => store.set('advOpen', a.open));
   })();
+  // Y9：面板分頁（主頁／工具／日誌）
+  (function tabs() {
+    const setTab = n => {
+      ['A', 'B', 'C'].forEach((k, i) => { const el = $('cc-h-g' + k); if (el) el.style.display = (i === n - 1) ? '' : 'none'; });
+      [1, 2, 3].forEach(i => { const b = $('cc-h-tab' + i); if (b) { b.style.background = i === n ? '#2d6cdf' : ''; b.style.color = i === n ? '#fff' : ''; } });
+      store.set('tab', n);
+    };
+    [1, 2, 3].forEach(i => { const b = $('cc-h-tab' + i); if (b) b.onclick = () => setTab(i); });
+    setTab(store.get('tab', 1) || 1);
+  })();
+  // Y5：佔領成功率條
+  function renderRate() {
+    const f = $('cc-h-ratef'); if (!f) return;
+    const pct = S.engage ? Math.min(100, Math.round(((S.claims || []).length / S.engage) * 100)) : 0;
+    f.style.width = pct + '%';
+  }
   const statusEl = $('cc-h-status'), statEl = $('cc-h-stat'), goBtn = $('cc-h-go'), body = $('cc-h-body'), quotaEl = $('cc-h-quota'), logEl = $('cc-h-log');
   $('cc-h-min').onclick = () => { body.style.display = body.style.display === 'none' ? '' : 'none'; store.set('uiMin', body.style.display === 'none'); };
   if (store.get('uiMin', false)) body.style.display = 'none';
@@ -1317,6 +1345,7 @@
             S.claims.push({ t: Date.now(), v: S.hold, name: nameOfClaim() });
             while (S.claims.length > 20) S.claims.shift();
             store.set('claims', S.claims);
+            renderRate();
             log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！');
             // X3：成功後立刻換下一個目標
             if (S.autoNext) setTimeout(() => { try { autoSwitchToAttacked(); } catch (e) {} }, 700);
@@ -1417,5 +1446,6 @@
 
   renderHist();
   renderHold();
+  renderRate();
   log('v7 載入');
 })();

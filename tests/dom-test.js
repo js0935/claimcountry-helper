@@ -49,6 +49,11 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('X7 投票策略開關', !!$('cc-h-votesmart'));
   ok('W21 進階開關收合（details）', !!$('cc-h-adv') && $('cc-h-adv').tagName === 'DETAILS');
   ok('W21 面板可滾動', (function () { const el = $('cc-helper-ui'); const cs = w.getComputedStyle(el); return cs.maxHeight !== 'none' || (el.style.maxHeight || '').length > 0; })());
+  ok('Y9 分頁存在（主頁/工具/日誌）', !!$('cc-h-tab1') && !!$('cc-h-gA') && !!$('cc-h-gB') && !!$('cc-h-gC'));
+  $('cc-h-tab2').click();
+  ok('Y9 切到工具頁', $('cc-h-gB').style.display !== 'none' && $('cc-h-gA').style.display === 'none');
+  $('cc-h-tab1').click();
+  ok('Y5 成功率條存在', !!$('cc-h-ratef'));
   ok('W8 低調模式 → 面板半透明', (function () { const el = $('cc-h-stealth'); el.checked = true; el.onchange(); const o = $('cc-helper-ui').style.opacity; el.checked = false; el.onchange(); return o === '0.35'; })());
   ok('網站連結 🌐', $('cc-h-site')?.getAttribute('href') === 'https://claimcountry.world/');
 
