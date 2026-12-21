@@ -102,20 +102,29 @@ ok('W18 dom-test 有自主監看測試', fs.readFileSync(path.join(root, 'tests/
 ok('W19 上限封鎖期', user.includes('function setCapUntil') && user.includes('capUntil') && user.includes('W19'));
 ok('W19 dom-test 有封鎖期測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W19 上限封鎖期內不自動開始'));
 ok('W20 配額顯示（小時池＋每日池）', user.includes('＋每日') && user.includes('cc-h-guard'));
-ok('W20 上限守衛可關閉', user.includes('S.guard && S.hourly.n >= 150') && user.includes("bindToggle('cc-h-guard'"));
+ok('W20 上限守衛可關閉', user.includes('S.guard && S.hourly.n >= S.hourlyCap') && user.includes("bindToggle('cc-h-guard'"));
 ok('W17 反偵測強化', user.includes('cc-h-anti') && user.includes('S.antiDetect') && user.includes('lastClick'));
 ok('W17 why 代碼對應', user.includes('WHY_TEXT') && user.includes("bot: 300000"));
 ok('W17 dom-test 有座標不重複測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W17 反偵測'));
 ok('W12 dom-test 有 me 事件測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('Q7 配額顯示 小時池'));
 ok('W21 面板可滾動＋進階收合', user.includes('cc-h-adv') && user.includes('overflow-y:auto') && user.includes("store.get('advOpen'"));
 ok('W22 佔領進度＋成功通知', user.includes('W22 佔領進度') && user.includes('W22 佔領成功') && user.includes('S.hold'));
+ok('X1 5 秒接手偵測', user.includes('X1 對方正在進攻'));
+ok('X2 Frenzy 事件模式', user.includes('X2 ⚡ 狂熱開始') && user.includes('S.frenzy'));
+ok('X3 佔領成功後換目標', user.includes('X3：成功後立刻換下一個目標'));
+ok('X4 控制度曲線', user.includes('renderHold') && user.includes('holdHist'));
+ok('X5 佔領紀錄', user.includes('S.claims') && user.includes('store.set(\'claims\''));
+ok('X6 任務進度', user.includes('X6 任務進度'));
+ok('X8 自訂上限', user.includes('cc-h-caps') && user.includes('S.hourlyCap'));
+ok('X10 佔領成功率', user.includes('成功率'));
+ok('X7 投票策略', user.includes('cc-h-votesmart') && user.includes('X7 投給最低控制度'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
 ok('delta 上限 25', user.includes('d <= 25'));
 ok('比率 clamp 100', user.includes('Math.min(100, Math.round(S.accepted / S.sent * 100))'));
-ok('每小時上限 150 守衛', user.includes('S.hourly.n >= 150'));
-ok('每日上限 500 守衛', user.includes('S.daily.n >= 500'));
+ok('每小時上限守衛', user.includes('S.hourlyCap) { stop(); setCapUntil') || user.includes('S.hourlyCap) { setCapUntil'));
+ok('每日上限守衛', user.includes('S.dailyCap) { stop(); setCapUntil') || user.includes('S.dailyCap) { setCapUntil'));
 ok('不偽造 socket 封包（無 emit c）', !/emit\(['"]c['"]/.test(user));
 
 // 語法檢查

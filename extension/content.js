@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      8.8
+// @version      9.0
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -69,9 +69,13 @@
     stealth: store.get('stealth', false), alienHist: store.get('alienHist', []) || [], healthLogged: 0,
     autoRun: store.get('autoRun', false), manualStop: false, capUntil: store.get('capUntil', 0),
     guard: store.get('guard', true), antiDetect: store.get('antiDetect', true), lastClick: null,
+    voteSmart: store.get('voteSmart', false),
     hold: null, claimNotified: false,
+    hourlyCap: store.get('hourlyCap', 150), dailyCap: store.get('dailyCap', 500),
+    waitTurn: 0, frenzy: false, waitLogged: false, holdHist: store.get('holdHist', []) || [],
+    claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '8.8';
+  const VERSION = '9.0';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -111,7 +115,22 @@
   function saveLog() { try { store.set('log', S.log.slice(-60)); } catch (e) {} }
   let switching = false;
   let cachedText = '', cachedAt = 0;
-  function pageText() { const now = Date.now(); if (now - cachedAt > 800) { cachedText = document.body.innerText; cachedAt = now; } return cachedText; }
+  function pageText() { const now = Date.now(); if (now - cachedAt > 1200) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.innerText) || ''; cachedAt = now; } return cachedText; }
+
+  // X4 控制度曲線（最近 60 個樣本）
+  function renderHold() {
+    const el = $('cc-h-hold'); if (!el) return;
+    const hs = S.holdHist || [];
+    if (hs.length < 2) { el.innerHTML = ''; return; }
+    const max = Math.max(1, ...hs.map(x => x.v));
+    const w = 200, h = 18;
+    const pts = hs.map((x, i) => {
+      const px = (i / (hs.length - 1)) * w;
+      const py = h - (x.v / max) * (h - 2) - 1;
+      return px.toFixed(1) + ',' + py.toFixed(1);
+    }).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polyline fill="none" stroke="#e5a13a" stroke-width="1.5" points="' + pts + '"></polyline></svg>';
+  }
 
   function log(msg) { S.log.push(new Date().toLocaleTimeString() + ' ' + msg); if (S.log.length > 60) S.log.shift(); renderLog(); saveLog(); }
   function saveStats() { store.set('stats', { sent: S.sent, accepted: S.accepted }); }
@@ -187,8 +206,8 @@
     S.hourly.n += n; S.daily.n += n;
     store.set('hourly', S.hourly); store.set('daily', S.daily);
     histAdd(n);
-    if (S.guard && S.hourly.n >= 150) { stop(); setCapUntil('hourly'); status('達每小時上限 150，已停止', true); log('U4 每小時上限 150'); notify('Claim Your Country', '每小時上限 150 已達'); }
-    if (S.guard && S.daily.n >= 500) { stop(); setCapUntil('daily'); status('達每日上限 500，已停止', true); log('U4 每日上限 500'); notify('Claim Your Country', '每日上限 500 已達'); }
+    if (S.guard && S.hourly.n >= S.hourlyCap) { stop(); setCapUntil('hourly'); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); log('U4 每小時上限 ' + S.hourlyCap); notify('Claim Your Country', '每小時上限 ' + S.hourlyCap + ' 已達'); }
+    if (S.guard && S.daily.n >= S.dailyCap) { stop(); setCapUntil('daily'); status('達每日上限 ' + S.dailyCap + '，已停止', true); log('U4 每日上限 ' + S.dailyCap); notify('Claim Your Country', '每日上限 ' + S.dailyCap + ' 已達'); }
   }
 
   // W19：上限封鎖期（到恢復時間前不允許自動/手動開始，避免自主監看反覆重啟）
@@ -222,6 +241,7 @@
     '<div style="height:4px;background:#222;border-radius:2px;margin:2px 0"><div id="cc-h-df" style="height:4px;background:#2d6cdf;border-radius:2px;width:0%"></div></div>' +
     '</div>' +
     '<div id="cc-h-hist" style="height:28px;margin-bottom:6px;display:flex;align-items:flex-end;gap:2px"></div>' +
+    '<div id="cc-h-hold" style="height:20px;margin-bottom:6px"></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px">' +
     '<button id="cc-h-open" style="flex:1">' + T.my + '</button>' +
     '<button id="cc-h-go" style="flex:1;background:#2d6cdf;color:#fff;border:0;border-radius:7px;padding:5px 0">' + T.start + '</button>' +
@@ -247,10 +267,11 @@
     cb('cc-h-autorun', S.autoRun) + '自主監看：自動開始（免按 F4）</label>' +
     cb('cc-h-guard', S.guard) + '每小時 150／每日 500 上限守衛</label>' +
     cb('cc-h-anti', S.antiDetect) + '反偵測強化（不重複座標／人性間隔）</label>' +
+    cb('cc-h-votesmart', S.voteSmart) + '投票選最低控制度（X7）</label>' +
     '</div></details>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
-    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button><button id="cc-h-caps" style="flex:1">上限</button></div>' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
     '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:70px;overflow:hidden"></div>' +
     '</div>';
@@ -326,10 +347,10 @@
 
   // ── M4 配額進度條 ──────────────────────────────────
   function refreshBars() {
-    const h = Math.min(100, Math.round(S.hourly.n / 150 * 100)), d = Math.min(100, Math.round(S.daily.n / 500 * 100));
+    const h = Math.min(100, Math.round(S.hourly.n / S.hourlyCap * 100)), d = Math.min(100, Math.round(S.daily.n / S.dailyCap * 100));
     const hf = $('cc-h-hf'), df = $('cc-h-df'), ht = $('cc-h-ht'), dt = $('cc-h-dt');
     if (hf) hf.style.width = h + '%'; if (df) df.style.width = d + '%';
-    if (ht) ht.textContent = S.hourly.n + '/150'; if (dt) dt.textContent = S.daily.n + '/500';
+    if (ht) ht.textContent = S.hourly.n + '/' + S.hourlyCap; if (dt) dt.textContent = S.daily.n + '/' + S.dailyCap;
   }
   refreshBars();
 
@@ -348,6 +369,7 @@
   bindToggle('cc-h-autorun', 'autoRun');
   bindToggle('cc-h-guard', 'guard');
   bindToggle('cc-h-anti', 'antiDetect');
+  bindToggle('cc-h-votesmart', 'voteSmart');
   function applyStealth() { try { ui.style.opacity = S.stealth ? '0.35' : '1'; mini.style.opacity = S.stealth ? '0.5' : '1'; } catch (e) {} }
   $('cc-h-stealth').onchange = () => { S.stealth = $('cc-h-stealth').checked; store.set('stealth', S.stealth); applyStealth(); };
   applyStealth();
@@ -355,7 +377,7 @@
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, webhook: S.webhook, schedule: S.schedule };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -369,7 +391,7 @@
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
-      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'webhook', 'schedule']) {
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
         if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
       }
       if (raw.stats) {
@@ -505,7 +527,7 @@
     for (const h of hist) lines.push('  ' + h.h + '  ' + h.n);
     lines.push('');
     lines.push('目前：已送 ' + S.sent + ' / 計入 ' + S.accepted + ' (' + (S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0) + '%)');
-    lines.push('小時 ' + S.hourly.n + '/150 · 每日 ' + S.daily.n + '/500');
+    lines.push('小時 ' + S.hourly.n + '/' + S.hourlyCap + ' · 每日 ' + S.daily.n + '/' + S.dailyCap);
     // W3 外星人週期統計
     const ah = S.alienHist || [];
     if (ah.length >= 2) {
@@ -514,6 +536,16 @@
       lines.push('');
       lines.push('外星人入侵 ' + ah.length + ' 次，平均間隔 ' + Math.round(avg / 60000) + ' 分，下次約 ' + new Date(ah[ah.length - 1] + avg).toLocaleTimeString());
     }
+    // X5/X10 佔領紀錄與成功率
+    const cs = S.claims || [];
+    if (cs.length) {
+      lines.push('');
+      lines.push('佔領成功 ' + cs.length + ' 次' + (S.engage ? '（成功率 ' + Math.round(cs.length / S.engage * 100) + '%，交戰 ' + S.engage + ' 次）' : ''));
+      for (const c of cs.slice(-5)) lines.push('  ' + new Date(c.t).toLocaleTimeString() + '  控制度 ' + (c.v === null || c.v === undefined ? '?' : c.v + '%'));
+    }
+    // X6 任務進度（Tap 300 / Tap 800）
+    lines.push('');
+    lines.push('今日點擊 ' + S.daily.n + '（任務 300：' + Math.min(100, Math.round(S.daily.n / 300 * 100)) + '%，800：' + Math.min(100, Math.round(S.daily.n / 800 * 100)) + '%）');
     const text = lines.join('\n');
     try { navigator.clipboard.writeText(text); } catch (e) {}
     try { prompt('統計（已複製）', text); } catch (e) {}
@@ -529,6 +561,16 @@
     log('Q25 已開啟 issue 草稿');
   }
   $('cc-h-report').onclick = reportIssue;
+
+  // ── X8 自訂上限 ────────────────────────────────────
+  function editCaps() {
+    let s = null;
+    try { s = prompt('每小時上限,每日上限（例 150,500）', S.hourlyCap + ',' + S.dailyCap); } catch (e) {}
+    if (!s) return;
+    const p = s.split(',').map(x => parseInt(x.trim(), 10)).filter(n => n > 0);
+    if (p.length === 2) { S.hourlyCap = p[0]; S.dailyCap = p[1]; store.set('hourlyCap', S.hourlyCap); store.set('dailyCap', S.dailyCap); refreshBars(); log('X8 上限 → ' + S.hourlyCap + '/' + S.dailyCap); }
+  }
+  $('cc-h-caps').onclick = editCaps;
 
   // ── P15 每小時歷史圖（W4 月輪轉 + W11 SVG 折線）────────
   function histAdd(n) {
@@ -806,6 +848,20 @@
     if (!S.autoVote || !S.running) return;
     const now = Date.now();
     if (now - S.voteAt < 300000) return;
+    // X7：先挑被攻擊清單中控制度最低的國家，再投它為目標
+    if (S.voteSmart && !switching) {
+      openAttackList().then(rows => {
+        if (!rows || !rows.length) return;
+        let best = rows[0], bc = 101;
+        for (const r of rows) { const c = ctrlOf(r); if (c < bc) { bc = c; best = r; } }
+        best.click();
+        setTimeout(() => {
+          const b = [...document.querySelectorAll('button')].find(x => /投票選為目標/.test(x.textContent || ''));
+          if (b && b.offsetParent !== null) { S.voteAt = Date.now(); try { b.click(); log('X7 投給最低控制度 ' + nmOf(best) + ' (' + bc + '%)'); } catch (e) {} }
+        }, 900);
+      }).catch(() => {});
+      return;
+    }
     const b = [...document.querySelectorAll('button')].find(x => /投票選為目標/.test(x.textContent || ''));
     if (b && b.offsetParent !== null) { S.voteAt = now; try { b.click(); log('U9 投票'); } catch (e) {} }
   }
@@ -850,6 +906,9 @@
       y = r.y + r.height * (0.3 + Math.random() * 0.4);
       // W17：避免與上一次同一像素（遊戲 FP() 會累計同座標連續次數 PP/NP）
       if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 3 || Math.abs(y - S.lastClick.y) > 3) break;
+    }
+    if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 3 && Math.abs(y - S.lastClick.y) <= 3) {
+      x += (x >= S.lastClick.x ? 4 : -4);
     }
     S.lastClick = { x: x, y: y };
     const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };
@@ -912,8 +971,8 @@
   function loop() {
     if (!S.running) return;
     // W19：已在封鎖期／已達上限就不要繼續點（可用「上限守衛」開關關閉）
-    if (S.guard && S.hourly.n >= 150) { setCapUntil('hourly'); stop(); status('達每小時上限 150，已停止', true); return; }
-    if (S.guard && S.daily.n >= 500) { setCapUntil('daily'); stop(); status('達每日上限 500，已停止', true); return; }
+    if (S.guard && S.hourly.n >= S.hourlyCap) { setCapUntil('hourly'); stop(); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); return; }
+    if (S.guard && S.daily.n >= S.dailyCap) { setCapUntil('daily'); stop(); status('達每日上限 ' + S.dailyCap + '，已停止', true); return; }
     const now = Date.now();
     if (S.paused && !S.pauseReason) { S.timer = WT.later(loop, 800); return; }
     if (S.humanRest && S.restUntil && now < S.restUntil) { S.paused = true; S.pauseReason = 'rest'; status(T.rest); S.timer = WT.later(loop, 1000); return; }
@@ -951,6 +1010,8 @@
       }
     }
     const txt = pageText();
+    // X1：別的國家正在進攻 → 等它停手 5 秒（規則：停手 5 秒後任何人都能接手）
+    if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
     if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut); log('點擊用完'); return; }
     if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
     if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
@@ -995,7 +1056,8 @@
     }
     status('執行中（F4 停止）'); stat();
     // W17：反偵測強化時把速度壓到 ≤6/s、間隔抖動更大、偶爾多停一下（避免 1 秒內固定節奏）
-    const effCps = S.antiDetect ? Math.min(S.cps, 6) : S.cps;
+    // X2：⚡ 狂熱期間（1.5×、無保護、無等待）可加速到 cps+2（上限 8）
+    const effCps = S.frenzy ? Math.min(8, S.cps + 2) : (S.antiDetect ? Math.min(S.cps, 6) : S.cps);
     const wait = (1000 / effCps) * (S.antiDetect ? (0.8 + Math.random() * 0.7) : (0.75 + Math.random() * 0.5))
       + (Math.random() < (S.antiDetect ? 0.12 : 0.08) ? 300 + Math.random() * 600 : 0);
     S.timer = WT.later(loop, wait);
@@ -1079,14 +1141,42 @@
       if (S.protectUntil && Date.now() < S.protectUntil) {
         status('保護中，' + Math.ceil((S.protectUntil - Date.now()) / 1000) + 's 後自動續點');
       }
-      // W22 佔領進度（控制度 %）＋ 佔領成功通知
+      // W22/X1/X2/X4/X5/X10 佔領進度、5 秒接手、Frenzy、控制度曲線、佔領紀錄
       try {
         const pt = pageText();
         const hm = pt.match(/控制度\s*(\d+)\s*%/);
-        if (hm) S.hold = +hm[1];
+        if (hm) {
+          const v = +hm[1];
+          S.hold = v;
+          const last = S.holdHist[S.holdHist.length - 1];
+          if (!last || last.v !== v) {
+            S.holdHist.push({ t: Date.now(), v });
+            while (S.holdHist.length > 60) S.holdHist.shift();
+            store.set('holdHist', S.holdHist);
+            renderHold();
+          }
+          if (!S.holdSeen) { S.holdSeen = true; S.engage++; store.set('engage', S.engage); }
+        } else { S.holdSeen = false; S.hold = null; }
         if (/你幫助佔領了|You helped claim/.test(pt)) {
-          if (!S.claimNotified) { S.claimNotified = true; log('W22 佔領成功！'); notify('Claim Your Country', '你幫助佔領了一個國家！'); }
+          if (!S.claimNotified) {
+            S.claimNotified = true;
+            S.claims.push({ t: Date.now(), v: S.hold });
+            while (S.claims.length > 20) S.claims.shift();
+            store.set('claims', S.claims);
+            log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！');
+            // X3：成功後立刻換下一個目標
+            if (S.autoNext) setTimeout(() => { try { autoSwitchToAttacked(); } catch (e) {} }, 700);
+          }
         } else if (S.claimNotified) { S.claimNotified = false; }
+        // X1：別的國家正在進攻 → 等它停手 5 秒
+        if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(pt)) {
+          if (!S.waitLogged) { S.waitLogged = true; log('X1 對方正在進攻 → 等停手 5 秒'); }
+          S.waitTurn = Date.now();
+        } else if (S.waitLogged) { S.waitLogged = false; }
+        // X2：⚡ Frenzy 20 分鐘（1.5×、無保護、無等待）
+        const fr = /狂熱進行中|Frenzy is on/.test(pt);
+        if (fr && !S.frenzy) { S.frenzy = true; log('X2 ⚡ 狂熱開始（1.5×、無保護、無等待）'); notify('Claim Your Country', '⚡ 狂熱開始'); }
+        else if (!fr && S.frenzy) { S.frenzy = false; log('X2 狂熱結束'); }
       } catch (e) {}
       // W19：上限封鎖期結束 → 解除
       if (S.capUntil) {
@@ -1136,5 +1226,6 @@
   })();
 
   renderHist();
+  renderHold();
   log('v7 載入');
 })();

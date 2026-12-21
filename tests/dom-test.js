@@ -43,6 +43,8 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('按鈕列（Q23/Q25/Q29）', ['cc-h-sched', 'cc-h-report', 'cc-h-stats'].every(id => !!$(id)));
   ok('W8 低調模式開關', !!$('cc-h-stealth'));
   ok('W20 上限守衛開關', !!$('cc-h-guard'));
+  ok('X8 自訂上限按鈕', !!$('cc-h-caps'));
+  ok('X7 投票策略開關', !!$('cc-h-votesmart'));
   ok('W21 進階開關收合（details）', !!$('cc-h-adv') && $('cc-h-adv').tagName === 'DETAILS');
   ok('W21 面板可滾動', (function () { const el = $('cc-helper-ui'); const cs = w.getComputedStyle(el); return cs.maxHeight !== 'none' || (el.style.maxHeight || '').length > 0; })());
   ok('W8 低調模式 → 面板半透明', (function () { const el = $('cc-h-stealth'); el.checked = true; el.onchange(); const o = $('cc-helper-ui').style.opacity; el.checked = false; el.onchange(); return o === '0.35'; })());
@@ -186,6 +188,17 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   const d22 = w5.document.createElement('div'); d22.textContent = '控制度 42%'; w5.document.body.appendChild(d22);
   await sleep(2400);
   ok('W22 控制度顯示（' + w5.document.getElementById('cc-h-quota').textContent + '）', /控制度 42%/.test(w5.document.getElementById('cc-h-quota').textContent));
+  // X1 / X2：對方進攻中、Frenzy
+  const dX = w5.document.createElement('div'); dX.textContent = '對方停手5秒後你就能進攻 ⚡ 狂熱進行中：佔領1.5倍，無保護，佔領之間無需等待';
+  w5.document.body.appendChild(dX);
+  await sleep(2600);
+  const logX = w5.localStorage.getItem('c c h:log') || '';
+  ok('X1 偵測「對方正在進攻」', /X1 對方正在進攻/.test(logX));
+  ok('X2 偵測「⚡ 狂熱進行中」', /X2 ⚡ 狂熱開始/.test(logX));
+  // X4：控制度變化兩次 → 曲線出現
+  d22.textContent = '控制度 30%';
+  await sleep(2600);
+  ok('X4 控制度曲線容器', !!w5.document.getElementById('cc-h-hold') && /polyline/.test(w5.document.getElementById('cc-h-hold').innerHTML));
   w5.close();
 
   const pass = R.filter(x => x.startsWith('PASS')).length;
