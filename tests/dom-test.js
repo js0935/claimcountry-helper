@@ -184,7 +184,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   const origParse = w5.JSON.parse;
   w5.JSON.parse = function (...a) { parseCount++; return origParse.apply(this, a); };
   w5.localStorage.setItem('c c h:notify', 'true');
-  w5.localStorage.setItem('c c h:webhook', JSON.stringify('http://example.test/hook'));
+  w5.localStorage.setItem('c c h:webhook', JSON.stringify('http://example.test/hook, https://api.telegram.org/botTOKEN/sendMessage?chat_id=12345'));
   const fetchCalls = [];
   w5.fetch = (url, opts) => { fetchCalls.push({ url: String(url), body: opts && opts.body ? String(opts.body) : '' }); return Promise.resolve({ ok: true }); };
   w5.eval(src);
@@ -219,6 +219,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('X1 偵測「對方正在進攻」', /X1 對方正在進攻/.test(logX));
   ok('X2 偵測「⚡ 狂熱進行中」', /X2 ⚡ 狂熱開始/.test(logX));
   ok('V4 webhook 推播（' + fetchCalls.length + ' 次）', fetchCalls.some(c => c.url === 'http://example.test/hook' && /狂熱/.test(c.body)));
+  ok('Y17 Telegram 格式（form: chat_id + text）', fetchCalls.some(c => /api\.telegram\.org\/botTOKEN\/sendMessage$/.test(c.url) && /^chat_id=12345&text=/.test(c.body) && /%E7%8B%82%E7%86%B1/.test(c.body)));
   // X4：控制度變化兩次 → 曲線出現
   w5.document.getElementById('claim').textContent = '防守 為 測試國 守住 · 控制度 30%';
   await sleep(2600);

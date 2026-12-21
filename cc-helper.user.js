@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      10.0
+// @version      10.1
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -85,7 +85,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '10.0';
+  const VERSION = '10.1';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -202,11 +202,21 @@
     try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
     try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
-    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔）
+    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：支援 Telegram 格式）
     if (S.webhook) {
       const urls = String(S.webhook).split(/[\s,;]+/).filter(u => /^https?:\/\//i.test(u));
+      const text = '[' + title + '] ' + (body || '');
       for (const u of urls) {
-        try { fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '[' + title + '] ' + (body || '') }) }); } catch (e) {}
+        try {
+          if (/api\.telegram\.org/i.test(u)) {
+            let chatId = '';
+            try { chatId = new URL(u).searchParams.get('chat_id') || ''; } catch (e) {}
+            const base = u.split('?')[0];
+            fetch(base, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'chat_id=' + encodeURIComponent(chatId) + '&text=' + encodeURIComponent(text) });
+          } else {
+            fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text }) });
+          }
+        } catch (e) {}
       }
     }
   }
@@ -605,7 +615,7 @@
   // ── Q18 Webhook 設定 ───────────────────────────────
   function editWebhook() {
     let s = null;
-    try { s = prompt('Webhook URL（可多個，用逗號分隔；留空=關閉）', S.webhook || ''); } catch (e) {}
+    try { s = prompt('Webhook URL（可多個，逗號分隔；Discord 直接貼，Telegram 貼含 chat_id 的 sendMessage URL）', S.webhook || ''); } catch (e) {}
     if (s === null) return;
     S.webhook = s.trim(); store.set('webhook', S.webhook);
     log(S.webhook ? 'Q18 Webhook 已設定' : 'Q18 Webhook 已關閉');

@@ -159,6 +159,7 @@ ok('Y12 多 Webhook', user.includes('split(/[\\s,;]+/)') && user.includes('Y12 W
 ok('Y5 成功率條', user.includes('cc-h-ratef') && user.includes('function renderRate'));
 ok('Y9 面板分頁', user.includes('cc-h-tab1') && user.includes('cc-h-gA') && user.includes('Y9：面板分頁'));
 ok('Y15 popup 即時狀態', read('extension/bridge.js').includes('ccStatus') && read('extension/popup.js').includes('ccStatus'));
+ok('Y17 Telegram webhook 格式', user.includes('api\\.telegram\\.org') && user.includes("'&text=' + encodeURIComponent(text)"));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
