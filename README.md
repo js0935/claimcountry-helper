@@ -416,6 +416,11 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v9.4 | O22 `flushNow` 防重置被待寫入覆蓋（含回歸測試） |
 | v9.5 | O24 元素 id lint（build／CI 接入） |
 | v9.6 | X14 智慧防守（本國 100% 就不點） |
+| v9.7 | W22b 控制度只取目前看的國家（排除 `.lrow` 清單） |
+| v9.8 | Y1 readHold 多來源、Y2 佔領紀錄含國名、Y4 狂熱日曆、Y6 自適應守攻、Y7 保護期投票、Y8 只守模式、Y10 預設組、Y11 歷史 CSV、Y14 release 腳本、Y16 mock 頁 lrow |
+| v9.9 | Y3 why 日／韓文、Y12 多 Webhook |
+| v10.0 | Y5 成功率條、Y9 面板分頁（主頁／工具／日誌）、Y15 popup 即時狀態 |
+| v10.1 | Y17 Telegram webhook 格式（form `chat_id` + `text`） |
 
 ---
 
