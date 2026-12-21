@@ -119,6 +119,20 @@ ok('X8 自訂上限', user.includes('cc-h-caps') && user.includes('S.hourlyCap')
 ok('X10 佔領成功率', user.includes('成功率'));
 ok('X7 投票策略', user.includes('cc-h-votesmart') && user.includes('X7 投給最低控制度'));
 ok('X11 保護期倒數常駐', user.includes('X11：不管倒數長短'));
+ok('O1 localStorage 合併寫入', user.includes('setSoon') && user.includes('flushSoon'));
+ok('O2 只 parse me 封包', user.includes('42["me"') && user.includes('indexOf(\'42["me"\') !== 0'));
+ok('O3 pageText 用 textContent', user.includes("(el && el.textContent)"));
+ok('O4/O16 DOM 寫入節流', user.includes('function stat(force)') && user.includes('function refreshBars(force)'));
+ok('O5 按鈕快取', user.includes('function qButtons()'));
+ok('O6 MutationObserver', user.includes('MutationObserver'));
+ok('O10 waitForEl', user.includes('function waitForEl'));
+ok('O11 refillTiers 速度上限', user.includes('tierCap'));
+ok('O12 Frenzy 預告', user.includes('狂熱 15 分鐘後開始'));
+ok('O13 外星人預告', user.includes('外星人入侵即將開始'));
+ok('O15 任務真實進度', user.includes('S.missions'));
+ok('O18 WHY_TEXT 多語', user.includes('LANG.startsWith(\'zh\')') && user.includes('WHY_TEXT'));
+ok('O19 建置腳本', fs.existsSync(path.join(root, 'scripts/build.mjs')));
+ok('O20 dom-test 有 O2 測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('O2 非 me 封包不 JSON.parse'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));

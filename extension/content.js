@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      9.1
+// @version      9.2
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -19,6 +19,12 @@
     get(k, d) { try { const v = localStorage.getItem('c c h:' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('c c h:' + k, JSON.stringify(v)); } catch (e) {} },
   };
+  // O1：高頻寫入改 2 秒合併 flush（localStorage 同步寫會卡主執行緒）
+  const _pending = {};
+  let _flushTimer = 0;
+  function flushSoon() { _flushTimer = 0; for (const k in _pending) { store.set(k, _pending[k]); delete _pending[k]; } }
+  store.setSoon = function (k, v) { _pending[k] = v; if (!_flushTimer) _flushTimer = setTimeout(flushSoon, 2000); };
+  try { addEventListener('beforeunload', flushSoon); addEventListener('pagehide', flushSoon); } catch (e) {}
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // ── N14 多語系 ─────────────────────────────────────
@@ -73,9 +79,10 @@
     hold: null, claimNotified: false,
     hourlyCap: store.get('hourlyCap', 150), dailyCap: store.get('dailyCap', 500),
     waitTurn: 0, frenzy: false, waitLogged: false, holdHist: store.get('holdHist', []) || [],
+    frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '9.1';
+  const VERSION = '9.2';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -112,10 +119,17 @@
   } catch (e) { S.bc = null; }
 
   // ── P8 日誌持久化 ──────────────────────────────────
-  function saveLog() { try { store.set('log', S.log.slice(-60)); } catch (e) {} }
+  function saveLog() { try { store.setSoon('log', S.log.slice(-60)); } catch (e) {} }
   let switching = false;
   let cachedText = '', cachedAt = 0;
-  function pageText() { const now = Date.now(); if (now - cachedAt > 1200) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.innerText) || ''; cachedAt = now; } return cachedText; }
+  function pageText() { const now = Date.now(); if (now - cachedAt > 1200) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
+
+  // O5：按鈕清單快取 500ms（避免每秒多次全頁掃描）
+  let _btnCache = null, _btnAt = 0;
+  function qButtons() { const now = Date.now(); if (!_btnCache || now - _btnAt > 500) { _btnCache = Array.prototype.slice.call(document.querySelectorAll('button')); _btnAt = now; } return _btnCache; }
+  function invalidateButtons() { _btnCache = null; }
+  // O10：等元素出現（取代固定 sleep）
+  async function waitForEl(sel, ms) { const t0 = Date.now(); while (Date.now() - t0 < (ms || 1500)) { const el = document.querySelector(sel); if (el) return el; await sleep(100); } return null; }
 
   // X4 控制度曲線（最近 60 個樣本）
   function renderHold() {
@@ -133,7 +147,7 @@
   }
 
   function log(msg) { S.log.push(new Date().toLocaleTimeString() + ' ' + msg); if (S.log.length > 60) S.log.shift(); renderLog(); saveLog(); }
-  function saveStats() { store.set('stats', { sent: S.sent, accepted: S.accepted }); }
+  function saveStats() { store.setSoon('stats', { sent: S.sent, accepted: S.accepted }); }
   function notify(title, body) {
     if (!S.notify || S.stealth) return;
     try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
@@ -155,7 +169,7 @@
           seen.add(this);
           this.addEventListener('message', ev => {
             try {
-              if (typeof ev.data !== 'string' || !ev.data.startsWith('42')) return;
+              if (typeof ev.data !== 'string' || ev.data.indexOf('42["me"') !== 0) return;   // O2：只 parse me 封包
               const arr = JSON.parse(ev.data.slice(2));
               if (Array.isArray(arr) && arr[0] === 'me' && arr[1] && typeof arr[1] === 'object') {
                 const m = arr[1];
@@ -204,7 +218,7 @@
     if (S.hourly.h !== hKey) S.hourly = { h: hKey, n: 0 };
     if (S.daily.d !== dKey) S.daily = { d: dKey, n: 0 };
     S.hourly.n += n; S.daily.n += n;
-    store.set('hourly', S.hourly); store.set('daily', S.daily);
+    store.setSoon('hourly', S.hourly); store.setSoon('daily', S.daily);
     histAdd(n);
     if (S.guard && S.hourly.n >= S.hourlyCap) { stop(); setCapUntil('hourly'); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); log('U4 每小時上限 ' + S.hourlyCap); notify('Claim Your Country', '每小時上限 ' + S.hourlyCap + ' 已達'); }
     if (S.guard && S.daily.n >= S.dailyCap) { stop(); setCapUntil('daily'); status('達每日上限 ' + S.dailyCap + '，已停止', true); log('U4 每日上限 ' + S.dailyCap); notify('Claim Your Country', '每日上限 ' + S.dailyCap + ' 已達'); }
@@ -322,8 +336,10 @@
   })();
 
   function status(s, warn) { statusEl.textContent = s; statusEl.style.color = warn ? '#ff7b72' : '#8a94a6'; }
-  function stat() { const rate = S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0; statEl.textContent = T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + ' (' + rate + '%) · 拒絕 ' + Math.max(0, S.sent - S.accepted) + (S.paused ? ' · ⚠' : ''); }
-  function renderLog() { logEl.textContent = S.log.slice(-5).join('\n'); }
+  // O4/O16：DOM 寫入節流（250ms），tick 每秒強制刷新一次
+  let _lastStatAt = 0, _lastLogAt = 0, _lastBarsAt = 0;
+  function stat(force) { const now = Date.now(); if (!force && now - _lastStatAt < 250) return; _lastStatAt = now; const rate = S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0; statEl.textContent = T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + ' (' + rate + '%) · 拒絕 ' + Math.max(0, S.sent - S.accepted) + (S.paused ? ' · ⚠' : ''); }
+  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-5).join('\n'); }
   function refreshQuota() {
     if (!S.me) { quotaEl.textContent = T.quotaWait; return; }
     const m = S.me;
@@ -346,7 +362,8 @@
   // refreshQuota 由 ticker 每秒呼叫
 
   // ── M4 配額進度條 ──────────────────────────────────
-  function refreshBars() {
+  function refreshBars(force) {
+    const now = Date.now(); if (!force && now - _lastBarsAt < 250) return; _lastBarsAt = now;
     const h = Math.min(100, Math.round(S.hourly.n / S.hourlyCap * 100)), d = Math.min(100, Math.round(S.daily.n / S.dailyCap * 100));
     const hf = $('cc-h-hf'), df = $('cc-h-df'), ht = $('cc-h-ht'), dt = $('cc-h-dt');
     if (hf) hf.style.width = h + '%'; if (df) df.style.width = d + '%';
@@ -546,6 +563,9 @@
     // X6 任務進度（Tap 300 / Tap 800）
     lines.push('');
     lines.push('今日點擊 ' + S.daily.n + '（任務 300：' + Math.min(100, Math.round(S.daily.n / 300 * 100)) + '%，800：' + Math.min(100, Math.round(S.daily.n / 800 * 100)) + '%）');
+    // O15 任務面板真實進度
+    if (S.missions && S.missions.length) { lines.push('任務面板：'); for (const m of S.missions) lines.push('  ' + m); }
+    if (S.myCountries) lines.push('持有國數 ' + S.myCountries + '（速度上限 ' + (S.myCountries >= 30 ? 4 : S.myCountries >= 20 ? 5 : S.myCountries >= 10 ? 6 : 8) + '/s）');
     const text = lines.join('\n');
     try { navigator.clipboard.writeText(text); } catch (e) {}
     try { prompt('統計（已複製）', text); } catch (e) {}
@@ -596,7 +616,7 @@
       if (!e) { e = { h: key, n: 0 }; hist.push(e); }
       e.n += n;
       while (hist.length > 48) hist.shift();
-      store.set('hist', hist);
+      store.setSoon('hist', hist);
       renderHist();
     } catch (e) {}
   }
@@ -632,7 +652,7 @@
 
   // P2：多語系「我的國家」按鈕比對
   function openMyCountry() {
-    const b = [...document.querySelectorAll('button')].find(x => /我的國家|我的国家|My country|自国|내 나라|Моя страна|Mein Land|Mon pays|Mi país|Meu país|بلدي|Mój kraj|Ülkem|Il mio paese/i.test(x.textContent || ''));
+    const b = qButtons().find(x => /我的國家|我的国家|My country|自国|내 나라|Моя страна|Mein Land|Mon pays|Mi país|Meu país|بلدي|Mój kraj|Ülkem|Il mio paese/i.test(x.textContent || ''));
     if (b) { b.click(); return true; }
     return false;
   }
@@ -650,14 +670,14 @@
     if (b && b.offsetParent !== null) return b;
     b = [...document.querySelectorAll('button[class*="claim" i], button[aria-label*="claim" i], button[data-action*="claim" i]')].find(x => x.offsetParent !== null);
     if (b) return b;
-    b = [...document.querySelectorAll('button')].find(x => x.offsetParent !== null && /^(防守|佔領|解放|攻擊|defend|claim|liberate|attack)/i.test((x.textContent || '').trim()));
+    b = qButtons().find(x => x.offsetParent !== null && /^(防守|佔領|解放|攻擊|defend|claim|liberate|attack)/i.test((x.textContent || '').trim()));
     return b || null;
   }
 
   // ── W1 選擇器健康檢查 ──────────────────────────────
   function healthCheck() {
     try {
-      const cands = [...document.querySelectorAll('button')].filter(x => x.offsetParent !== null)
+      const cands = qButtons().filter(x => x.offsetParent !== null)
         .map(x => (x.className || '(no-class)') + '|' + (x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24))
         .slice(0, 8);
       log('W1 找不到 claim 按鈕，候選: ' + cands.join(' ; '));
@@ -705,11 +725,11 @@
 
   // ── U6/N8/N9/N10 切換目標 ──────────────────────────
   async function openAttackList() {
-    const btn = [...document.querySelectorAll('button')].find(x => /被攻擊中|Under attack/i.test(x.textContent || ''));
+    const btn = qButtons().find(x => /被攻擊中|Under attack/i.test(x.textContent || ''));
     if (!btn) return null;
     const m = (btn.textContent || '').match(/(\d+)/);
     if (!(m && +m[1] > 0)) return null;
-    btn.click(); await sleep(700);
+    btn.click(); await waitForEl('div.lrow', 1500);
     return [...document.querySelectorAll('div.lrow')];
   }
   function ctrlOf(row) {
@@ -727,7 +747,7 @@
     try {
       const rows = [...document.querySelectorAll('div.lrow')];
       if (rows.length && rows[0].offsetParent !== null) {
-        const btn = [...document.querySelectorAll('button')].find(x => /被攻擊中|Under attack/i.test(x.textContent || ''));
+        const btn = qButtons().find(x => /被攻擊中|Under attack/i.test(x.textContent || ''));
         if (btn) btn.click();
       }
     } catch (e) {}
@@ -772,7 +792,7 @@
         let bestN = -1; for (const r of rows) { const n = hotOf(r); if (n > bestN) { bestN = n; pick = r; } }
       }
       if (!pick) pick = rows[0];
-      pick.click(); await sleep(900);
+      pick.click(); await sleep(250); await waitForEl('.claim', 1200);
       closeAttackList();
       log('U6 自動切換 → ' + nmOf(pick));
     } catch (e) { log('N3 切換失敗 → 回我的國家'); openMyCountry(); }
@@ -786,7 +806,7 @@
       const rows = await openAttackList();
       if (!rows) { openMyCountry(); return false; }
       for (const r of rows.slice(0, 8)) {
-        r.click(); await sleep(800);
+        r.click(); await sleep(250); await waitForEl('.claim', 800); await sleep(120);
         const stt = claimState();
         if (stt.exists && !stt.protected && !stt.notTarget) { log('U7 選下一國 → ' + nmOf(r)); return true; }
       }
@@ -804,7 +824,7 @@
     const now = Date.now();
     if (now - S.chatAt < 60000) return;
     S.chatAt = now;
-    const btn = [...document.querySelectorAll('button')].find(x => /^聊天/.test((x.textContent || '').trim()));
+    const btn = qButtons().find(x => /^聊天/.test((x.textContent || '').trim()));
     if (!btn) return;
     btn.click(); await sleep(900);
     const inp = document.querySelector('input.cmsg-in');
@@ -828,15 +848,15 @@
     const now = Date.now();
     if (now - S.allyApplyAt < 300000) return;
     S.allyApplyAt = now;
-    const allyBtn = [...document.querySelectorAll('button')].find(x => /同盟/.test(x.textContent || ''));
+    const allyBtn = qButtons().find(x => /同盟/.test(x.textContent || ''));
     if (!allyBtn) return;
     allyBtn.click(); await sleep(800);
     try {
-      const names = [...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).filter(t => t && t.length <= 6 && !/[0-9🙋🗳️➕🤝🌍🟢]/.test(t) && !/同盟|投票|新|我的國家|開始|匯|鍵|CSV/.test(t));
+      const names = qButtons().map(b => (b.textContent || '').trim()).filter(t => t && t.length <= 6 && !/[0-9🙋🗳️➕🤝🌍🟢]/.test(t) && !/同盟|投票|新|我的國家|開始|匯|鍵|CSV/.test(t));
       if (names.length) { S.allyNames = names.slice(0, 30); log('M3 盟友名單 ' + S.allyNames.length); }
     } catch (e) {}
     if (S.autoAllyApply) {
-      const apply = [...document.querySelectorAll('button')].find(x => x.offsetParent !== null && /申請加入/.test(x.textContent || ''));
+      const apply = qButtons().find(x => x.offsetParent !== null && /申請加入/.test(x.textContent || ''));
       if (apply) { try { apply.click(); log('M2 申請加入同盟'); } catch (e) {} }
     }
     await sleep(300);
@@ -856,13 +876,13 @@
         for (const r of rows) { const c = ctrlOf(r); if (c < bc) { bc = c; best = r; } }
         best.click();
         setTimeout(() => {
-          const b = [...document.querySelectorAll('button')].find(x => /投票選為目標/.test(x.textContent || ''));
+          const b = qButtons().find(x => /投票選為目標/.test(x.textContent || ''));
           if (b && b.offsetParent !== null) { S.voteAt = Date.now(); try { b.click(); log('X7 投給最低控制度 ' + nmOf(best) + ' (' + bc + '%)'); } catch (e) {} }
         }, 900);
       }).catch(() => {});
       return;
     }
-    const b = [...document.querySelectorAll('button')].find(x => /投票選為目標/.test(x.textContent || ''));
+    const b = qButtons().find(x => /投票選為目標/.test(x.textContent || ''));
     if (b && b.offsetParent !== null) { S.voteAt = now; try { b.click(); log('U9 投票'); } catch (e) {} }
   }
 
@@ -871,13 +891,13 @@
     if (!S.autoAlly || !S.running) return;
     const now = Date.now();
     if (now - S.allyAt < 60000) return;
-    const tab = [...document.querySelectorAll('button')].find(x => /投票/.test(x.textContent || '') && /\d/.test(x.textContent || ''));
+    const tab = qButtons().find(x => /投票/.test(x.textContent || '') && /\d/.test(x.textContent || ''));
     if (!tab) return;
     S.allyAt = now;
     try {
       tab.click();
       setTimeout(() => {
-        const b = [...document.querySelectorAll('button')].find(x => x.offsetParent !== null && /^(同意|贊成|批准|approve|agree)/i.test((x.textContent || '').trim()));
+        const b = qButtons().find(x => x.offsetParent !== null && /^(同意|贊成|批准|approve|agree)/i.test((x.textContent || '').trim()));
         if (b) { try { b.click(); log('N11 同盟投票'); } catch (e) {} }
       }, 600);
     } catch (e) {}
@@ -895,7 +915,9 @@
   // ── N13 更細的 Cloudflare/Turnstile 偵測 ────────────
   const turnstile = () => !!document.querySelector('.ts-card') || !!document.querySelector('iframe[src*="challenges.cloudflare.com"]') || /Just a moment|請稍候/.test(document.title || '');
   // W17：遊戲 me.why 代碼 → 中文說明（來源 main.js 的 why 表）
-  const WHY_TEXT = { slow: '疑似機器人 10s', fast: '太快 10s', bot: '疑似機器人 5m', botw: '疑似機器人 10s', check: '人類驗證', dup: '同網路已有人', no_country: '無法判定國家', vpn_zh: 'VPN/機房網路', banned: '被封鎖', paused: '遊戲暫停', break: '賽季休息' };
+  const WHY_TEXT = LANG.startsWith('zh')
+    ? { slow: '疑似機器人 10s', fast: '太快 10s', bot: '疑似機器人 5m', botw: '疑似機器人 10s', check: '人類驗證', dup: '同網路已有人', no_country: '無法判定國家', vpn_zh: 'VPN/機房網路', banned: '被封鎖', paused: '遊戲暫停', break: '賽季休息' }
+    : { slow: 'bot? 10s', fast: 'too fast 10s', bot: 'bot? 5m', botw: 'bot? 10s', check: 'human check', dup: 'same network', no_country: 'no country', vpn_zh: 'VPN/datacenter', banned: 'banned', paused: 'paused', break: 'season break' };
 
   function fireClaim(btn) {
     const r = btn.getBoundingClientRect();
@@ -1061,7 +1083,12 @@
     status('執行中（F4 停止）'); stat();
     // W17：反偵測強化時把速度壓到 ≤6/s、間隔抖動更大、偶爾多停一下（避免 1 秒內固定節奏）
     // X2：⚡ 狂熱期間（1.5×、無保護、無等待）可加速到 cps+2（上限 8）
-    const effCps = S.frenzy ? Math.min(8, S.cps + 2) : (S.antiDetect ? Math.min(S.cps, 6) : S.cps);
+    let effCps = S.frenzy ? Math.min(8, S.cps + 2) : (S.antiDetect ? Math.min(S.cps, 6) : S.cps);
+    // O11：依持有國數套 refillTiers 上限（大國補得慢 → 別燒太快）
+    if (!S.frenzy) {
+      const tierCap = S.myCountries >= 30 ? 4 : S.myCountries >= 20 ? 5 : S.myCountries >= 10 ? 6 : 8;
+      effCps = Math.min(effCps, tierCap);
+    }
     const wait = (1000 / effCps) * (S.antiDetect ? (0.8 + Math.random() * 0.7) : (0.75 + Math.random() * 0.5))
       + (Math.random() < (S.antiDetect ? 0.12 : 0.08) ? 300 + Math.random() * 600 : 0);
     S.timer = WT.later(loop, wait);
@@ -1122,7 +1149,7 @@
   let tickN = 0;
   function tick() {
     tickN++;
-    try { refreshQuota(); } catch (e) {}
+    try { refreshQuota(); stat(true); renderLog(true); refreshBars(true); } catch (e) {}
     // Q9 事件提醒：整點重置 / 外星人入侵開始結束
     try {
       const d = new Date();
@@ -1181,6 +1208,22 @@
         const fr = /狂熱進行中|Frenzy is on/.test(pt);
         if (fr && !S.frenzy) { S.frenzy = true; log('X2 ⚡ 狂熱開始（1.5×、無保護、無等待）'); notify('Claim Your Country', '⚡ 狂熱開始'); }
         else if (!fr && S.frenzy) { S.frenzy = false; log('X2 狂熱結束'); }
+        // O12：Frenzy 前 15 分鐘預告
+        if (/15分鐘後狂熱|Frenzy in 15 min/.test(pt)) {
+          if (!S.frenzySoon) { S.frenzySoon = true; log('O12 ⚡ 狂熱 15 分鐘後開始（準備）'); notify('Claim Your Country', '⚡ 狂熱 15 分鐘後開始'); }
+        } else if (S.frenzySoon && !fr) S.frenzySoon = false;
+        // O13：外星人入侵預告（chip 顯示「外星人入侵 X後」）
+        if (/外星人入侵[^。\n]{0,12}後|Alien invasion in/.test(pt)) {
+          if (!S.alienSoon) { S.alienSoon = true; log('O13 👽 外星人入侵即將開始'); notify('Claim Your Country', '👽 外星人入侵即將開始'); }
+        } else if (S.alienSoon && !alienActive()) S.alienSoon = false;
+        // O11：持有國數（refillTiers 依國數：0–9 每3分150、10–19 每4分100、20–29 每5分75、30+ 每6分60）
+        const cm = pt.match(/現在擁有\s*(\d+)\s*個國家|now holds\s+(\d+)\s+countr/);
+        if (cm) S.myCountries = +(cm[1] || cm[2]);
+        // O15：任務真實進度（例：點擊 120/300）
+        try {
+          const ms = [...pt.matchAll(/(?:點擊|防守|進攻|協助|Tap|Defend|Attack|Help)[^\d]{0,12}(\d+)\s*\/\s*(\d+)/g)].slice(0, 4).map(m => m[0].replace(/\s+/g, ' ').trim());
+          if (ms.length) S.missions = ms;
+        } catch (e) {}
       } catch (e) {}
       // W19：上限封鎖期結束 → 解除
       if (S.capUntil) {
@@ -1204,6 +1247,20 @@
     if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} }
     if (tickN % 15 === 0) { try { chatTask(); } catch (e) {} try { allyTask(); } catch (e) {} }
   }
+  // O6：DOM 變動（按鈕文字／事件 chip 變化）時提早跑 tick，最多 400ms 一次
+  (function observeDom() {
+    try {
+      let last = 0, timer = 0;
+      const mo = new MutationObserver(() => {
+        if (!S.running && !S.autoRun) return;
+        if (timer) return;
+        const wait = Math.max(0, 400 - (Date.now() - last));
+        timer = setTimeout(() => { timer = 0; last = Date.now(); try { tick(); } catch (e) {} }, wait);
+      });
+      mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    } catch (e) {}
+  })();
+
   (function startTicker() {
     try {
       const src = 'setInterval(function(){ postMessage(1) }, 1000)';

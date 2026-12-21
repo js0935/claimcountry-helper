@@ -10,6 +10,8 @@ const html = fs.readFileSync(path.join(root, 'tests', 'mock.html'), 'utf8');
 const src = fs.readFileSync(path.join(root, 'cc-helper.user.js'), 'utf8');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// O7：條件等待（取代固定 sleep，避免計時邊界 flaky）
+const waitUntil = async (fn, ms = 5000, step = 100) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(step); } return false; };
 const R = [];
 const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
 
@@ -103,7 +105,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   // 自測按鈕
   $('cc-h-selftest').click();
   await sleep(200);
-  ok('P13 自測 8/8', /8\/8 PASS/.test(w.localStorage.getItem('c c h:log') || ''));
+  ok('P13 自測 8/8', /8\/8 PASS/.test($('cc-h-log').textContent));
 
   // ── W12：Q23 排程外（另開一個 jsdom，預先寫入排程）──
   const dom2 = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
@@ -132,8 +134,9 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   };
   w3.localStorage.setItem('c c h:autoRun', 'true');
   w3.eval(src);
-  await sleep(2200);
+  await waitUntil(() => /^(停止|Stop)$/.test(w3.document.getElementById('cc-h-go').textContent.trim()), 5000);
   ok('W18 自主監看 → 不按 F4 自動開始', /^(停止|Stop)$/.test(w3.document.getElementById('cc-h-go').textContent.trim()));
+  await waitUntil(() => /claim pointerdown/.test(w3.document.getElementById('log').textContent), 3000);
   ok('W18 自主監看 → 有送出 claim pointerdown', /claim pointerdown/.test(w3.document.getElementById('log').textContent));
   w3.document.getElementById('cc-h-go').click();
   await sleep(300);
@@ -151,7 +154,8 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   w4.localStorage.setItem('c c h:autoRun', 'true');
   w4.localStorage.setItem('c c h:capUntil', JSON.stringify(Date.now() + 30 * 60 * 1000));
   w4.eval(src);
-  await sleep(2500);
+  await waitUntil(() => /達上限/.test(w4.document.getElementById('cc-h-status').textContent), 5000);
+  await sleep(300);
   ok('W19 上限封鎖期內不自動開始', /^(開始|Start)$/.test(w4.document.getElementById('cc-h-go').textContent.trim()));
   ok('W19 狀態顯示「達上限，N 分後自動恢復」', /達上限/.test(w4.document.getElementById('cc-h-status').textContent));
   w4.close();
@@ -171,27 +175,34 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
     _emit(t, ev) { (this._ls[t] || []).forEach(f => f(ev)); }
   };
   Object.defineProperty(w5.HTMLElement.prototype, 'innerText', { get() { return this.textContent; }, configurable: true });
+  let parseCount = 0;
+  const origParse = w5.JSON.parse;
+  w5.JSON.parse = function (...a) { parseCount++; return origParse.apply(this, a); };
   w5.eval(src);
   const ws5 = new w5.WebSocket();
   ws5.send('42["c",[]]');
+  parseCount = 0;
+  for (let i = 0; i < 5; i++) ws5._emit('message', { data: '42["state",{"big":[1,2,3,4,5]}]' });
+  ok('O2 非 me 封包不 JSON.parse（parse 次數 ' + parseCount + '）', parseCount === 0);
   ws5._emit('message', { data: '42["me",{"left":59,"total":659,"canClick":true,"capIn":30000}]' });
   await sleep(150);
   const q5 = w5.document.getElementById('cc-h-quota').textContent;
   ok('Q7 配額顯示 小時池＋每日池（' + q5 + '）', /59/.test(q5) && /600/.test(q5));
   ws5._emit('message', { data: '42["me",{"left":0,"total":0,"canClick":false,"why":"bot"}]' });
   await sleep(150);
-  ok('Q8 why=bot → 中文顯示', /疑似機器人 5m/.test(w5.document.getElementById('cc-h-quota').textContent));
+  ok('Q8 why=bot → 中文顯示', /疑似機器人 5m|bot\? 5m/.test(w5.document.getElementById('cc-h-quota').textContent));
   ws5._emit('message', { data: '42["me",{"left":59,"total":659,"canClick":true}]' });
   await sleep(100);
   ok('Q8 恢復後 why 清除', !/原因:/.test(w5.document.getElementById('cc-h-quota').textContent));
   // W22 控制度顯示
   const d22 = w5.document.createElement('div'); d22.textContent = '控制度 42%'; w5.document.body.appendChild(d22);
-  await sleep(2400);
+  await waitUntil(() => /控制度 42%/.test(w5.document.getElementById('cc-h-quota').textContent), 5000);
   ok('W22 控制度顯示（' + w5.document.getElementById('cc-h-quota').textContent + '）', /控制度 42%/.test(w5.document.getElementById('cc-h-quota').textContent));
   // X1 / X2：對方進攻中、Frenzy
   const dX = w5.document.createElement('div'); dX.textContent = '對方停手5秒後你就能進攻 ⚡ 狂熱進行中：佔領1.5倍，無保護，佔領之間無需等待';
   w5.document.body.appendChild(dX);
   await sleep(2600);
+  await sleep(2400); // O1：等 setSoon 2 秒 flush 完再讀 localStorage
   const logX = w5.localStorage.getItem('c c h:log') || '';
   ok('X1 偵測「對方正在進攻」', /X1 對方正在進攻/.test(logX));
   ok('X2 偵測「⚡ 狂熱進行中」', /X2 ⚡ 狂熱開始/.test(logX));

@@ -1,11 +1,13 @@
 {
   "name": "claimcountry-helper",
-  "version": "7.8.0",
+  "version": "9.2.0",
   "private": true,
   "description": "Auto-click helper for the Claim Your Country browser game (userscript + Chrome MV3 extension)",
   "license": "MIT",
   "scripts": {
-    "check": "node --check cc-helper.user.js && node --check extension/content.js && node --check extension/background.js && node --check extension/options.js",
+    "build": "node scripts/build.mjs",
+    "sync": "node scripts/build.mjs --no-test",
+    "check": "node --check cc-helper.user.js && node --check extension/content.js && node --check extension/background.js && node --check extension/options.js && node --check extension/popup.js",
     "test:static": "node tests/static-check.js",
     "test:dom": "node tests/dom-test.js",
     "test": "npm run check && npm run test:static && npm run test:dom"
