@@ -128,6 +128,22 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('W18 手動停止後不會自動重啟', /^(開始|Start)$/.test(w3.document.getElementById('cc-h-go').textContent.trim()));
   w3.close();
 
+  // ── W19：上限封鎖期（autoRun=true 但 capUntil 未到 → 不可自動開始）──
+  const dom4 = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
+  const w4 = dom4.window;
+  w4.PointerEvent = w4.MouseEvent;
+  Object.defineProperty(w4.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w4.document.body; } });
+  w4.HTMLElement.prototype.getBoundingClientRect = function () {
+    return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+  };
+  w4.localStorage.setItem('c c h:autoRun', 'true');
+  w4.localStorage.setItem('c c h:capUntil', JSON.stringify(Date.now() + 30 * 60 * 1000));
+  w4.eval(src);
+  await sleep(2500);
+  ok('W19 上限封鎖期內不自動開始', /^(開始|Start)$/.test(w4.document.getElementById('cc-h-go').textContent.trim()));
+  ok('W19 狀態顯示「達上限，N 分後自動恢復」', /達上限/.test(w4.document.getElementById('cc-h-status').textContent));
+  w4.close();
+
   const pass = R.filter(x => x.startsWith('PASS')).length;
   const total = R.length;
   R.push('---- ' + pass + '/' + total + ' PASS ----');

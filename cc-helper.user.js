@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      8.3
+// @version      8.4
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -67,9 +67,9 @@
     protectUntil: 0, why: '', hourlyKey: '', alienSeen: false, bc: null,
     webhook: store.get('webhook', ''), schedule: store.get('schedule', ''), scoreMode: store.get('scoreMode', false),
     stealth: store.get('stealth', false), alienHist: store.get('alienHist', []) || [], healthLogged: 0,
-    autoRun: store.get('autoRun', false), manualStop: false,
+    autoRun: store.get('autoRun', false), manualStop: false, capUntil: store.get('capUntil', 0),
   };
-  const VERSION = '8.3';
+  const VERSION = '8.4';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -181,8 +181,18 @@
     S.hourly.n += n; S.daily.n += n;
     store.set('hourly', S.hourly); store.set('daily', S.daily);
     histAdd(n);
-    if (S.hourly.n >= 150) { stop(); status('達每小時上限 150，已停止', true); log('U4 每小時上限 150'); notify('Claim Your Country', '每小時上限 150 已達'); }
-    if (S.daily.n >= 500) { stop(); status('達每日上限 500，已停止', true); log('U4 每日上限 500'); notify('Claim Your Country', '每日上限 500 已達'); }
+    if (S.hourly.n >= 150) { stop(); setCapUntil('hourly'); status('達每小時上限 150，已停止', true); log('U4 每小時上限 150'); notify('Claim Your Country', '每小時上限 150 已達'); }
+    if (S.daily.n >= 500) { stop(); setCapUntil('daily'); status('達每日上限 500，已停止', true); log('U4 每日上限 500'); notify('Claim Your Country', '每日上限 500 已達'); }
+  }
+
+  // W19：上限封鎖期（到恢復時間前不允許自動/手動開始，避免自主監看反覆重啟）
+  function setCapUntil(kind) {
+    const d = new Date();
+    if (kind === 'hourly') { d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); }
+    else { d.setHours(24, 0, 0, 0); }
+    S.capUntil = d.getTime();
+    store.set('capUntil', S.capUntil);
+    log('U4 上限已達，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
   }
 
   // ── N15 手機友善 CSS ────────────────────────────────
@@ -381,6 +391,7 @@
   function resetCounters() {
     S.hourly = { h: '', n: 0 }; S.daily = { d: '', n: 0 };
     S.sent = 0; S.accepted = 0;
+    S.capUntil = 0; store.set('capUntil', 0);
     store.set('hourly', S.hourly); store.set('daily', S.daily); saveStats();
     try { store.set('hist', []); } catch (e) {}
     refreshBars(); renderHist(); stat();
@@ -868,6 +879,9 @@
 
   function loop() {
     if (!S.running) return;
+    // W19：已在封鎖期／已達上限就不要繼續點
+    if (S.hourly.n >= 150) { setCapUntil('hourly'); stop(); status('達每小時上限 150，已停止', true); return; }
+    if (S.daily.n >= 500) { setCapUntil('daily'); stop(); status('達每日上限 500，已停止', true); return; }
     const now = Date.now();
     if (S.paused && !S.pauseReason) { S.timer = WT.later(loop, 800); return; }
     if (S.humanRest && S.restUntil && now < S.restUntil) { S.paused = true; S.pauseReason = 'rest'; status(T.rest); S.timer = WT.later(loop, 1000); return; }
@@ -956,6 +970,11 @@
     // P5：分頁實例鎖
     const own = instOwner();
     if (own) { status('P5 另一分頁正在執行'); log('P5 實例鎖：另一分頁正在執行'); return; }
+    // W19：上限封鎖期內不允許開始
+    if (S.capUntil && Date.now() < S.capUntil) {
+      status('達上限，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
+      return;
+    }
     instBeat();
     S.running = true; S.paused = false; S.pauseReason = ''; S.manualStop = false;
     goBtn.textContent = T.stop; goBtn.style.background = '#c0392b';
@@ -1025,12 +1044,20 @@
       if (S.protectUntil && Date.now() < S.protectUntil) {
         status('保護中，' + Math.ceil((S.protectUntil - Date.now()) / 1000) + 's 後自動續點');
       }
+      // W19：上限封鎖期結束 → 解除
+      if (S.capUntil) {
+        if (Date.now() >= S.capUntil) { S.capUntil = 0; store.set('capUntil', 0); log('U4 上限解除，可再開始'); }
+      }
       // W18 自主監看：偵測到可點擊（或外星人事件）就自動開始，不需按 F4
       if (S.autoRun && !S.running && !S.manualStop && inSchedule()) {
-        const st = claimState();
-        const ready = (st.exists && !st.protected && !st.notTarget) || (S.alienMode && alienActive());
-        if (ready) { log('W18 自主監看 → 偵測到可點擊，自動開始'); start(); }
-        else status('自主監看中…（等可點擊目標）');
+        if (S.capUntil && Date.now() < S.capUntil) {
+          status('達上限，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
+        } else {
+          const st = claimState();
+          const ready = (st.exists && !st.protected && !st.notTarget) || (S.alienMode && alienActive());
+          if (ready) { log('W18 自主監看 → 偵測到可點擊，自動開始'); start(); }
+          else status('自主監看中…（等可點擊目標）');
+        }
       }
     } catch (e) {}
     if (S.running) instBeat();

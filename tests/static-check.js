@@ -99,6 +99,8 @@ ok('W16 Dependabot', fs.existsSync(path.join(root, '.github/dependabot.yml')));
 ok('W12 dom-test 有排程測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('Q23 排程外'));
 ok('W18 自主監看開關', user.includes('cc-h-autorun') && user.includes('W18 自主監看'));
 ok('W18 dom-test 有自主監看測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W18 自主監看'));
+ok('W19 上限封鎖期', user.includes('function setCapUntil') && user.includes('capUntil') && user.includes('W19'));
+ok('W19 dom-test 有封鎖期測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W19 上限封鎖期內不自動開始'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
