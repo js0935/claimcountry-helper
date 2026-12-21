@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      9.8
+// @version      9.9
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -85,7 +85,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '9.8';
+  const VERSION = '9.9';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -202,9 +202,12 @@
     try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
     try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
-    // Q18 Webhook 推播
+    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔）
     if (S.webhook) {
-      try { fetch(S.webhook, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '[' + title + '] ' + (body || '') }) }); } catch (e) {}
+      const urls = String(S.webhook).split(/[\s,;]+/).filter(u => /^https?:\/\//i.test(u));
+      for (const u of urls) {
+        try { fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: '[' + title + '] ' + (body || '') }) }); } catch (e) {}
+      }
     }
   }
 
@@ -574,7 +577,7 @@
   // ── Q18 Webhook 設定 ───────────────────────────────
   function editWebhook() {
     let s = null;
-    try { s = prompt('Webhook URL（Discord/Telegram 皆可，留空=關閉）', S.webhook || ''); } catch (e) {}
+    try { s = prompt('Webhook URL（可多個，用逗號分隔；留空=關閉）', S.webhook || ''); } catch (e) {}
     if (s === null) return;
     S.webhook = s.trim(); store.set('webhook', S.webhook);
     log(S.webhook ? 'Q18 Webhook 已設定' : 'Q18 Webhook 已關閉');
@@ -1009,7 +1012,11 @@
   // W17：遊戲 me.why 代碼 → 中文說明（來源 main.js 的 why 表）
   const WHY_TEXT = LANG.startsWith('zh')
     ? { slow: '疑似機器人 10s', fast: '太快 10s', bot: '疑似機器人 5m', botw: '疑似機器人 10s', check: '人類驗證', dup: '同網路已有人', no_country: '無法判定國家', vpn_zh: 'VPN/機房網路', banned: '被封鎖', paused: '遊戲暫停', break: '賽季休息' }
-    : { slow: 'bot? 10s', fast: 'too fast 10s', bot: 'bot? 5m', botw: 'bot? 10s', check: 'human check', dup: 'same network', no_country: 'no country', vpn_zh: 'VPN/datacenter', banned: 'banned', paused: 'paused', break: 'season break' };
+    : LANG.startsWith('ja')
+      ? { slow: 'ボット疑い 10秒', fast: '速すぎ 10秒', bot: 'ボット疑い 5分', botw: 'ボット疑い 10秒', check: '人間確認', dup: '同じ回線に別プレイヤー', no_country: '国を判定できない', vpn_zh: 'VPN/データセンター', banned: 'ブロック', paused: '一時停止中', break: 'シーズン休止' }
+      : LANG.startsWith('ko')
+        ? { slow: '봇 의심 10초', fast: '너무 빠름 10초', bot: '봇 의심 5분', botw: '봇 의심 10초', check: '사람 확인', dup: '같은 네트워크에 다른 플레이어', no_country: '국가 판별 불가', vpn_zh: 'VPN/데이터센터', banned: '차단됨', paused: '일시정지', break: '시즌 휴식' }
+        : { slow: 'bot? 10s', fast: 'too fast 10s', bot: 'bot? 5m', botw: 'bot? 10s', check: 'human check', dup: 'same network', no_country: 'no country', vpn_zh: 'VPN/datacenter', banned: 'banned', paused: 'paused', break: 'season break' };
 
   function fireClaim(btn) {
     const r = btn.getBoundingClientRect();
@@ -1022,7 +1029,9 @@
       if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 3 || Math.abs(y - S.lastClick.y) > 3) break;
     }
     if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 3 && Math.abs(y - S.lastClick.y) <= 3) {
-      x += (x >= S.lastClick.x ? 4 : -4);
+      // 保證與上次座標差距夠大（避免四捨五入後又相同）
+      x = S.lastClick.x + (Math.random() < 0.5 ? -9 : 9);
+      y = S.lastClick.y + (Math.random() < 0.5 ? -6 : 6);
     }
     S.lastClick = { x: x, y: y };
     const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };

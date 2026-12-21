@@ -154,6 +154,8 @@ ok('Y10 設定預設組', user.includes('const PRESETS') && user.includes('cc-h-
 ok('Y11 歷史 CSV', user.includes("rows.push(['hour'"));
 ok('Y14 release 腳本', fs.existsSync(path.join(root, 'scripts/release.mjs')));
 ok('Y16 mock 頁有 lrow 清單', read('tests/mock.html').includes('atkList') && read('tests/mock.html').includes('lrow'));
+ok('Y3 WHY_TEXT 日／韓', user.includes("LANG.startsWith('ja')") && user.includes('ボット疑い'));
+ok('Y12 多 Webhook', user.includes('split(/[\\s,;]+/)') && user.includes('Y12 Webhook'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
