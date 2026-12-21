@@ -1,4 +1,4 @@
-# 使用教學（Claim Your Country 點擊助手 v8.7）
+# 使用教學（Claim Your Country 點擊助手 v8.8）
 
 ## 一、安裝
 
@@ -84,6 +84,24 @@
 | 標頭 **🌐** | 開 `https://claimcountry.world/` |
 | 標頭 **◱** | 縮成小圖示 |
 | 標頭 **–** | 收起面板 |
+
+## 五之二、怎麼「佔領」一個國家
+
+`main.js` 規則原文：
+
+- `each tap lowers the owner's hold. At 0 the country flips to your nation with {p} hold.`
+- `while a nation attacks a country, other nations have to wait. When the attackers stop tapping for 5 seconds, anyone can take over.`
+- `just claimed · can be attacked in {t}`（剛佔領有保護期，約 15 分）
+- `⚡ Frenzy`：20 分鐘活動，佔領 1.5×、無保護、無等待
+
+佔領不是一顆按鈕，而是**對目標國（地圖上的 🎯）連點，把控制度打到 0** 就翻轉；助手做的就是這件事：
+
+1. P17 自動導向目標國（按鈕顯示「不是目標」時點 `.target-mark`）
+2. 連點 `button.claim`（U6／N10／Q28 決定要打哪國）
+3. 配額列顯示「· 控制度 X%」（W22）
+4. 翻轉時頁面出現「你幫助佔領了…」→ 助手 log「W22 佔領成功！」並通知（W22）
+
+注意：同一時間只有一個進攻方（別的國家在打時要等 5 秒沒人點才能接手）；佔領後該國有保護期不能馬上再打；目標國是投票選出來的。
 
 ## 六、常見問題
 

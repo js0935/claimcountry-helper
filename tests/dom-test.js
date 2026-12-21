@@ -168,6 +168,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
     send(d) { this._sent = d; }
     _emit(t, ev) { (this._ls[t] || []).forEach(f => f(ev)); }
   };
+  Object.defineProperty(w5.HTMLElement.prototype, 'innerText', { get() { return this.textContent; }, configurable: true });
   w5.eval(src);
   const ws5 = new w5.WebSocket();
   ws5.send('42["c",[]]');
@@ -181,6 +182,10 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ws5._emit('message', { data: '42["me",{"left":59,"total":659,"canClick":true}]' });
   await sleep(100);
   ok('Q8 恢復後 why 清除', !/原因:/.test(w5.document.getElementById('cc-h-quota').textContent));
+  // W22 控制度顯示
+  const d22 = w5.document.createElement('div'); d22.textContent = '控制度 42%'; w5.document.body.appendChild(d22);
+  await sleep(2400);
+  ok('W22 控制度顯示（' + w5.document.getElementById('cc-h-quota').textContent + '）', /控制度 42%/.test(w5.document.getElementById('cc-h-quota').textContent));
   w5.close();
 
   const pass = R.filter(x => x.startsWith('PASS')).length;

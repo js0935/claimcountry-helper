@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      8.7
+// @version      8.8
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -69,8 +69,9 @@
     stealth: store.get('stealth', false), alienHist: store.get('alienHist', []) || [], healthLogged: 0,
     autoRun: store.get('autoRun', false), manualStop: false, capUntil: store.get('capUntil', 0),
     guard: store.get('guard', true), antiDetect: store.get('antiDetect', true), lastClick: null,
+    hold: null, claimNotified: false,
   };
-  const VERSION = '8.7';
+  const VERSION = '8.8';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -316,6 +317,8 @@
     if (typeof pool === 'number' && pool > 0 && S.cps > 0) s += ' · 約 ' + Math.ceil(pool / S.cps) + 's 用完';
     // Q8 失敗原因
     if (S.why) s += ' · 原因:' + (WHY_TEXT[S.why] || S.why);
+    // W22 佔領進度（控制度 %）
+    if (typeof S.hold === 'number') s += ' · 控制度 ' + S.hold + '%';
     quotaEl.textContent = s; quotaEl.style.color = m.canClick === false ? '#e5a13a' : '#8a94a6';
     try { mini.innerHTML = '🎯<span style="font-size:10px;display:block;line-height:1;margin-top:-2px">' + (total ?? hourly ?? '') + '</span>'; } catch (e) {}
   }
@@ -1076,6 +1079,15 @@
       if (S.protectUntil && Date.now() < S.protectUntil) {
         status('保護中，' + Math.ceil((S.protectUntil - Date.now()) / 1000) + 's 後自動續點');
       }
+      // W22 佔領進度（控制度 %）＋ 佔領成功通知
+      try {
+        const pt = pageText();
+        const hm = pt.match(/控制度\s*(\d+)\s*%/);
+        if (hm) S.hold = +hm[1];
+        if (/你幫助佔領了|You helped claim/.test(pt)) {
+          if (!S.claimNotified) { S.claimNotified = true; log('W22 佔領成功！'); notify('Claim Your Country', '你幫助佔領了一個國家！'); }
+        } else if (S.claimNotified) { S.claimNotified = false; }
+      } catch (e) {}
       // W19：上限封鎖期結束 → 解除
       if (S.capUntil) {
         if (Date.now() >= S.capUntil) { S.capUntil = 0; store.set('capUntil', 0); log('U4 上限解除，可再開始'); }
