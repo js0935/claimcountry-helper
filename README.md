@@ -160,7 +160,7 @@ Claim Your Country 是一款「用點擊佔領世界地圖」的多人網頁遊�
 |---|---|
 | raw URL | `https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js`（已可用，一點即安裝） |
 | Tampermonkey Install from URL | 儀表板 → Utilities → 貼上上面那條 |
-| **Greasy Fork** | https://greasyfork.org/zh-TW/scripts/612153 （ID 612153，版本 10.3）— Tampermonkey 一點即安裝；發佈新版本後會自動同步 |
+| **Greasy Fork** | https://greasyfork.org/zh-TW/scripts/612153 （ID 612153）— Tampermonkey 一點即安裝；**Greasy Fork 上的版本需手動更新或設定 External script 同步**（GitHub 端永遠是最新，目前 v10.6） |
 
 ### 2. Chrome 擴充（MV3）
 
@@ -434,6 +434,8 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v10.2 | Y13 模組化（`src/*.js` 九檔＋build 合併，輸出逐位元相同）、W17 門檻 3→6px |
 | v10.3 | userscript 標頭補 `@author`／`@homepageURL`／`@supportURL`／`@license`／`@icon`、`@name` 去掉 v7 |
 | v10.4 | 搜尋友善：`@name:en`／`@description:en`、關鍵字 `claimcountry.world`／`auto clicker`／`claim helper` |
+| v10.5 | 補 `@description:zh-TW`（Greasy Fork 驗證要求） |
+| v10.6 | 移除 `@name:zh-TW`／`@description:zh-TW`（預設已是繁中），只留英文變體；解決 Greasy Fork「@description:zh-TW 不能為空白」 |
 
 ---
 
