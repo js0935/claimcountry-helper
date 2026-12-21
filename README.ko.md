@@ -17,6 +17,8 @@
 
 > socket `c` 패킷은 **관찰만** 합니다(`S.gameSent`). `seq`/`VP` 위조나 다중 계정 병행은 하지 않습니다.
 
+> 📖 **상세 매뉴얼(번체 중국어)**: [`README.md`](README.md)
+
 ## 설치
 
 - **Tampermonkey**: 새 스크립트 → `cc-helper.user.js` 붙여넣기 → `https://claimcountry.world/` 열기

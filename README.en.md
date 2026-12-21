@@ -17,6 +17,8 @@ Auto-click helper for the browser game **Claim Your Country** (`https://claimcou
 
 > It only **observes** socket `c` packets (`S.gameSent`). It never forges `seq`/`VP` and never runs multiple accounts in parallel.
 
+> 📖 **Full manual (Traditional Chinese)**: [`README.md`](README.md) — feature matrix, panel reference, game rules (quota / capture / Frenzy / why codes), strategy, FAQ, project layout, dev & tests, changelog.
+
 ## Files
 
 | File | Description |

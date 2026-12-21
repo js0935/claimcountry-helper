@@ -17,6 +17,8 @@
 
 > socket の `c` パケットは**監視のみ**（`S.gameSent`）。`seq`/`VP` の偽造や複数アカウント並行は行いません。
 
+> 📖 **詳細マニュアル（繁体字中国語）**: [`README.md`](README.md)
+
 ## インストール
 
 - **Tampermonkey**：新規スクリプト → `cc-helper.user.js` を貼り付け → `https://claimcountry.world/` を開く
