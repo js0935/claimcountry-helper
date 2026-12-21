@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      8.6
+// @version      8.7
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -70,7 +70,7 @@
     autoRun: store.get('autoRun', false), manualStop: false, capUntil: store.get('capUntil', 0),
     guard: store.get('guard', true), antiDetect: store.get('antiDetect', true), lastClick: null,
   };
-  const VERSION = '8.6';
+  const VERSION = '8.7';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -202,7 +202,7 @@
 
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
-  stl.textContent = '#cc-helper-ui{max-width:92vw}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:54px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
+  stl.textContent = '#cc-helper-ui{max-width:92vw;max-height:calc(100vh - 90px);display:flex;flex-direction:column}#cc-h-body{overflow-y:auto;overflow-x:hidden;padding-right:2px}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cc-h-adv>summary{list-style:none}#cc-h-adv>summary::-webkit-details-marker{display:none}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px;max-height:calc(100vh - 60px)}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:54px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
   document.documentElement.appendChild(stl);
 
   const ui = document.createElement('div');
@@ -230,6 +230,7 @@
     cb('cc-h-switch', S.autoSwitch) + T.autoSwitch + '</label>' +
     cb('cc-h-next', S.autoNext) + T.autoNext + '</label>' +
     cb('cc-h-rest', S.humanRest) + T.humanRest + '</label>' +
+    '<details id="cc-h-adv" style="margin:2px 0 6px"><summary style="cursor:pointer;color:#8a94a6;font-size:12px;outline:none">進階開關 ▾</summary><div style="margin-top:4px">' +
     cb('cc-h-vote', S.autoVote) + T.autoVote + '</label>' +
     cb('cc-h-notify', S.notify) + T.notify + '</label>' +
     cb('cc-h-rotate', S.rotate) + '多目標輪替</label>' +
@@ -245,6 +246,7 @@
     cb('cc-h-autorun', S.autoRun) + '自主監看：自動開始（免按 F4）</label>' +
     cb('cc-h-guard', S.guard) + '每小時 150／每日 500 上限守衛</label>' +
     cb('cc-h-anti', S.antiDetect) + '反偵測強化（不重複座標／人性間隔）</label>' +
+    '</div></details>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button></div>' +
@@ -259,6 +261,12 @@
   document.documentElement.appendChild(mini);
 
   const $ = id => ui.querySelector('#' + id);
+  // W21：進階開關收合狀態記憶
+  (function advState() {
+    const a = $('cc-h-adv'); if (!a) return;
+    if (store.get('advOpen', false)) a.open = true;
+    a.addEventListener('toggle', () => store.set('advOpen', a.open));
+  })();
   const statusEl = $('cc-h-status'), statEl = $('cc-h-stat'), goBtn = $('cc-h-go'), body = $('cc-h-body'), quotaEl = $('cc-h-quota'), logEl = $('cc-h-log');
   $('cc-h-min').onclick = () => { body.style.display = body.style.display === 'none' ? '' : 'none'; store.set('uiMin', body.style.display === 'none'); };
   if (store.get('uiMin', false)) body.style.display = 'none';

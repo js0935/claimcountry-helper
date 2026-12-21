@@ -43,6 +43,8 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('按鈕列（Q23/Q25/Q29）', ['cc-h-sched', 'cc-h-report', 'cc-h-stats'].every(id => !!$(id)));
   ok('W8 低調模式開關', !!$('cc-h-stealth'));
   ok('W20 上限守衛開關', !!$('cc-h-guard'));
+  ok('W21 進階開關收合（details）', !!$('cc-h-adv') && $('cc-h-adv').tagName === 'DETAILS');
+  ok('W21 面板可滾動', (function () { const el = $('cc-helper-ui'); const cs = w.getComputedStyle(el); return cs.maxHeight !== 'none' || (el.style.maxHeight || '').length > 0; })());
   ok('W8 低調模式 → 面板半透明', (function () { const el = $('cc-h-stealth'); el.checked = true; el.onchange(); const o = $('cc-helper-ui').style.opacity; el.checked = false; el.onchange(); return o === '0.35'; })());
   ok('網站連結 🌐', $('cc-h-site')?.getAttribute('href') === 'https://claimcountry.world/');
 
