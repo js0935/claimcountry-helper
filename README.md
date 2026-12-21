@@ -393,6 +393,7 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 - 版本號必須三處一致：`cc-helper.user.js` 的 `@version`、`const VERSION`、`extension/manifest.json`
 - 修改 `cc-helper.user.js` 後要 `npm run build`（會同步 `extension/content.js`）
 - CI（GitHub Actions）在 push／PR 時跑：`node --check` × 5、manifest JSON、static-check、lint-ids、dom-test
+- 提交訊息（commit message）與 Issue／PR 模板都用**繁體中文**（例：`修正：控制度只取目前看的國家（v9.7）`）
 
 ---
 

@@ -1,8 +1,8 @@
 {
   "name": "claimcountry-helper",
-  "version": "9.2.0",
+  "version": "10.2.0",
   "private": true,
-  "description": "Auto-click helper for the Claim Your Country browser game (userscript + Chrome MV3 extension)",
+  "description": "Claim Your Country 網頁遊戲自動點擊助手（Tampermonkey userscript + Chrome MV3 擴充）：自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知",
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
