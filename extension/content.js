@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      9.0
+// @version      9.1
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -75,7 +75,7 @@
     waitTurn: 0, frenzy: false, waitLogged: false, holdHist: store.get('holdHist', []) || [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '9.0';
+  const VERSION = '9.1';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1024,6 +1024,8 @@
       status(T.waitPanel); S.timer = WT.later(loop, 800); return;
     }
     S.noBtnSince = 0;
+    // X11：不再受保護就清掉倒數
+    if (stt.protected === false) S.protectUntil = 0;
     // P17：目前看的是「不是目標」的國家 → 點地圖目標標記回去
     if (stt.notTarget) {
       if (Date.now() - S.targetAt > 6000) {
@@ -1035,6 +1037,8 @@
       status('前往目標國…'); stat(); S.timer = WT.later(loop, 1200); return;
     }
     if (stt.protected) {
+      // X11：不管倒數長短，都先把結束時間記下來（tick 每秒更新狀態列倒數）
+      if (stt.waitMs) S.protectUntil = Date.now() + stt.waitMs;
       // Q6：保護倒數 ≤ 90 秒 → 原地等到時間到自動續點，不切走
       if (stt.waitMs && stt.waitMs <= 90000) {
         S.protectUntil = Date.now() + stt.waitMs;

@@ -118,6 +118,7 @@ ok('X6 任務進度', user.includes('X6 任務進度'));
 ok('X8 自訂上限', user.includes('cc-h-caps') && user.includes('S.hourlyCap'));
 ok('X10 佔領成功率', user.includes('成功率'));
 ok('X7 投票策略', user.includes('cc-h-votesmart') && user.includes('X7 投給最低控制度'));
+ok('X11 保護期倒數常駐', user.includes('X11：不管倒數長短'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
