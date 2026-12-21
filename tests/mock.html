@@ -29,6 +29,16 @@
   </p>
   <div class="ab-mine" id="mine">剩餘 10 次點選</div>
 
+  <!-- Y16：被攻擊中清單（.lrow，含別國控制度 20%，用來驗證 readHold 不會抓錯） -->
+  <div id="attacked" style="margin:10px 0">
+    <button id="atkToggle">被攻擊中 2</button>
+    <div id="atkList" style="display:none">
+      <div class="lrow"><span class="nm">台灣</span> 正在被攻擊（控制度20%）<span class="hotnum">12</span></div>
+      <div class="lrow"><span class="nm">日本</span> 正在被攻擊（控制度55%）<span class="hotnum">3</span></div>
+    </div>
+  </div>
+  <div id="frenzy"></div>
+
   <div class="alien-ov" id="ov">
     <button class="ab-close" id="close">×</button>
     <button class="ship" id="ship">👽 點選母艦</button>
@@ -77,6 +87,14 @@
       claim.textContent = '防守 為 測試國 守住';
       add('target-mark clicked → 回到目標國');
     });
+    // Y16：清單開關＋Frenzy 模擬
+    document.getElementById('atkToggle').onclick = () => {
+      const l = document.getElementById('atkList');
+      l.style.display = l.style.display === 'none' ? 'block' : 'none';
+      add('attack list ' + (l.style.display === 'none' ? 'closed' : 'open'));
+    };
+    document.getElementById('frenzy').textContent = '';
+    window.__setFrenzy = on => { document.getElementById('frenzy').textContent = on ? '⚡ 狂熱進行中：佔領1.5倍，無保護，佔領之間無需等待' : ''; };
   </script>
 </body>
 </html>

@@ -140,10 +140,20 @@ ok('O22 dom-test 有回歸測試', fs.readFileSync(path.join(root, 'tests/dom-te
 ok('O24 ID lint 存在', fs.existsSync(path.join(root, 'tests/lint-ids.js')));
 ok('O24 build 會跑 lint', read('scripts/build.mjs').includes('lint-ids.js'));
 ok('O24 CI 會跑 lint', read('.github/workflows/ci.yml').includes('lint-ids.js'));
-ok('X14 智慧防守', user.includes('cc-h-smartdef') && user.includes('X14 本國控制度 100%'));
+ok('X14 智慧防守', user.includes('cc-h-smartdef') && user.includes('X14 本國控制度 '));
 ok('X14 dom-test 有測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('X14 本國 100% 不點'));
 ok('W22b 控制度只取目前國家', user.includes('function readHold') && user.includes("querySelectorAll('div.lrow')"));
 ok('W22b dom-test 有 lrow 測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W22 控制度顯示目前國家'));
+ok('Y1 readHold 多來源', user.includes("src: 'claim-parent-'") && user.includes('holdSrc'));
+ok('Y2 佔領紀錄含國名', user.includes('function nameOfClaim'));
+ok('Y4 事件日曆', user.includes('frenzyHist') && user.includes('Y4 事件日曆'));
+ok('Y6 自適應守攻', user.includes('cc-h-adaptive') && user.includes('defendCut'));
+ok('Y7 保護期投票', user.includes('Y7：保護期空檔先投票'));
+ok('Y8 只守模式', user.includes('cc-h-defonly') && user.includes('Y8 只守模式'));
+ok('Y10 設定預設組', user.includes('const PRESETS') && user.includes('cc-h-preset'));
+ok('Y11 歷史 CSV', user.includes("rows.push(['hour'"));
+ok('Y14 release 腳本', fs.existsSync(path.join(root, 'scripts/release.mjs')));
+ok('Y16 mock 頁有 lrow 清單', read('tests/mock.html').includes('atkList') && read('tests/mock.html').includes('lrow'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
