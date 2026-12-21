@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      8.4
+// @version      8.5
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -68,8 +68,9 @@
     webhook: store.get('webhook', ''), schedule: store.get('schedule', ''), scoreMode: store.get('scoreMode', false),
     stealth: store.get('stealth', false), alienHist: store.get('alienHist', []) || [], healthLogged: 0,
     autoRun: store.get('autoRun', false), manualStop: false, capUntil: store.get('capUntil', 0),
+    guard: store.get('guard', true),
   };
-  const VERSION = '8.4';
+  const VERSION = '8.5';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -181,8 +182,8 @@
     S.hourly.n += n; S.daily.n += n;
     store.set('hourly', S.hourly); store.set('daily', S.daily);
     histAdd(n);
-    if (S.hourly.n >= 150) { stop(); setCapUntil('hourly'); status('達每小時上限 150，已停止', true); log('U4 每小時上限 150'); notify('Claim Your Country', '每小時上限 150 已達'); }
-    if (S.daily.n >= 500) { stop(); setCapUntil('daily'); status('達每日上限 500，已停止', true); log('U4 每日上限 500'); notify('Claim Your Country', '每日上限 500 已達'); }
+    if (S.guard && S.hourly.n >= 150) { stop(); setCapUntil('hourly'); status('達每小時上限 150，已停止', true); log('U4 每小時上限 150'); notify('Claim Your Country', '每小時上限 150 已達'); }
+    if (S.guard && S.daily.n >= 500) { stop(); setCapUntil('daily'); status('達每日上限 500，已停止', true); log('U4 每日上限 500'); notify('Claim Your Country', '每日上限 500 已達'); }
   }
 
   // W19：上限封鎖期（到恢復時間前不允許自動/手動開始，避免自主監看反覆重啟）
@@ -238,6 +239,7 @@
     cb('cc-h-score', S.scoreMode) + '權重選國（Q28）</label>' +
     cb('cc-h-stealth', S.stealth) + '低調模式（半透明/靜音）</label>' +
     cb('cc-h-autorun', S.autoRun) + '自主監看：自動開始（免按 F4）</label>' +
+    cb('cc-h-guard', S.guard) + '每小時 150／每日 500 上限守衛</label>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button></div>' +
@@ -289,16 +291,20 @@
   function renderLog() { logEl.textContent = S.log.slice(-5).join('\n'); }
   function refreshQuota() {
     if (!S.me) { quotaEl.textContent = T.quotaWait; return; }
-    const m = S.me; const left = m.total ?? m.left;
-    let s = T.quotaPre + (left ?? '?') + (m.total !== undefined && m.left !== undefined ? T.quotaCap + m.left : '');
+    const m = S.me;
+    const hourly = (typeof m.left === 'number') ? m.left : null;      // 小時池（定時補回，不累積）
+    const total = (typeof m.total === 'number') ? m.total : null;     // 小時池 + 每日池
+    const daily = (hourly !== null && total !== null) ? Math.max(0, total - hourly) : null;
+    let s = T.quotaPre + (hourly ?? '?') + (daily !== null ? ' ＋每日 ' + daily : '');
     if (m.canClick === false) s += T.quotaBlocked + (m.why ? '(' + m.why + ')' : '');
     if (m.capIn) s += T.quotaRefill + Math.max(0, Math.round((S.meAt + m.capIn - Date.now()) / 1000)) + 's';
-    // Q7 配額預測：以目前 cps 估算還能撐幾秒
-    if (typeof left === 'number' && left > 0 && S.cps > 0) s += ' · 約 ' + Math.ceil(left / S.cps) + 's 用完';
+    // Q7 配額預測：以小時池（沒了才用每日池）估算
+    const pool = (hourly !== null && hourly > 0) ? hourly : total;
+    if (typeof pool === 'number' && pool > 0 && S.cps > 0) s += ' · 約 ' + Math.ceil(pool / S.cps) + 's 用完';
     // Q8 失敗原因
     if (S.why) s += ' · 原因:' + S.why;
     quotaEl.textContent = s; quotaEl.style.color = m.canClick === false ? '#e5a13a' : '#8a94a6';
-    try { mini.innerHTML = '🎯<span style="font-size:10px;display:block;line-height:1;margin-top:-2px">' + (left ?? '') + '</span>'; } catch (e) {}
+    try { mini.innerHTML = '🎯<span style="font-size:10px;display:block;line-height:1;margin-top:-2px">' + (total ?? hourly ?? '') + '</span>'; } catch (e) {}
   }
   // refreshQuota 由 ticker 每秒呼叫
 
@@ -324,6 +330,7 @@
   bindToggle('cc-h-score', 'scoreMode');
   bindToggle('cc-h-stealth', 'stealth');
   bindToggle('cc-h-autorun', 'autoRun');
+  bindToggle('cc-h-guard', 'guard');
   function applyStealth() { try { ui.style.opacity = S.stealth ? '0.35' : '1'; mini.style.opacity = S.stealth ? '0.5' : '1'; } catch (e) {} }
   $('cc-h-stealth').onchange = () => { S.stealth = $('cc-h-stealth').checked; store.set('stealth', S.stealth); applyStealth(); };
   applyStealth();
@@ -331,7 +338,7 @@
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, webhook: S.webhook, schedule: S.schedule };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -345,7 +352,7 @@
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
-      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'webhook', 'schedule']) {
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'webhook', 'schedule']) {
         if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
       }
       if (raw.stats) {
@@ -879,9 +886,9 @@
 
   function loop() {
     if (!S.running) return;
-    // W19：已在封鎖期／已達上限就不要繼續點
-    if (S.hourly.n >= 150) { setCapUntil('hourly'); stop(); status('達每小時上限 150，已停止', true); return; }
-    if (S.daily.n >= 500) { setCapUntil('daily'); stop(); status('達每日上限 500，已停止', true); return; }
+    // W19：已在封鎖期／已達上限就不要繼續點（可用「上限守衛」開關關閉）
+    if (S.guard && S.hourly.n >= 150) { setCapUntil('hourly'); stop(); status('達每小時上限 150，已停止', true); return; }
+    if (S.guard && S.daily.n >= 500) { setCapUntil('daily'); stop(); status('達每日上限 500，已停止', true); return; }
     const now = Date.now();
     if (S.paused && !S.pauseReason) { S.timer = WT.later(loop, 800); return; }
     if (S.humanRest && S.restUntil && now < S.restUntil) { S.paused = true; S.pauseReason = 'rest'; status(T.rest); S.timer = WT.later(loop, 1000); return; }

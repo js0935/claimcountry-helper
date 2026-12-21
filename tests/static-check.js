@@ -101,6 +101,8 @@ ok('W18 自主監看開關', user.includes('cc-h-autorun') && user.includes('W18
 ok('W18 dom-test 有自主監看測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W18 自主監看'));
 ok('W19 上限封鎖期', user.includes('function setCapUntil') && user.includes('capUntil') && user.includes('W19'));
 ok('W19 dom-test 有封鎖期測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W19 上限封鎖期內不自動開始'));
+ok('W20 配額顯示（小時池＋每日池）', user.includes('＋每日') && user.includes('cc-h-guard'));
+ok('W20 上限守衛可關閉', user.includes('S.guard && S.hourly.n >= 150') && user.includes("bindToggle('cc-h-guard'"));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
