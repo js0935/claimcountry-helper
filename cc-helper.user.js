@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      9.6
+// @version      9.7
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -83,7 +83,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '9.6';
+  const VERSION = '9.7';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -131,6 +131,29 @@
   function invalidateButtons() { _btnCache = null; }
   // O10：等元素出現（取代固定 sleep）
   async function waitForEl(sel, ms) { const t0 = Date.now(); while (Date.now() - t0 < (ms || 1500)) { const el = document.querySelector(sel); if (el) return el; await sleep(100); } return null; }
+
+  // W22b：控制度要取「目前看的國家」的，不能抓到「被攻擊中」清單裡別國的
+  function readHold() {
+    try {
+      const btn = findClaimBtn();
+      if (btn) {
+        let el = btn;
+        for (let i = 0; i < 5 && el; i++) {
+          const t = (el.textContent || '').replace(/\s+/g, '');
+          const m = t.match(/控制度(\d+)%/);
+          if (m) return +m[1];
+          el = el.parentElement;
+        }
+      }
+      let pt2 = pageText().replace(/\s+/g, '');
+      for (const row of document.querySelectorAll('div.lrow')) {
+        const rt = (row.textContent || '').replace(/\s+/g, '');
+        if (rt) pt2 = pt2.split(rt).join('');
+      }
+      const m2 = pt2.match(/控制度(\d+)%/);
+      return m2 ? +m2[1] : null;
+    } catch (e) { return null; }
+  }
 
   // X4 控制度曲線（最近 60 個樣本）
   function renderHold() {
@@ -1194,9 +1217,9 @@
       // W22/X1/X2/X4/X5/X10 佔領進度、5 秒接手、Frenzy、控制度曲線、佔領紀錄
       try {
         const pt = pageText();
-        const hm = pt.match(/控制度\s*(\d+)\s*%/);
-        if (hm) {
-          const v = +hm[1];
+        const hv = readHold();
+        if (hv !== null) {
+          const v = hv;
           S.hold = v;
           const last = S.holdHist[S.holdHist.length - 1];
           if (!last || last.v !== v) {

@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** 兩用，目前版本 **v9.6**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** 兩用，目前版本 **v9.7**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 

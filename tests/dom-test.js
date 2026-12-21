@@ -198,10 +198,13 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ws5._emit('message', { data: '42["me",{"left":59,"total":659,"canClick":true}]' });
   await sleep(100);
   ok('Q8 恢復後 why 清除', !/原因:/.test(w5.document.getElementById('cc-h-quota').textContent));
-  // W22 控制度顯示
-  const d22 = w5.document.createElement('div'); d22.textContent = '控制度 42%'; w5.document.body.appendChild(d22);
+  // W22 / W22b：控制度要取「目前看的國家」，不能被「被攻擊中」清單列（.lrow）蓋掉
+  const lrow5 = w5.document.createElement('div'); lrow5.className = 'lrow'; lrow5.textContent = '台灣正在被攻擊（控制度20%）';
+  w5.document.body.appendChild(lrow5);
+  w5.document.getElementById('claim').textContent = '防守 為 測試國 守住 · 控制度 42%';
   await waitUntil(() => /控制度 42%/.test(w5.document.getElementById('cc-h-quota').textContent), 5000);
-  ok('W22 控制度顯示（' + w5.document.getElementById('cc-h-quota').textContent + '）', /控制度 42%/.test(w5.document.getElementById('cc-h-quota').textContent));
+  const q5b = w5.document.getElementById('cc-h-quota').textContent;
+  ok('W22 控制度顯示目前國家（' + q5b + '）', /控制度 42%/.test(q5b) && !/控制度 20%/.test(q5b));
   // X1 / X2：對方進攻中、Frenzy
   const dX = w5.document.createElement('div'); dX.textContent = '對方停手5秒後你就能進攻 ⚡ 狂熱進行中：佔領1.5倍，無保護，佔領之間無需等待';
   w5.document.body.appendChild(dX);
@@ -212,7 +215,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('X2 偵測「⚡ 狂熱進行中」', /X2 ⚡ 狂熱開始/.test(logX));
   ok('V4 webhook 推播（' + fetchCalls.length + ' 次）', fetchCalls.some(c => c.url === 'http://example.test/hook' && /狂熱/.test(c.body)));
   // X4：控制度變化兩次 → 曲線出現
-  d22.textContent = '控制度 30%';
+  w5.document.getElementById('claim').textContent = '防守 為 測試國 守住 · 控制度 30%';
   await sleep(2600);
   ok('X4 控制度曲線容器', !!w5.document.getElementById('cc-h-hold') && /polyline/.test(w5.document.getElementById('cc-h-hold').innerHTML));
   w5.close();

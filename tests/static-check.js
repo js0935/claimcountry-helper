@@ -142,6 +142,8 @@ ok('O24 build 會跑 lint', read('scripts/build.mjs').includes('lint-ids.js'));
 ok('O24 CI 會跑 lint', read('.github/workflows/ci.yml').includes('lint-ids.js'));
 ok('X14 智慧防守', user.includes('cc-h-smartdef') && user.includes('X14 本國控制度 100%'));
 ok('X14 dom-test 有測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('X14 本國 100% 不點'));
+ok('W22b 控制度只取目前國家', user.includes('function readHold') && user.includes("querySelectorAll('div.lrow')"));
+ok('W22b dom-test 有 lrow 測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W22 控制度顯示目前國家'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
