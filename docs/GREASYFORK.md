@@ -43,7 +43,30 @@ Tampermonkey 沒有官方「上架」機制，是靠 `.user.js` 的 URL 安裝�
 - README 徽章與安裝入口已指向 612153
 - 作者頁：https://greasyfork.org/zh-TW/users/1674984-js0935
 
-## 4. 注意
+## 4. 保持同步（重要）
+
+Greasy Fork 會把 `@updateURL` / `@downloadURL` 改寫成 `update.greasyfork.org/...`，所以：
+
+| 你怎麼做 | 結果 |
+|---|---|
+| 手動貼上（目前） | Greasy Fork 停在貼上的版本；GitHub 更新後**不會**自動跟上 |
+| **設定 External script 同步 GitHub raw**（推薦） | 每次 `release.mjs` bump `@version` → Greasy Fork 自動同步 |
+| 手動更新 | Greasy Fork 腳本頁 → 編輯 → 貼上新版全文 → 存檔 |
+
+設定方式：Greasy Fork → 頭像 → **External scripts／外部腳本** → 新增：
+```
+https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js
+```
+（之後它會定期抓，看到 `@version` 變大就更新）
+
+## 5. 關於 userscript.zone（Tampermonkey 內建搜尋）
+
+- 它是**第三方爬蟲索引**（結果會標 `gf#<Greasy Fork ID>`、`gh#<repo>` 等來源），**沒有手動提交表單**
+- 新腳本要等爬蟲收錄（通常幾小時～幾天；越多人安裝越快）
+- 搜尋比對 **名稱與描述**：所以 v10.4 已補 `@name:en`（`Claim Your Country Auto Clicker`）與 `@description:en`（含 `claimcountry.world`、`auto clicker`、`claim helper`）
+- 收錄後可搜：`claimcountry`、`Claim Your Country`、`點擊助手`、`claimcountry.world`
+
+## 6. 注意
 
 - Greasy Fork 會檢查腳本是否違反規則（例如惡意收集資料）；本專案不收集資料、只連遊戲站與 GitHub raw，應無問題
 - 若被要求補 `@license` 或 `@homepageURL`，上面都已經有了
