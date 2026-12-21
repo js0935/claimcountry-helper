@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/js0935/claimcountry-helper/actions/workflows/ci.yml/badge.svg)](https://github.com/js0935/claimcountry-helper/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/js0935/claimcountry-helper)](https://github.com/js0935/claimcountry-helper/releases/latest)
+[![Install on Greasy Fork](https://img.shields.io/badge/Greasy%20Fork-%E5%AE%89%E8%A3%9D-green)](https://greasyfork.org/zh-TW/scripts/612153)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
@@ -159,7 +160,7 @@ Claim Your Country 是一款「用點擊佔領世界地圖」的多人網頁遊�
 |---|---|
 | raw URL | `https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js`（已可用，一點即安裝） |
 | Tampermonkey Install from URL | 儀表板 → Utilities → 貼上上面那條 |
-| **Greasy Fork** | 要被公開搜尋到時使用：`https://greasyfork.org/zh-TW/scripts/<腳本ID>` — 發佈後把 README 這個佔位換成你的 ID：<br>`[![Install](https://img.shields.io/badge/Greasy%20Fork-安裝-green)](https://greasyfork.org/zh-TW/scripts/YOUR_SCRIPT_ID)`<br>步驟見 [`docs/GREASYFORK.md`](docs/GREASYFORK.md) |
+| **Greasy Fork** | https://greasyfork.org/zh-TW/scripts/612153 （ID 612153，版本 10.3）— Tampermonkey 一點即安裝；發佈新版本後會自動同步 |
 
 ### 2. Chrome 擴充（MV3）
 

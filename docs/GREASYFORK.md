@@ -37,11 +37,11 @@ Tampermonkey 沒有官方「上架」機制，是靠 `.user.js` 的 URL 安裝�
 | `@grant` | none |
 | `@run-at` | document-idle |
 
-## 3. 發佈後
+## 3. 發佈後（已完成）
 
-1. 拿到腳本網址 `https://greasyfork.org/zh-TW/scripts/<ID>`
-2. 到 `README.md` 的「其他發佈／安裝入口」把 `YOUR_SCRIPT_ID` 換成實際 ID
-3. 也可以在 GitHub repo 的 About 加上 Greasy Fork 連結
+- 腳本網址：https://greasyfork.org/zh-TW/scripts/612153
+- README 徽章與安裝入口已指向 612153
+- 作者頁：https://greasyfork.org/zh-TW/users/1674984-js0935
 
 ## 4. 注意
 
