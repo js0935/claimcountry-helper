@@ -97,6 +97,8 @@ ok('W14 商店文件', fs.existsSync(path.join(root, 'docs/STORE.md')) && fs.exi
 ok('W15 issue/PR 模板', fs.existsSync(path.join(root, '.github/ISSUE_TEMPLATE/bug_report.yml')) && fs.existsSync(path.join(root, '.github/PULL_REQUEST_TEMPLATE.md')));
 ok('W16 Dependabot', fs.existsSync(path.join(root, '.github/dependabot.yml')));
 ok('W12 dom-test 有排程測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('Q23 排程外'));
+ok('W18 自主監看開關', user.includes('cc-h-autorun') && user.includes('W18 自主監看'));
+ok('W18 dom-test 有自主監看測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W18 自主監看'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));

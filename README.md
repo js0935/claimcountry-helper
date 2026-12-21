@@ -1,6 +1,6 @@
 # claimcountry-helper
 
-`https://claimcountry.world/`（Claim Your Country）網頁遊戲的**自動點擊助手**：userscript（Tampermonkey）＋ Chrome MV3 擴充兩用，目前版本 **v8.2**。
+`https://claimcountry.world/`（Claim Your Country）網頁遊戲的**自動點擊助手**：userscript（Tampermonkey）＋ Chrome MV3 擴充兩用，目前版本 **v8.3**。
 
 ## 功能
 

@@ -110,6 +110,24 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('Q23 排程外 → 狀態顯示排程外（' + sched + '）', /排程外/.test(w2.document.getElementById('cc-h-status').textContent));
   w2.close();
 
+  // ── W18：自主監看（autoRun=true，不按 F4 也要自己開始）──
+  const dom3 = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
+  const w3 = dom3.window;
+  w3.PointerEvent = w3.MouseEvent;
+  Object.defineProperty(w3.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w3.document.body; } });
+  w3.HTMLElement.prototype.getBoundingClientRect = function () {
+    return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+  };
+  w3.localStorage.setItem('c c h:autoRun', 'true');
+  w3.eval(src);
+  await sleep(2200);
+  ok('W18 自主監看 → 不按 F4 自動開始', /^(停止|Stop)$/.test(w3.document.getElementById('cc-h-go').textContent.trim()));
+  ok('W18 自主監看 → 有送出 claim pointerdown', /claim pointerdown/.test(w3.document.getElementById('log').textContent));
+  w3.document.getElementById('cc-h-go').click();
+  await sleep(300);
+  ok('W18 手動停止後不會自動重啟', /^(開始|Start)$/.test(w3.document.getElementById('cc-h-go').textContent.trim()));
+  w3.close();
+
   const pass = R.filter(x => x.startsWith('PASS')).length;
   const total = R.length;
   R.push('---- ' + pass + '/' + total + ' PASS ----');

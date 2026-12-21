@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      8.2
+// @version      8.3
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -67,8 +67,9 @@
     protectUntil: 0, why: '', hourlyKey: '', alienSeen: false, bc: null,
     webhook: store.get('webhook', ''), schedule: store.get('schedule', ''), scoreMode: store.get('scoreMode', false),
     stealth: store.get('stealth', false), alienHist: store.get('alienHist', []) || [], healthLogged: 0,
+    autoRun: store.get('autoRun', false), manualStop: false,
   };
-  const VERSION = '8.2';
+  const VERSION = '8.3';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -226,6 +227,7 @@
     cb('cc-h-alienpause', S.alienPause) + '外星人期間暫停一般點擊</label>' +
     cb('cc-h-score', S.scoreMode) + '權重選國（Q28）</label>' +
     cb('cc-h-stealth', S.stealth) + '低調模式（半透明/靜音）</label>' +
+    cb('cc-h-autorun', S.autoRun) + '自主監看：自動開始（免按 F4）</label>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button></div>' +
@@ -311,6 +313,7 @@
   bindToggle('cc-h-alien', 'alienMode'); bindToggle('cc-h-alienpause', 'alienPause');
   bindToggle('cc-h-score', 'scoreMode');
   bindToggle('cc-h-stealth', 'stealth');
+  bindToggle('cc-h-autorun', 'autoRun');
   function applyStealth() { try { ui.style.opacity = S.stealth ? '0.35' : '1'; mini.style.opacity = S.stealth ? '0.5' : '1'; } catch (e) {} }
   $('cc-h-stealth').onchange = () => { S.stealth = $('cc-h-stealth').checked; store.set('stealth', S.stealth); applyStealth(); };
   applyStealth();
@@ -318,7 +321,7 @@
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, webhook: S.webhook, schedule: S.schedule };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -332,7 +335,7 @@
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
-      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause']) {
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'webhook', 'schedule']) {
         if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
       }
       if (raw.stats) {
@@ -954,7 +957,7 @@
     const own = instOwner();
     if (own) { status('P5 另一分頁正在執行'); log('P5 實例鎖：另一分頁正在執行'); return; }
     instBeat();
-    S.running = true; S.paused = false; S.pauseReason = '';
+    S.running = true; S.paused = false; S.pauseReason = ''; S.manualStop = false;
     goBtn.textContent = T.stop; goBtn.style.background = '#c0392b';
     store.set('wasRunning', true);
     bcSend({ t: 'start' });
@@ -968,7 +971,10 @@
     bcSend({ t: 'stop' });
     status('已停止'); stat();
   }
-  function toggle() { S.running ? stop() : start(); }
+  function toggle() {
+    if (S.running) { S.manualStop = true; stop(); }
+    else { S.manualStop = false; start(); }
+  }
   goBtn.onclick = toggle;
 
   // N2：重載後自動續跑（若重載前在跑）
@@ -1018,6 +1024,13 @@
       // W6 保護倒數每秒更新
       if (S.protectUntil && Date.now() < S.protectUntil) {
         status('保護中，' + Math.ceil((S.protectUntil - Date.now()) / 1000) + 's 後自動續點');
+      }
+      // W18 自主監看：偵測到可點擊（或外星人事件）就自動開始，不需按 F4
+      if (S.autoRun && !S.running && !S.manualStop && inSchedule()) {
+        const st = claimState();
+        const ready = (st.exists && !st.protected && !st.notTarget) || (S.alienMode && alienActive());
+        if (ready) { log('W18 自主監看 → 偵測到可點擊，自動開始'); start(); }
+        else status('自主監看中…（等可點擊目標）');
       }
     } catch (e) {}
     if (S.running) instBeat();
