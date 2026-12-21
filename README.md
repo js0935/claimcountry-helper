@@ -1,40 +1,269 @@
 # claimcountry-helper
 
-`https://claimcountry.world/`（Claim Your Country）網頁遊戲的**自動點擊助手**：userscript（Tampermonkey）＋ Chrome MV3 擴充兩用，目前版本 **v9.6**。
+[![CI](https://github.com/js0935/claimcountry-helper/actions/workflows/ci.yml/badge.svg)](https://github.com/js0935/claimcountry-helper/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/js0935/claimcountry-helper)](https://github.com/js0935/claimcountry-helper/releases/latest)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## 功能
+`https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** 兩用，目前版本 **v9.6**。
 
-| 分類 | 內容 |
+> 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
+
+- 線上手冊：https://js0935.github.io/claimcountry-helper/
+- 使用教學（詳細）：[`docs/USAGE.md`](docs/USAGE.md)
+- 隱私政策：[`docs/PRIVACY.md`](docs/PRIVACY.md) ／ 商店上架清單：[`docs/STORE.md`](docs/STORE.md)
+- 英文：[`README.en.md`](README.en.md) ／ 日文：[`README.ja.md`](README.ja.md) ／ 韓文：[`README.ko.md`](README.ko.md)
+
+---
+
+## 目錄
+
+- [這是什麼](#這是什麼)
+- [功能總表](#功能總表)
+- [安裝](#安裝)
+- [快速上手](#快速上手)
+- [面板說明](#面板說明)
+- [遊戲規則速查（讀 main.js 而來）](#遊戲規則速查讀-mainjs-而來)
+- [策略建議](#策略建議)
+- [常見問題](#常見問題)
+- [專案結構](#專案結構)
+- [開發與測試](#開發與測試)
+- [版本紀錄](#版本紀錄)
+- [隱私與安全](#隱私與安全)
+- [授權](#授權)
+
+---
+
+## 這是什麼
+
+Claim Your Country 是一款「用點擊佔領世界地圖」的多人網頁遊戲：玩家屬於某個國家，對目標國連點可降低該國控制度，降到 0 就翻轉成你國家的領土。**claimcountry-helper** 幫你：
+
+1. 自動點擊目標國的 `button.claim`（合成 `pointerdown`、隨機座標、隨機間隔、人類化節奏）
+2. 顯示配額（小時池／每日池／補充倒數）與每小時／每日用量
+3. 自動切換目標、選國、投票、同盟、聊天任務、外星人入侵
+4. 用開關控制風險（上限守衛、反偵測強化、智慧防守、自主監看、時段排程）
+
+### 兩種安裝形式
+
+| 形式 | 檔案 | 說明 |
+|---|---|---|
+| Userscript | `cc-helper.user.js` | Tampermonkey／Violentmonkey；內建 `@updateURL` 自動更新 |
+| Chrome 擴充 | `extension/` | MV3；`world: MAIN` 注入；點工具列圖示直接開遊戲網站 |
+
+---
+
+## 功能總表
+
+### 核心點擊
+
+| 編號 | 功能 | 說明 |
+|---|---|---|
+| U1–U3 | 自動點擊 / 配額顯示 / 太快警告 | 合成 `pointerdown`，隨機座標與間隔；配額列顯示小時池、每日池、補充倒數、預估用完時間；偵測「Too fast for a human」自動停 10 秒 |
+| U4 | 上限守衛 | 每小時 150／每日 500（可用「上限」按鈕自訂 X8）；達到後進入封鎖期（W19）到整點／隔天 0 點 |
+| U8 | 自動加入求助 | 尊重遊戲的 `helpOff` 設定 |
+| U13 | 人味休息 | 每 25–45 次點擊隨機休息 4–12 秒 |
+| U16 | 反偵測強化（W17） | 連續點擊不落在同一像素（遊戲 `FP()` 會累計同座標次數）、速度壓到 ≤6/s、間隔抖動 0.8–1.5×、12% 機率多停 300–900ms |
+
+### 目標選擇
+
+| 編號 | 功能 | 說明 |
+|---|---|---|
+| U6 | 自動切換目標 | 每 20 秒看「被攻擊中」清單換目標 |
+| U7 | 自動選下一國 | 目標受保護時自動換下一個可點國家 |
+| N8 | 優先防守 | 自己國家在清單中時優先守 |
+| N9 | 多目標輪替 | 自己國家 ↔ 攻擊者最多交替 |
+| N10 | 進攻模式 | 挑控制度最低的國家 |
+| P17 | 目標國導向 | 按鈕顯示「不是目標」時自動點地圖上的 🎯（`.target-mark`） |
+| Q28 | 權重選國 | 分數 = `(100 - 控制度) + min(20, 線上士兵/100)` |
+| X7 | 投票策略 | 自動投票時先挑控制度最低的國家再投它 |
+
+### 任務與社交
+
+| 編號 | 功能 | 說明 |
+|---|---|---|
+| U9 | 自動投票 | 按「投票選為目標」 |
+| M1 | 每日聊天任務 | 每天在國家聊天發一句（+25 點選） |
+| M2 / M3 | 自動申請同盟 / 盟友協助 | 申請加入同盟；優先幫盟友的被攻擊國家 |
+| N11 | 自動同盟投票 | 同盟投票分頁按「同意」 |
+| X6 / O15 | 任務進度 | 今日點擊對任務 300／800 的進度＋讀任務面板真實進度 |
+
+### 事件
+
+| 編號 | 功能 | 說明 |
+|---|---|---|
+| P18 | 外星人入侵模式 | 自動開面板（`button.alien-pill`）→ 對母艦（`button.ship`）連點；`.ab-mine` 剩 0 次就停手；可勾「事件期間暫停一般點擊」 |
+| Q9 / W3 | 事件提醒與統計 | 整點重置、外星人開始/結束通知；統計平均間隔與下次預估 |
+| X1 | 5 秒接手 | 頁面出現「{a}正在進攻／對方停手5秒後你就能進攻」→ 等停手 5 秒再接手 |
+| X2 | ⚡ Frenzy 模式 | 偵測「狂熱進行中」→ 通知、速度提高到 `cps+2`（上限 8） |
+| O12 / O13 | 預告偵測 | 「⚡ 15分鐘後狂熱」、「外星人入侵 …後」提前 log＋通知 |
+| O11 | 依 `refillTiers` 限速 | ≥30 國 4/s、≥20 國 5/s、≥10 國 6/s（大國補得慢） |
+
+### 統計與工具
+
+| 編號 | 功能 | 說明 |
+|---|---|---|
+| M4 / P15 / W11 | 進度條與歷史圖 | 小時／日進度條；每小時歷史 SVG 折線（W4 月輪轉） |
+| W22 / X4 / X5 / X10 | 佔領追蹤 | 配額列顯示「控制度 X%」、控制度曲線、佔領紀錄、成功率 |
+| P1 | 重置計數 | 小時／日／統計／封鎖期一起歸零（O22 已處理 flush 覆蓋） |
+| P8 / P9 / P14 | 日誌 / 備份 / 診斷 | 日誌持久化、下載 `cc-helper-backup.json`、dump 狀態 JSON |
+| P13 | 自測 | 8 項自我檢查寫進日誌 |
+| Q23 / X8 | 排程 / 上限 | 時段排程（`09:00-23:00`）、自訂每小時／每日上限 |
+| Q18 | Webhook | Discord／Telegram 推播（面板「鉤子」或擴充 options 頁設定） |
+| Q25 | 一鍵回報 | 開 GitHub issue 草稿（附診斷 JSON） |
+| W1 / W2 | 選擇器健康檢查 | 找不到 `button.claim` 時列出候選按鈕與 class；優先以 class／aria-label 找按鈕 |
+| W8 / W7 / P11 | 低調模式 / 震動 / 主題 | 面板半透明＋靜音；手機震動；亮暗主題跟隨系統 |
+
+### 自主與穩定
+
+| 編號 | 功能 | 說明 |
+|---|---|---|
+| W18 | 自主監看 | 每秒檢查，出現可點目標（或外星人事件）就自動開始，免按 F4；手動停止後不自動重啟 |
+| W19 | 上限封鎖期 | 達上限後封鎖到整點／隔天 0 點，避免「停止→自動開始」無限循環 |
+| X14 | 智慧防守 | 守自己國家且控制度已滿 100% → 不浪費點擊，改打目標國；被攻擊（<100%）才點 |
+| P4 | 封禁／停權偵測 | `me.banMsg` 出現 → 通知＋自動停止 |
+| P5 / Q5 | 分頁鎖與同步 | 8 秒心跳的實例鎖；`BroadcastChannel` 讓其他分頁同步停止 |
+| P6 / P7 / O6 | 計時架構 | Worker 計時避開背景節流；單一 ticker；`MutationObserver` 提早反應 |
+| N2 / N13 | 斷線與驗證偵測 | WS 斷線或 `me` 超時 → 自動重載；Turnstile 偵測自動暫停 |
+| P16 / P10 / W10 | 路由 / 版本 | SPA 路由變化記 log；版本變更記錄；比對 GitHub 最新 `@version` 提示有新版 |
+
+### 效能（O1–O24）
+
+| 編號 | 改動 |
 |---|---|
-| 核心 | `button.claim` 自動點擊（合成 `pointerdown`＋隨機座標／隨機間隔）、配額顯示（剩餘／上限／補充倒數） |
-| 目標 | 自動切換目標（U6）、優先防守自己國家（N8）、多目標輪替（N9）、進攻模式（N10）、自動選下一國（U7）、目標國導向（P17） |
-| 任務 | 自動加入求助（U8）、自動投票（U9）、每日聊天任務（M1）、自動申請同盟（M2）、盟友協助（M3）、自動同盟投票（N11） |
-| 安全 | 人味休息（U13）、太快警告自動停 10 秒（U3）、Turnstile 偵測（N13）、斷線自動重載（N2）、每小時 150／每日 500 上限守衛（U4）、封禁偵測（P4） |
-| 事件 | 外星人入侵模式（P18）：自動開面板、對母艦連點，可勾選「事件期間暫停一般點擊」 |
-| 統計 | 每小時／每日進度條（M4）、每小時歷史長條圖（P15）、計入率統計、重置計數（P1） |
-| 工具 | 診斷 dump（P14）、自測 8 項（P13）、備份下載（P9）、設定匯出／匯入（N6）、CSV 匯出（M10）、自訂快捷鍵（M11）、多語系（N14／P12）、亮暗主題（P11） |
-| 工程 | 分頁實例鎖（P5）、Worker 計時器避開背景節流（P6）、單一 ticker（P7）、日誌持久化（P8）、路由偵測（P16）、版本檢查（P10） |
+| O1 / O22 | `localStorage` 高頻寫入改 2 秒合併 flush（`setSoon`），重置前後 `flushNow` 防覆蓋 |
+| O2 | WS 鉤子只 parse `42["me"` 開頭的封包 |
+| O3 / O5 | `pageText()` 用 `textContent`；按鈕清單 `qButtons()` 快取 500ms |
+| O4 / O16 | `stat()`／`renderLog()`／`refreshBars()` 節流 250ms，tick 每秒強制刷新 |
+| O10 | `waitForEl()` 條件等待取代固定 sleep |
+| O19 | `scripts/build.mjs`：`npm run build` 一鍵同步＋檢查＋測試＋印打包指令 |
+| O24 | `tests/lint-ids.js`：元素 id 一致性 lint（MISSING／DUPLICATE／測試引用） |
 
-> 只監看 socket `c` 封包（`S.gameSent`），**不偽造** `seq`/`VP`，也不做多帳號並行（會破壞遊戲序列、且屬濫用）。
-
-## 檔案
-
-| 檔案 | 說明 |
-|---|---|
-| `cc-helper.user.js` | 主腳本（Tampermonkey / DevTools console 皆可） |
-| `extension/` | Chrome 擴充（MV3，`manifest.json` + `content.js`，`world: MAIN`） |
-| `tests/smoke-test.js` | 冒煙測試，16 項，貼進 console 可跑 |
-| `docs/USAGE.md` | 使用教學（含手機安裝） |
+---
 
 ## 安裝
 
-- **Tampermonkey**：新增腳本 → 貼上 `cc-helper.user.js` 全文 → 開 `https://claimcountry.world/`
-- **Chrome 擴充**：`chrome://extensions` → 開發人員模式 → 載入未封裝 → 選 `extension/`
-  - 載入後**點工具列上的圖示**會直接開啟 `https://claimcountry.world/`（`background.js` 的 `chrome.action.onClicked`）
-- **DevTools**：F12 → Console → 貼上腳本 → Enter
-- **手機**：Kiwi Browser + Tampermonkey（詳見 `docs/USAGE.md`）
+### 1. Tampermonkey（推薦）
 
-## 快捷鍵
+1. 安裝 [Tampermonkey](https://www.tampermonkey.net/)
+2. 開啟 raw 網址，Tampermonkey 會跳出安裝畫面：
+   `https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js`
+   （或 Tampermonkey 儀表板 → Utilities → **Install from URL** 貼同一條）
+3. 開 `https://claimcountry.world/` → 左上角出現面板
+
+> 腳本已含 `@updateURL` / `@downloadURL`，之後會自動更新。
+> 手動貼上時請確認**第一行是 `// ==UserScript==`**、總行數與 Release 一致（避免複製被截斷）。
+
+### 2. Chrome 擴充（MV3）
+
+1. 下載 [最新 Release](https://github.com/js0935/claimcountry-helper/releases/latest) 的 `claimcountry-helper-extension-vX.Y.zip` 解壓（或直接用 repo 的 `extension/`）
+2. `chrome://extensions` → 開發人員模式 → **載入未封裝** → 選 `extension/` 資料夾
+3. 點工具列圖示 → 直接開啟 `https://claimcountry.world/`（popup 會自動關閉）
+4. 圖示右鍵 → 開啟網站 / 開啟 GitHub；擴充選項頁可設 Webhook 與設定 JSON
+5. 圖示徽章會顯示目前小時點擊數（`bridge.js` → `background.js` `setBadgeText`）
+
+### 3. DevTools
+
+F12 → Console → 貼上 `cc-helper.user.js` 全文 → Enter。
+
+### 4. 手機
+
+Android 用 **Kiwi Browser**（或 Firefox 手機版）＋ Tampermonkey，貼上腳本後開遊戲網站；面板會自動縮小並可滾動（W21）。
+
+---
+
+## 快速上手
+
+1. 開遊戲頁 → 面板出現（右上角 `◱` 可縮成小圖示、`–` 可收起、`🌐` 開官網）
+2. 按 **我的國家** 打開自己國家面板
+3. 按 **開始（F4）**，或勾 **自主監看：自動開始（免按 F4）**
+4. 看配額列：`剩 59 ＋每日 600 · refill 30s · 約 15s 用完 · 控制度 42%`
+5. 要停就按 **停止（F4）**
+
+---
+
+## 面板說明
+
+### 標頭
+
+| 元素 | 功能 |
+|---|---|
+| 標題 | `🎯 點擊助手 v9.6`（版本動態顯示） |
+| 🌐 | 開 `https://claimcountry.world/` |
+| ◱ | 縮成小圖示（記住狀態） |
+| – | 收起／展開面板（記住狀態） |
+| 拖曳標頭 | 可移動面板位置（記住座標） |
+
+### 狀態列（`#cc-h-status`）常見文字
+
+| 文字 | 意思 |
+|---|---|
+| `執行中（F4 停止）` | 正在點擊 |
+| `等國家面板出現…` | 找不到 `button.claim`（按「我的國家」） |
+| `前往目標國…` | P17 正在點 `.target-mark` |
+| `保護中，45s 後自動續點` | 目標國保護期，Q6 原地等 |
+| `X1 對方正在進攻，等停手 5 秒…` | 別的國家在打，等它停手 |
+| `X14 本國 100%，改打目標國` | 智慧防守生效 |
+| `自主監看中…（等可點擊目標）` | W18 監看中 |
+| `達上限，59 分後自動恢復` | W19 封鎖期 |
+| `P5 另一分頁正在執行` | 分頁實例鎖生效 |
+| `Turnstile…` / `人味休息中…` / `外星人模式 · 已打 N 次` | 各種暫停／事件狀態 |
+
+### 配額列（`#cc-h-quota`）欄位
+
+| 欄位 | 意思 |
+|---|---|
+| `剩 N` | **小時池**（定時補回，沒用完不累積） |
+| `＋每日 M` | **每日池**（UTC 日 500＋任務獎勵），小時池用完才會動用 |
+| `refill Xs` | 小時池下次補回倒數 |
+| `約 Ns 用完` | 依目前 cps 估算小時池可撐多久 |
+| `原因:…` | `me.why` 代碼（見下方 why 對照表） |
+| `控制度 X%` | 目前國家控制度（W22） |
+
+### 按鈕列
+
+| 按鈕 | 功能 |
+|---|---|
+| 匯出 / 匯入 | 設定 JSON（支援 P9 備份檔：settings＋stats＋hist） |
+| CSV | 匯出日誌 CSV |
+| 鍵 | 自訂三個快捷鍵（預設 F4/F8/F9） |
+| 重置 | 小時／日／統計／歷史／封鎖期歸零（P1） |
+| 日誌 | 複製完整日誌（最多 60 條） |
+| 診斷 | dump 狀態 JSON（版本、running、me、alien、log…） |
+| 自測 | 8 項自我檢查寫進日誌 |
+| 備份 | 下載 `cc-helper-backup.json` |
+| 鉤子 | 設定 Webhook URL |
+| 排程 | 時段排程 `HH:MM-HH:MM`（留空=不限） |
+| 統計 | 歷史、佔領紀錄、成功率、任務進度、持有國數 |
+| 回報 | 開 GitHub issue 草稿（附診斷 JSON） |
+| 上限 | 自訂每小時／每日上限（預設 150／500） |
+
+### 開關（常用 4 個在外面，其餘在「進階開關 ▾」）
+
+| 開關 | 預設 | 說明 |
+|---|---|---|
+| 自動加入求助 | 開 | 求助 banner 出現時自動按 |
+| 自動切換目標 | 開 | 每 20 秒看「被攻擊中」清單 |
+| 自動選下一國 | 開 | 目標受保護時換下一個 |
+| 人味休息 | 開 | 每 25–45 次休息 4–12 秒 |
+| 自動投票 | 關 | 每 5 分鐘按「投票選為目標」 |
+| 通知 | 關 | 桌面通知＋嗶聲（低調模式會靜音） |
+| 多目標輪替 | 開 | 自己國家 ↔ 攻擊者最多 |
+| 進攻模式 | 關 | 挑控制度最低 |
+| 自動同盟投票 | 關 | 同盟投票按同意 |
+| 每日聊天任務 | 開 | 每天發一句話 |
+| 自動申請同盟 | 關 | 每 5 分鐘嘗試申請 |
+| 盟友協助 | 關 | 優先幫盟友被攻擊的國家 |
+| 外星人模式 | 開 | 事件期間打母艦（P18） |
+| 外星人期間暫停一般點擊 | 關 | 事件期間暫停一般點擊 |
+| 權重選國（Q28） | 關 | 依分數選國 |
+| 低調模式 | 關 | 面板半透明＋靜音 |
+| 自主監看（免按 F4） | 關 | 出現可點目標自動開始（W18） |
+| 每小時 150／每日 500 上限守衛 | 開 | 達上限停止並封鎖（W20／W19） |
+| 反偵測強化 | 開 | 不重複座標＋人性間隔（W17） |
+| 投票選最低控制度（X7） | 關 | 投票前先挑最低控制度國家 |
+| 智慧防守：本國 100% 就不點（X14） | 開 | 守家滿 100% 改打目標國 |
+
+### 快捷鍵
 
 | 鍵 | 功能 |
 |---|---|
@@ -42,24 +271,164 @@
 | `F8` | 暫停／繼續 |
 | `F9` | 切換「自動加入求助」 |
 
-（可在面板「鍵」按鈕自訂）
+---
 
-## 設定儲存
+## 遊戲規則速查（讀 `main.js` 而來）
 
-全部存在 `localStorage`，key 前綴 `c c h:`（含空格）：`stats`、`hourly`、`daily`、`hist`、`log`、`inst`、`cps`、`autoJoin`、`alienMode`、`alienPause` … 等。
+### 配額
 
-## 測試
+| 規則 | 值 |
+|---|---|
+| `clicksPerSecond` | 8（每秒最多 8 次） |
+| `hourlyClicks` / `dailyClicks` | 150 / 500（小時池每小時補回上限；每日池 UTC 日重置） |
+| `refillTiers` | `[[0,3,150],[10,4,100],[20,5,75],[30,6,60]]` → 依持有國數：0–9 每 3 分補 150、10–19 每 4 分補 100、20–29 每 5 分補 75、30+ 每 6 分補 60 |
+| `hourlyClicksPerIp` | 2500（每 IP 硬上限） |
+| `newVisitorsPerIpDay` | 8；`blockDatacenters: true`（機房／VPN IP 只能看） |
+| 任務 | Tap 300／800、Defend 100、Attack 200、Help claim 3、發 X +300/天；每小時最活躍國家 +500 |
 
-```bash
-node tests/smoke-test.js
+### 佔領
+
+| 規則 | 說明 |
+|---|---|
+| `each tap lowers the owner's hold. At 0 the country flips to your nation with {p} hold.` | 每次點擊降控制度，到 0 翻轉 |
+| `taps on countries your nation owns add hold` | 點自己的國家加控制度（上限 100%） |
+| `after a claim a country is protected for {m} min. Only {a} itself can attack it then` | 佔領後保護約 15 分鐘，只有原主能反攻 |
+| `while a nation attacks a country, other nations have to wait. When the attackers stop tapping for 5 seconds, anyone can take over` | 同時只有一個進攻方；停手 5 秒換人 |
+| `claimCooldownPer100:5`（min 5, max 15） | 佔領後冷卻＝每 100 線上玩家 5 分鐘 |
+| `empireRest:[[10,2,5],[20,3,10],[30,1,10]]` | 持有 10／20／30 國會進 rest |
+| `voteMin:3` / `voteTtlMin:15` | 3 票換目標、投票 15 分鐘有效 |
+| 事件 | `⚡ Frenzy`（約每 3 小時、20 分鐘、1.5×、無保護、無等待）、`weekend_war`（1.5×）、`double_defense`（守本土 ×2）、`aliens`（每 6 小時，輸了每國掉 2 國，10 國以上掉 5 國） |
+
+### `me.why` 代碼（助手會自動對應冷卻）
+
+| 代碼 | 意思 | 助手冷卻 |
+|---|---|---|
+| `fast` | Too fast for a human! Wait 10 seconds. | 10s |
+| `slow` | Suspected bot activity. Wait 10 seconds. | 10s |
+| `botw` | Suspected bot activity. Wait 10 seconds. | 10s |
+| `bot` | Suspected bot activity. Wait 5 minutes. | 5 分鐘 |
+| `check` | Quick check that you are human… | 15s |
+| `dup` | One player per internet connection… | 顯示 |
+| `no_country` | 無法判定國家（只能觀看） | 顯示 |
+| `vpn_zh` | VPN／資料中心網路（只能觀看） | 顯示 |
+| `banned` / `paused` / `break` | 被封鎖／遊戲暫停／賽季休息 | 顯示 |
+
+---
+
+## 策略建議
+
+```
+速度 6/s（反偵測開 → 上限 6）
+☑ 自主監看（免按 F4）  ☑ 自動切換目標  ☑ 自動選下一國  ☑ 人味休息
+☑ 權重選國（Q28）／☑ 進攻模式  ☑ 投票選最低控制度（X7）
+☑ 外星人模式  ☑ 反偵測強化  ☑ 智慧防守（X14）  ☑ 上限守衛
+排程：抓 Frenzy 前 15 分鐘預告 → 開打（X2 會自動 cps+2）
 ```
 
-## 注意
+- 平常不要點控制度 100% 的自己國家（X14 已處理）
+- 佔領成功後立刻換下一國（X3 已處理）
+- 保護期內的國家不要浪費點擊（Q6／X11 會顯示倒數）
+- 大國（持有 30+ 國）補得慢，速度上限自動壓到 4/s（O11）
 
-- 本工具模擬「人類點擊」以降低被反機器人機制標記的機率，但**不保證**不被封鎖；請自行評估風險。
-- 每小時 150／每日 500 的守衛是照遊戲自身規則模擬的，不是官方限制。
-- 遊戲改版（`button.claim`／`div.lrow`／`.alien-ov` 等選擇器變動）可能讓助手失效，屆時看 `診斷` 按鈕輸出。
+---
 
-## License
+## 常見問題
 
-MIT
+| 問題 | 原因與解法 |
+|---|---|
+| 一直出現「達每小時上限 150，已停止」 | 是助手自己的 U4 守衛（不是遊戲）。到上限會封鎖到整點（W19）；想立刻解除按「重置」，或關掉「上限守衛」開關（W20），或用「上限」按鈕改數字（X8） |
+| 「剩 659 / 上限 59」是什麼 | v8.5 前是顯示錯誤；現在顯示「剩 59 ＋每日 600」（小時池＋每日池） |
+| 按了沒反應 | 國家面板沒開（按「我的國家」）；或目前國家「不是目標」（P17 會自動導向） |
+| 目標受保護 | 剛被佔領的國家有保護期；Q6 原地等（≤90s）或 U7 換下一國 |
+| 出現 Turnstile 驗證 | 助手自動暫停，人工通過後自動繼續 |
+| 一直重啟／停止 | 舊版 v8.3 的 bug；v8.4 起有 W19 封鎖期 |
+| 遊戲改版失效 | 日誌會有「W1 找不到 claim 按鈕，候選: …」或「U12 bundle 已變更」；按「回報」開 issue |
+| 手機面板太長 | v8.7 起面板可滾動＋進階開關收合 |
+| 多分頁同時開 | P5 實例鎖擋第二個分頁；Q5 同步停止 |
+| 想改設定 | 面板「匯出／匯入」JSON；備份檔可用「匯入」還原（Q4） |
+
+---
+
+## 專案結構
+
+```
+cc-helper.user.js        # 主腳本（userscript，單檔）
+extension/
+  manifest.json          # MV3（world: MAIN + bridge.js 隔離世界）
+  content.js             # = cc-helper.user.js（由 npm run build 同步）
+  background.js          # 圖示點擊開站、右鍵選單、徽章
+  bridge.js              # 讀 localStorage → 圖示徽章
+  popup.html / popup.js  # 點圖示自動開站並關閉
+  options.html / options.js # 選項頁（連結、Webhook、設定 JSON）
+  _locales/{zh_TW,en}/messages.json
+  icon16/48/128.png
+tests/
+  smoke-test.js          # 遊戲頁 console 貼上跑的 8 項檢查
+  static-check.js        # 靜態檢查（124 項）
+  lint-ids.js            # 元素 id 一致性 lint（O24）
+  dom-test.js            # jsdom 端到端測試（40 項，跑 tests/mock.html）
+  mock.html              # 本地模擬頁（假 claim 按鈕、保護倒數、外星人面板）
+scripts/build.mjs        # 一鍵：同步 content.js＋版本檢查＋跑測試＋印打包指令
+docs/
+  USAGE.md               # 詳細使用教學
+  PRIVACY.md             # 隱私政策
+  STORE.md               # Chrome Web Store 上架清單
+  index.html             # GitHub Pages 首頁
+.github/workflows/ci.yml # CI：語法、manifest、static、lint、dom-test
+```
+
+---
+
+## 開發與測試
+
+```bash
+npm ci                 # 安裝 dev 依賴（jsdom）
+npm run build          # 同步 content.js + 版本檢查 + static + lint + dom-test + 印打包指令
+npm run test           # check + static + lint + dom-test
+npm run test:static    # 只跑靜態檢查
+npm run test:lint      # 只跑元素 id lint
+npm run test:dom       # 只跑 jsdom 端到端測試
+```
+
+- 版本號必須三處一致：`cc-helper.user.js` 的 `@version`、`const VERSION`、`extension/manifest.json`
+- 修改 `cc-helper.user.js` 後要 `npm run build`（會同步 `extension/content.js`）
+- CI（GitHub Actions）在 push／PR 時跑：`node --check` × 5、manifest JSON、static-check、lint-ids、dom-test
+
+---
+
+## 版本紀錄
+
+| 版本 | 重點 |
+|---|---|
+| v7.6 | 面板標題動態版本、schema 2 清理灌爆計數、delta 修正 |
+| v7.7–7.8 | Q3 自動更新、Q2 右鍵選單、Q4 備份還原、Q5 多分頁同步、Q6 保護倒數、Q7 預測、Q8 原因、Q9 事件提醒、Q18 webhook、Q15 i18n、Q14 options、Q12 mock 頁 |
+| v7.9–8.0 | Q20 多語系、Q21 popup、Q23 排程、Q24 手機 UX、Q25 回報、Q26 Pages、Q28 權重選國、Q29 統計、Q19 英文 README、Q22 jsdom 測試 |
+| v8.1–8.2 | W1 健康檢查、W2 class 找按鈕、W3 外星人統計、W4 月輪轉、W5 全設定匯出、W6 倒數、W7 震動、W8 低調、W9 徽章、W10 新版提示、W11 SVG 圖、W13 日韓 README、W14 商店文件、W15 模板、W16 Dependabot |
+| v8.3 | W18 自主監看（免按 F4） |
+| v8.4 | W19 上限封鎖期（修「停止→自動開始」無限循環） |
+| v8.5 | W20 配額顯示修正（小時池＋每日池）、上限守衛開關 |
+| v8.6 | W17 反偵測強化（不重複座標、≤6/s、jitter、why 代碼冷卻） |
+| v8.7 | W21 面板可滾動＋進階開關收合 |
+| v8.8 | W22 控制度顯示＋佔領成功通知 |
+| v9.0–9.1 | X1 5 秒接手、X2 Frenzy、X3 成功換目標、X4 控制度曲線、X5 佔領紀錄、X6 任務進度、X7 投票策略、X8 自訂上限、X9 效能、X10 成功率、X11 倒數常駐 |
+| v9.2 | O1–O20 效能（合併寫入、只 parse me、節流 DOM、按鈕快取、MutationObserver、waitForEl、refillTiers 限速、Frenzy/外星人預告、build 腳本） |
+| v9.3 | O21 invalidateButtons、V4 webhook 測試、審計 |
+| v9.4 | O22 `flushNow` 防重置被待寫入覆蓋（含回歸測試） |
+| v9.5 | O24 元素 id lint（build／CI 接入） |
+| v9.6 | X14 智慧防守（本國 100% 就不點） |
+
+---
+
+## 隱私與安全
+
+- **不收集**任何帳號、密碼、Cookie、瀏覽紀錄；沒有後端、沒有分析
+- 只寫 `localStorage`（`c c h:` 前綴）與擴充的 `chrome.storage.local`
+- 只連線：`claimcountry.world`（遊戲）、`raw.githubusercontent.com`（版本檢查）、你自己填的 Webhook
+- 只**監看** socket 封包，不偽造 `seq`/`VP`，不做多帳號並行
+- 詳細：[`docs/PRIVACY.md`](docs/PRIVACY.md)
+
+---
+
+## 授權
+
+MIT — 見 [`LICENSE`](LICENSE)
