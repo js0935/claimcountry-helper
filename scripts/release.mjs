@@ -24,12 +24,18 @@ const run = (cmd, a, opts = {}) => {
   return execFileSync(cmd, a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
 };
 
-// 1) bump 版本（三處）
-let u = read('cc-helper.user.js');
-const old = (u.match(/\/\/ @version\s+([\d.]+)/) || [])[1];
-u = u.replace(/\/\/ @version\s+[\d.]+/, '// @version      ' + ver)
-     .replace(/const VERSION = '[\d.]+';/, "const VERSION = '" + ver + "';");
-write('cc-helper.user.js', u);
+// 1) bump 版本（三處；Y13 後原始碼在 src/*.js，cc-helper.user.js 由 build 產生）
+const srcDir = p('src');
+const targets = fs.existsSync(srcDir) ? fs.readdirSync(srcDir).filter(f => f.endsWith('.js')).map(f => 'src/' + f) : ['cc-helper.user.js'];
+let old = '';
+for (const f of targets) {
+  let t = read(f);
+  const m = t.match(/\/\/ @version\s+([\d.]+)/) || t.match(/const VERSION = '([\d.]+)';/);
+  if (m) old = old || m[1];
+  t = t.replace(/\/\/ @version\s+[\d.]+/, '// @version      ' + ver)
+       .replace(/const VERSION = '[\d.]+';/, "const VERSION = '" + ver + "';");
+  write(f, t);
+}
 
 let m = read('extension/manifest.json');
 m = m.replace(/"version":\s*"[\d.]+"/, '"version": "' + ver + '"');

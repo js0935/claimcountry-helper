@@ -14,8 +14,18 @@ const noTest = process.argv.includes('--no-test');
 const user = read('cc-helper.user.js');
 const manifest = JSON.parse(read('extension/manifest.json'));
 
-const atVer = (user.match(/\/\/ @version\s+([\d.]+)/) || [])[1];
-const constVer = (user.match(/const VERSION = '([\d.]+)';/) || [])[1];
+// Y13：從 src/*.js 合併出 cc-helper.user.js（模組化；單檔 userscript 仍是最終產物）
+const srcDir = path.join(root, 'src');
+if (fs.existsSync(srcDir)) {
+  const parts = fs.readdirSync(srcDir).filter(f => f.endsWith('.js')).sort();
+  const joined = parts.map(f => fs.readFileSync(path.join(srcDir, f), 'utf8')).join('');
+  fs.writeFileSync(path.join(root, 'cc-helper.user.js'), joined, 'utf8');
+  console.log('✅ 由 src/ 合併 ' + parts.length + ' 檔 → cc-helper.user.js (' + joined.length + ' chars)');
+}
+const user2 = read('cc-helper.user.js');
+
+const atVer = (user2.match(/\/\/ @version\s+([\d.]+)/) || [])[1];
+const constVer = (user2.match(/const VERSION = '([\d.]+)';/) || [])[1];
 if (!atVer || atVer !== constVer) { console.error('❌ userscript 版本不一致:', atVer, constVer); process.exit(1); }
 if (manifest.version !== atVer) { console.error('❌ manifest 版本不一致:', manifest.version, atVer); process.exit(1); }
 

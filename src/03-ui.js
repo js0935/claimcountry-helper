@@ -1,0 +1,168 @@
+  // ── N15 手機友善 CSS ────────────────────────────────
+  const stl = document.createElement('style');
+  stl.textContent = '#cc-helper-ui{max-width:92vw;max-height:calc(100vh - 90px);display:flex;flex-direction:column}#cc-h-body{overflow-y:auto;overflow-x:hidden;padding-right:2px}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cc-h-adv>summary{list-style:none}#cc-h-adv>summary::-webkit-details-marker{display:none}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px;max-height:calc(100vh - 60px)}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:54px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
+  document.documentElement.appendChild(stl);
+
+  const ui = document.createElement('div');
+  ui.id = 'cc-helper-ui';
+  ui.style.cssText = 'position:fixed;top:70px;left:8px;z-index:2147483647;background:rgba(14,16,22,.94);color:#e8e8e8;font:13px/1.5 system-ui,sans-serif;padding:10px 12px;border-radius:12px;border:1px solid #2a2f3a;width:260px;user-select:none;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+  const cb = (id, on) => '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:2px"><input id="' + id + '" type="checkbox"' + (on ? ' checked' : '') + '> ';
+  ui.innerHTML =
+    '<div id="cc-h-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;cursor:move"><b>' + T.title + '</b><span><a id="cc-h-site" href="https://claimcountry.world/" target="_blank" rel="noopener" title="開啟 claimcountry.world" style="color:#889;font-size:13px;margin-right:6px;text-decoration:none;cursor:pointer">🌐</a><span id="cc-h-ic" style="cursor:pointer;color:#889;font-size:13px;margin-right:6px">◱</span><span id="cc-h-min" style="cursor:pointer;color:#889;font-size:16px;line-height:1">–</span></span></div>' +
+    '<div id="cc-h-body">' +
+    '<div id="cc-h-tabs" style="display:flex;gap:4px;margin-bottom:6px">' +
+    '<button id="cc-h-tab1" style="flex:1;background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:3px 0;font-size:12px">主頁</button>' +
+    '<button id="cc-h-tab2" style="flex:1;border:0;border-radius:6px;padding:3px 0;font-size:12px">工具</button>' +
+    '<button id="cc-h-tab3" style="flex:1;border:0;border-radius:6px;padding:3px 0;font-size:12px">日誌</button>' +
+    '</div>' +
+    '<div id="cc-h-gA">' +
+    '<div id="cc-h-status" style="color:#8a94a6;font-size:12px;margin-bottom:4px">' + T.statusInit + '</div>' +
+    '<div id="cc-h-quota" style="color:#8a94a6;font-size:12px;margin-bottom:4px">' + T.quotaWait + '</div>' +
+    '<div id="cc-h-bars" style="font-size:10px;color:#667;margin-bottom:8px">' +
+    '<div style="display:flex;justify-content:space-between"><span>時</span><span id="cc-h-ht">0/150</span></div>' +
+    '<div style="height:4px;background:#222;border-radius:2px;margin:2px 0 4px"><div id="cc-h-hf" style="height:4px;background:#3a6;border-radius:2px;width:0%"></div></div>' +
+    '<div style="display:flex;justify-content:space-between"><span>日</span><span id="cc-h-dt">0/500</span></div>' +
+    '<div style="height:4px;background:#222;border-radius:2px;margin:2px 0"><div id="cc-h-df" style="height:4px;background:#2d6cdf;border-radius:2px;width:0%"></div></div>' +
+    '</div>' +
+    '<div id="cc-h-hist" style="height:28px;margin-bottom:6px;display:flex;align-items:flex-end;gap:2px"></div>' +
+    '<div id="cc-h-hold" style="height:20px;margin-bottom:6px"></div>' +
+    '<div id="cc-h-rate" title="佔領成功率" style="height:6px;margin-bottom:6px;background:#222;border-radius:2px;overflow:hidden"><div id="cc-h-ratef" style="height:6px;width:0%;background:#e5a13a"></div></div>' +
+    '<div style="display:flex;gap:6px;margin-bottom:8px">' +
+    '<button id="cc-h-open" style="flex:1">' + T.my + '</button>' +
+    '<button id="cc-h-go" style="flex:1;background:#2d6cdf;color:#fff;border:0;border-radius:7px;padding:5px 0">' + T.start + '</button>' +
+    '</div>' +
+    '<label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:4px">速度 <input id="cc-h-cps" type="range" min="1" max="8" step="1" value="' + S.cps + '" style="flex:1"><span id="cc-h-cpsv">' + S.cps + '</span>/s</label>' +
+    cb('cc-h-join', S.autoJoin) + T.autoJoin + '</label>' +
+    cb('cc-h-switch', S.autoSwitch) + T.autoSwitch + '</label>' +
+    cb('cc-h-next', S.autoNext) + T.autoNext + '</label>' +
+    cb('cc-h-rest', S.humanRest) + T.humanRest + '</label>' +
+    '<details id="cc-h-adv" style="margin:2px 0 6px"><summary style="cursor:pointer;color:#8a94a6;font-size:12px;outline:none">進階開關 ▾</summary><div style="margin-top:4px">' +
+    cb('cc-h-vote', S.autoVote) + T.autoVote + '</label>' +
+    cb('cc-h-notify', S.notify) + T.notify + '</label>' +
+    cb('cc-h-rotate', S.rotate) + '多目標輪替</label>' +
+    cb('cc-h-attack', S.attackMode) + '進攻模式</label>' +
+    cb('cc-h-ally', S.autoAlly) + '自動同盟投票</label>' +
+    cb('cc-h-chat', S.autoChat) + '每日聊天任務</label>' +
+    cb('cc-h-allyapply', S.autoAllyApply) + '自動申請同盟</label>' +
+    cb('cc-h-allyassist', S.allyAssist) + '盟友協助</label>' +
+    cb('cc-h-alien', S.alienMode) + '外星人模式</label>' +
+    cb('cc-h-alienpause', S.alienPause) + '外星人期間暫停一般點擊</label>' +
+    cb('cc-h-score', S.scoreMode) + '權重選國（Q28）</label>' +
+    cb('cc-h-stealth', S.stealth) + '低調模式（半透明/靜音）</label>' +
+    cb('cc-h-autorun', S.autoRun) + '自主監看：自動開始（免按 F4）</label>' +
+    cb('cc-h-guard', S.guard) + '每小時 150／每日 500 上限守衛</label>' +
+    cb('cc-h-anti', S.antiDetect) + '反偵測強化（不重複座標／人性間隔）</label>' +
+    cb('cc-h-votesmart', S.voteSmart) + '投票選最低控制度（X7）</label>' +
+    cb('cc-h-smartdef', S.smartDefend) + '智慧防守：本國 100% 就不點（X14）</label>' +
+    cb('cc-h-adaptive', S.adaptiveDefend) + '自適應守／攻：本國 >60% 就轉攻（Y6）</label>' +
+    cb('cc-h-defonly', S.defendOnly) + '只守不打目標（Y8）</label>' +
+    '</div></details>' +
+    '</div>' +
+    '<div id="cc-h-gB" style="display:none">' +
+    '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button><button id="cc-h-caps" style="flex:1">上限</button><button id="cc-h-preset" style="flex:1">預設</button></div>' +
+    '</div>' +
+    '<div id="cc-h-gC" style="display:none">' +
+    '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
+    '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:140px;overflow:hidden"></div>' +
+    '</div>' +
+    '</div>';
+  document.documentElement.appendChild(ui);
+  const mini = document.createElement('div');
+  mini.id = 'cc-h-mini';
+  mini.textContent = '🎯';
+  mini.style.cssText = 'display:none;position:fixed;left:8px;bottom:90px;z-index:2147483647;width:36px;height:36px;border-radius:50%;background:rgba(14,16,22,.94);border:1px solid #2a2f3a;color:#fff;font-size:18px;line-height:36px;text-align:center;cursor:pointer;user-select:none';
+  document.documentElement.appendChild(mini);
+
+  const $ = id => ui.querySelector('#' + id);
+  // W21：進階開關收合狀態記憶
+  (function advState() {
+    const a = $('cc-h-adv'); if (!a) return;
+    if (store.get('advOpen', false)) a.open = true;
+    a.addEventListener('toggle', () => store.set('advOpen', a.open));
+  })();
+  // Y9：面板分頁（主頁／工具／日誌）
+  (function tabs() {
+    const setTab = n => {
+      ['A', 'B', 'C'].forEach((k, i) => { const el = $('cc-h-g' + k); if (el) el.style.display = (i === n - 1) ? '' : 'none'; });
+      [1, 2, 3].forEach(i => { const b = $('cc-h-tab' + i); if (b) { b.style.background = i === n ? '#2d6cdf' : ''; b.style.color = i === n ? '#fff' : ''; } });
+      store.set('tab', n);
+    };
+    [1, 2, 3].forEach(i => { const b = $('cc-h-tab' + i); if (b) b.onclick = () => setTab(i); });
+    setTab(store.get('tab', 1) || 1);
+  })();
+  // Y5：佔領成功率條
+  function renderRate() {
+    const f = $('cc-h-ratef'); if (!f) return;
+    const pct = S.engage ? Math.min(100, Math.round(((S.claims || []).length / S.engage) * 100)) : 0;
+    f.style.width = pct + '%';
+  }
+  const statusEl = $('cc-h-status'), statEl = $('cc-h-stat'), goBtn = $('cc-h-go'), body = $('cc-h-body'), quotaEl = $('cc-h-quota'), logEl = $('cc-h-log');
+  $('cc-h-min').onclick = () => { body.style.display = body.style.display === 'none' ? '' : 'none'; store.set('uiMin', body.style.display === 'none'); };
+  if (store.get('uiMin', false)) body.style.display = 'none';
+  $('cc-h-ic').onclick = () => { ui.style.display = 'none'; mini.style.display = 'block'; store.set('uiIcon', true); };
+  mini.onclick = () => { ui.style.display = ''; mini.style.display = 'none'; store.set('uiIcon', false); };
+  if (store.get('uiIcon', false)) { ui.style.display = 'none'; mini.style.display = 'block'; }
+
+  // ── N5 拖曳＋記憶位置 ──────────────────────────────
+  (function drag() {
+    const pos = store.get('uiPos', null);
+    if (pos) { ui.style.left = pos.x + 'px'; ui.style.top = pos.y + 'px'; }
+    const head = $('cc-h-head');
+    let sx = 0, sy = 0, ox = 0, oy = 0, on = false;
+    head.addEventListener('pointerdown', ev => {
+      if (ev.target && (ev.target.id === 'cc-h-min' || ev.target.id === 'cc-h-ic' || ev.target.id === 'cc-h-site')) return;
+      on = true; sx = ev.clientX; sy = ev.clientY;
+      const r = ui.getBoundingClientRect(); ox = r.left; oy = r.top;
+      ev.preventDefault();
+    });
+    addEventListener('pointermove', ev => {
+      if (!on) return;
+      const nx = Math.max(0, Math.min(innerWidth - 60, ox + ev.clientX - sx));
+      const ny = Math.max(0, Math.min(innerHeight - 40, oy + ev.clientY - sy));
+      ui.style.left = nx + 'px'; ui.style.top = ny + 'px';
+    });
+    addEventListener('pointerup', () => {
+      if (!on) return; on = false;
+      const r = ui.getBoundingClientRect();
+      store.set('uiPos', { x: Math.round(r.left), y: Math.round(r.top) });
+    });
+  })();
+
+  function status(s, warn) { statusEl.textContent = s; statusEl.style.color = warn ? '#ff7b72' : '#8a94a6'; }
+  // O4/O16：DOM 寫入節流（250ms），tick 每秒強制刷新一次
+  let _lastStatAt = 0, _lastLogAt = 0, _lastBarsAt = 0;
+  function stat(force) { const now = Date.now(); if (!force && now - _lastStatAt < 250) return; _lastStatAt = now; const rate = S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0; statEl.textContent = T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + ' (' + rate + '%) · 拒絕 ' + Math.max(0, S.sent - S.accepted) + (S.paused ? ' · ⚠' : ''); }
+  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-5).join('\n'); }
+  function refreshQuota() {
+    if (!S.me) { quotaEl.textContent = T.quotaWait; return; }
+    const m = S.me;
+    const hourly = (typeof m.left === 'number') ? m.left : null;      // 小時池（定時補回，不累積）
+    const total = (typeof m.total === 'number') ? m.total : null;     // 小時池 + 每日池
+    const daily = (hourly !== null && total !== null) ? Math.max(0, total - hourly) : null;
+    let s = T.quotaPre + (hourly ?? '?') + (daily !== null ? ' ＋每日 ' + daily : '');
+    if (m.canClick === false) s += T.quotaBlocked + (m.why ? '(' + m.why + ')' : '');
+    if (m.capIn) s += T.quotaRefill + Math.max(0, Math.round((S.meAt + m.capIn - Date.now()) / 1000)) + 's';
+    // Q7 配額預測：以小時池（沒了才用每日池）估算
+    const pool = (hourly !== null && hourly > 0) ? hourly : total;
+    if (typeof pool === 'number' && pool > 0 && S.cps > 0) s += ' · 約 ' + Math.ceil(pool / S.cps) + 's 用完';
+    // Q8 失敗原因
+    if (S.why) s += ' · 原因:' + (WHY_TEXT[S.why] || S.why);
+    // W22 佔領進度（控制度 %）
+    if (typeof S.hold === 'number') s += ' · 控制度 ' + S.hold + '%';
+    quotaEl.textContent = s; quotaEl.style.color = m.canClick === false ? '#e5a13a' : '#8a94a6';
+    try { mini.innerHTML = '🎯<span style="font-size:10px;display:block;line-height:1;margin-top:-2px">' + (total ?? hourly ?? '') + '</span>'; } catch (e) {}
+  }
+  // refreshQuota 由 ticker 每秒呼叫
+
+  // ── M4 配額進度條 ──────────────────────────────────
+  function refreshBars(force) {
+    const now = Date.now(); if (!force && now - _lastBarsAt < 250) return; _lastBarsAt = now;
+    const h = Math.min(100, Math.round(S.hourly.n / S.hourlyCap * 100)), d = Math.min(100, Math.round(S.daily.n / S.dailyCap * 100));
+    const hf = $('cc-h-hf'), df = $('cc-h-df'), ht = $('cc-h-ht'), dt = $('cc-h-dt');
+    if (hf) hf.style.width = h + '%'; if (df) df.style.width = d + '%';
+    if (ht) ht.textContent = S.hourly.n + '/' + S.hourlyCap; if (dt) dt.textContent = S.daily.n + '/' + S.dailyCap;
+  }
+  refreshBars();
+

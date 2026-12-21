@@ -1,0 +1,216 @@
+  // ── P18 外星人入侵模式 ─────────────────────────────
+  function alienActive() {
+    return !!document.querySelector('.alien-ov.show') || !!document.querySelector('button.chip.event.aliens') || (document.body && document.body.classList.contains('invading'));
+  }
+  function alienClicksLeft() {
+    const m = document.querySelector('.ab-mine');
+    if (!m) return null;
+    const mm = (m.textContent || '').match(/(\d+)/);
+    return mm ? +mm[1] : null;
+  }
+  function alienTap(el) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const x = r.x + r.width * (0.25 + Math.random() * 0.5);
+    const y = r.y + r.height * (0.3 + Math.random() * 0.4);
+    const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    el.dispatchEvent(new PointerEvent('pointerdown', o));
+    return true;
+  }
+  function alienStep() {
+    const ov = document.querySelector('.alien-ov');
+    if (!ov || !ov.classList.contains('show')) {
+      const pill = document.querySelector('button.alien-pill');
+      if (pill && pill.offsetParent !== null) { pill.click(); return 'open'; }
+      return 'idle';
+    }
+    const left = alienClicksLeft();
+    if (left !== null && left <= 0) return 'idle';
+    const ship = ov.querySelector('button.ship');
+    if (!ship || ship.offsetParent === null) return 'idle';
+    if (!alienTap(ship)) return 'idle';
+    S.alienSent++;
+    return 'clicked';
+  }
+  function alienClose() {
+    const ov = document.querySelector('.alien-ov');
+    if (ov && ov.classList.contains('show')) {
+      const c = ov.querySelector('.ab-close');
+      if (c) { try { c.click(); } catch (e) {} }
+    }
+  }
+
+  function loop() {
+    if (!S.running) return;
+    // W19：已在封鎖期／已達上限就不要繼續點（可用「上限守衛」開關關閉）
+    if (S.guard && S.hourly.n >= S.hourlyCap) { setCapUntil('hourly'); stop(); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); return; }
+    if (S.guard && S.daily.n >= S.dailyCap) { setCapUntil('daily'); stop(); status('達每日上限 ' + S.dailyCap + '，已停止', true); return; }
+    const now = Date.now();
+    if (S.paused && !S.pauseReason) { S.timer = WT.later(loop, 800); return; }
+    if (S.humanRest && S.restUntil && now < S.restUntil) { S.paused = true; S.pauseReason = 'rest'; status(T.rest); S.timer = WT.later(loop, 1000); return; }
+    if (S.restUntil && now >= S.restUntil) { S.restUntil = 0; log(T.restDone); }
+    if (turnstile()) { S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat(); S.timer = WT.later(loop, 1500); return; }
+    if (S.tooFastUntil && now < S.tooFastUntil) { S.paused = true; S.pauseReason = 'fast'; status(T.tooFast + ' ' + Math.ceil((S.tooFastUntil - now) / 1000) + 's'); S.timer = WT.later(loop, 1000); return; }
+    S.paused = false; S.pauseReason = '';
+    // Q23 時段排程
+    if (!inSchedule()) { status('排程外（' + S.schedule + '）'); stat(); S.timer = WT.later(loop, 30000); return; }
+    // P18 外星人入侵模式
+    if (S.alienMode) {
+      if (alienActive()) {
+        const a = alienStep();
+        if (a === 'clicked') {
+          status('外星人模式 · 已打 ' + S.alienSent + ' 次'); stat();
+          S.timer = WT.later(loop, (1000 / S.cps) * (0.8 + Math.random() * 0.4)); return;
+        }
+        const aLeft = alienClicksLeft();
+        if (S.alienPause && (aLeft === null || aLeft > 0)) {
+          status('外星人事件中（暫停一般點擊）'); stat(); S.timer = WT.later(loop, 900); return;
+        }
+      } else if (S.alienSent) {
+        log('P18 外星人事件結束（共打 ' + S.alienSent + ' 次）');
+        S.alienSent = 0; alienClose();
+      }
+    }
+    if (S.me && Date.now() - S.meAt < 60000) {
+      const left = S.me.total ?? S.me.left;
+      if (S.me.canClick === false) { S.paused = true; S.pauseReason = 'gate'; stat(); S.timer = WT.later(loop, 800); return; }
+      if (left !== undefined && left <= 0) {
+        // N12：用 capIn 精準等待補充
+        const refillAt = (S.me.capIn && S.meAt) ? S.meAt + S.me.capIn : 0;
+        const wait = refillAt ? Math.max(500, Math.min(60000, refillAt - now + 400)) : 1500;
+        S.paused = true; S.pauseReason = 'gate'; stat(); S.timer = WT.later(loop, wait); return;
+      }
+    }
+    const txt = pageText();
+    // X1：別的國家正在進攻 → 等它停手 5 秒（規則：停手 5 秒後任何人都能接手）
+    if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
+    if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut); log('點擊用完'); return; }
+    if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
+    if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
+    const stt = claimState();
+    if (!stt.exists) {
+      if (!S.noBtnSince) S.noBtnSince = Date.now();
+      if (Date.now() - S.noBtnSince > 3000 && Date.now() - S.healthLogged > 15000) { S.healthLogged = Date.now(); healthCheck(); }
+      if (Date.now() - S.noBtnSince > 60000) { stop(); status(T.noBtn, true); log('M13 無按鈕 60s → 暫停'); notify('Claim Your Country', T.noBtn); return; }
+      if (Date.now() - S.openAt > 5000) { S.openAt = Date.now(); openMyCountry(); }
+      status(T.waitPanel); S.timer = WT.later(loop, 800); return;
+    }
+    S.noBtnSince = 0;
+    // X11：不再受保護就清掉倒數
+    if (stt.protected === false) S.protectUntil = 0;
+    // P17：目前看的是「不是目標」的國家 → 點地圖目標標記回去
+    if (stt.notTarget) {
+      if (Date.now() - S.targetAt > 6000) {
+        S.targetAt = Date.now();
+        const ok = goToTarget();
+        log(ok ? 'P17 前往目標國' : 'P17 找不到目標標記');
+        if (!ok) openMyCountry();
+      }
+      status('前往目標國…'); stat(); S.timer = WT.later(loop, 1200); return;
+    }
+    if (stt.protected) {
+      // X11：不管倒數長短，都先把結束時間記下來（tick 每秒更新狀態列倒數）
+      if (stt.waitMs) S.protectUntil = Date.now() + stt.waitMs;
+      // Y7：保護期空檔先投票（換下一個目標）
+      try { if (S.autoVote) autoVoteTick(); } catch (e) {}
+      // Q6：保護倒數 ≤ 90 秒 → 原地等到時間到自動續點，不切走
+      if (stt.waitMs && stt.waitMs <= 90000) {
+        S.protectUntil = Date.now() + stt.waitMs;
+        status('保護中，' + Math.ceil(stt.waitMs / 1000) + 's 後自動續點'); stat();
+        S.timer = WT.later(loop, Math.max(800, Math.min(30000, stt.waitMs + 600))); return;
+      }
+      if (S.autoNext) { status(T.protected); autoNextTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 300 : 1500); }); return; }
+      S.paused = true; status(T.protected); S.timer = WT.later(loop, 1500); return;
+    }
+    // X14 / Y6：智慧防守 — 正在守自己國家且控制度已達門檻（預設 100，自適應開=60）→ 改去打目標國
+    const defendCut = S.adaptiveDefend ? 60 : 100;
+    if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof S.hold === 'number' && S.hold >= defendCut) {
+      if (Date.now() - S.targetAt > 8000) {
+        S.targetAt = Date.now();
+        const ok2 = goToTarget();
+        log('X14 本國控制度 ' + S.hold + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
+        if (!ok2) openMyCountry();
+      }
+      status('X14 本國 ' + S.hold + '% → 改打目標國'); stat();
+      S.timer = WT.later(loop, 2000); return;
+    }
+    // Y8：只守模式 — 目前不是防守按鈕就回本國，不打目標
+    if (S.defendOnly && !/防守|守住|Defend|keep it/i.test(stt.text)) {
+      if (Date.now() - S.openAt > 5000) { S.openAt = Date.now(); openMyCountry(); }
+      status('Y8 只守模式：前往本國'); stat(); S.timer = WT.later(loop, 3000); return;
+    }
+    // M6 更細人味模擬：偶爾移動滑鼠
+    if (Math.random() < 0.35) {
+      const br = stt.btn.getBoundingClientRect();
+      for (let i = 0; i < 2; i++) document.dispatchEvent(new MouseEvent('mousemove', { clientX: br.x + Math.random() * br.width, clientY: br.y + Math.random() * br.height, bubbles: true }));
+    }
+    fireClaim(stt.btn);
+    if (S.humanRest) {
+      S.restCount++;
+      if (S.restCount >= 25 + Math.floor(Math.random() * 20)) { S.restCount = 0; S.restUntil = Date.now() + 4000 + Math.random() * 8000; log('U13 人味休息 ' + Math.round((S.restUntil - Date.now()) / 1000) + 's'); }
+    }
+    status('執行中（F4 停止）'); stat();
+    // W17：反偵測強化時把速度壓到 ≤6/s、間隔抖動更大、偶爾多停一下（避免 1 秒內固定節奏）
+    // X2：⚡ 狂熱期間（1.5×、無保護、無等待）可加速到 cps+2（上限 8）
+    let effCps = S.frenzy ? Math.min(8, S.cps + 2) : (S.antiDetect ? Math.min(S.cps, 6) : S.cps);
+    // O11：依持有國數套 refillTiers 上限（大國補得慢 → 別燒太快）
+    if (!S.frenzy) {
+      const tierCap = S.myCountries >= 30 ? 4 : S.myCountries >= 20 ? 5 : S.myCountries >= 10 ? 6 : 8;
+      effCps = Math.min(effCps, tierCap);
+    }
+    const wait = (1000 / effCps) * (S.antiDetect ? (0.8 + Math.random() * 0.7) : (0.75 + Math.random() * 0.5))
+      + (Math.random() < (S.antiDetect ? 0.12 : 0.08) ? 300 + Math.random() * 600 : 0);
+    S.timer = WT.later(loop, wait);
+  }
+
+  function start() {
+    // P5：分頁實例鎖
+    const own = instOwner();
+    if (own) { status('P5 另一分頁正在執行'); log('P5 實例鎖：另一分頁正在執行'); return; }
+    // W19：上限封鎖期內不允許開始
+    if (S.capUntil && Date.now() < S.capUntil) {
+      status('達上限，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
+      return;
+    }
+    instBeat();
+    S.running = true; S.paused = false; S.pauseReason = ''; S.manualStop = false;
+    goBtn.textContent = T.stop; goBtn.style.background = '#c0392b';
+    store.set('wasRunning', true);
+    bcSend({ t: 'start' });
+    log('開始（' + S.cps + '/s）');
+    loop();
+  }
+  function stop() {
+    S.running = false; if (S.timer) WT.cancel(S.timer);
+    goBtn.textContent = T.start; goBtn.style.background = '#2d6cdf';
+    store.set('wasRunning', false); saveStats();
+    bcSend({ t: 'stop' });
+    status('已停止'); stat();
+  }
+  function toggle() {
+    if (S.running) { S.manualStop = true; stop(); }
+    else { S.manualStop = false; start(); }
+  }
+  goBtn.onclick = toggle;
+
+  // N2：重載後自動續跑（若重載前在跑）
+  if (store.get('wasRunning', false)) { setTimeout(() => { if (!S.running) start(); }, 3000); }
+
+  // ── M9 設定 schema 版本遷移 ────────────────────────
+  const SCHEMA = 2;
+  (function migrate() {
+    const v = store.get('schema', 0);
+    if (v < SCHEMA) {
+      if (v < 2) {
+        S.hourly = { h: '', n: 0 }; S.daily = { d: '', n: 0 }; S.sent = 0; S.accepted = 0;
+        store.set('hourly', S.hourly); store.set('daily', S.daily);
+        store.set('stats', { sent: 0, accepted: 0 });
+        store.set('hist', []);
+        refreshBars(); stat();
+        log('M9 清除 v1 被灌爆的計數（accepted > sent）');
+      }
+      store.set('schema', SCHEMA);
+      log('M9 schema ' + v + ' → ' + SCHEMA);
+    }
+  })();
+

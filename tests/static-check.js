@@ -160,6 +160,12 @@ ok('Y5 成功率條', user.includes('cc-h-ratef') && user.includes('function ren
 ok('Y9 面板分頁', user.includes('cc-h-tab1') && user.includes('cc-h-gA') && user.includes('Y9：面板分頁'));
 ok('Y15 popup 即時狀態', read('extension/bridge.js').includes('ccStatus') && read('extension/popup.js').includes('ccStatus'));
 ok('Y17 Telegram webhook 格式', user.includes('api\\.telegram\\.org') && user.includes("'&text=' + encodeURIComponent(text)"));
+ok('Y13 src/ 合併與 cc-helper.user.js 一致', (function () {
+  const d = path.join(root, 'src');
+  if (!fs.existsSync(d)) return false;
+  const joined = fs.readdirSync(d).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(d, f), 'utf8')).join('');
+  return joined === user;
+})());
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));

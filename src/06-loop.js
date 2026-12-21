@@ -1,0 +1,241 @@
+  // ── U8 自動加入求助（尊重 helpOff）──────────────────
+  function joinTick() {
+    if (!S.autoJoin) return;
+    try { if (localStorage.getItem('helpOff') === '1') return; } catch (e) {}
+    const now = Date.now();
+    if (now - S.joinAt < 20000) return;
+    const b = document.querySelector('button.ijoin');
+    if (b && b.offsetParent !== null) { S.joinAt = now; try { b.click(); log('加入求助'); } catch (e) {} }
+  }
+
+  // ── U6/N8/N9/N10 切換目標 ──────────────────────────
+  async function openAttackList() {
+    const btn = qButtons().find(x => /被攻擊中|Under attack/i.test(x.textContent || ''));
+    if (!btn) return null;
+    const m = (btn.textContent || '').match(/(\d+)/);
+    if (!(m && +m[1] > 0)) return null;
+    btn.click(); await waitForEl('div.lrow', 1500);
+    return [...document.querySelectorAll('div.lrow')];
+  }
+  function ctrlOf(row) {
+    const mm = (row.textContent || '').match(/控制度\s*(\d+)\s*%/);
+    return mm ? +mm[1] : 100;
+  }
+  function hotOf(row) {
+    const hn = row.querySelector('.hotnum');
+    return hn ? (parseInt((hn.textContent || '').replace(/\D/g, ''), 10) || 0) : 0;
+  }
+  function nmOf(row) { const e = row.querySelector('.nm'); return e ? (e.textContent || '').trim() : '?'; }
+
+  // M12：清單還開著就再按一次「被攻擊中」收起（避免遮住 claim 按鈕）
+  function closeAttackList() {
+    try {
+      const rows = [...document.querySelectorAll('div.lrow')];
+      if (rows.length && rows[0].offsetParent !== null) {
+        const btn = qButtons().find(x => /被攻擊中|Under attack/i.test(x.textContent || ''));
+        if (btn) { btn.click(); invalidateButtons(); }
+      }
+    } catch (e) {}
+  }
+
+  async function autoSwitchToAttacked() {
+    if (switching) return;
+    switching = true;
+    try {
+      const rows = await openAttackList();
+      if (!rows || !rows.length) { openMyCountry(); log('N3 清單空 → 回我的國家'); return; }
+      let pick = null;
+      if (S.allyAssist && S.allyNames.length) {
+        // M3 盟友協助：被攻擊清單中屬於盟友的國家
+        const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
+        if (hit) { pick = hit; log('M3 盟友協助 → ' + nmOf(hit)); }
+      }
+      if (!pick && S.scoreMode) {
+        // Q28 權重選國：分數 = (100 - 控制度) + min(20, 線上士兵/100)
+        let best = -1e9; pick = rows[0];
+        for (const r of rows) {
+          const sc = (100 - ctrlOf(r)) + Math.min(20, hotOf(r) / 100);
+          if (sc > best) { best = sc; pick = r; }
+        }
+        log('Q28 權重 → ' + nmOf(pick) + ' (' + Math.round(best) + ')');
+      }
+      if (!pick && S.attackMode) {
+        // N10 進攻模式：控制度最低的國家（解放/攻擊）
+        let bestC = 101; pick = rows[0];
+        for (const r of rows) { const c = ctrlOf(r); if (c < bestC) { bestC = c; pick = r; } }
+        log('N10 進攻 → ' + nmOf(pick) + ' (' + bestC + '%)');
+      } else if (!pick && S.rotate) {
+        // N9 多目標輪替：自己國家 ↔ 攻擊者最多
+        if (S.rotFlip && S.myName) { pick = rows.find(r => nmOf(r) === S.myName) || null; }
+        if (!pick) { let bestN = -1; for (const r of rows) { const n = hotOf(r); if (n > bestN) { bestN = n; pick = r; } } }
+        S.rotFlip = !S.rotFlip;
+      } else if (!pick && S.myName && rows.some(r => nmOf(r) === S.myName)) {
+        // N8 優先序：自己的國家 > 攻擊者最多
+        pick = rows.find(r => nmOf(r) === S.myName);
+        log('N8 優先防守 → ' + S.myName);
+      } else if (!pick) {
+        let bestN = -1; for (const r of rows) { const n = hotOf(r); if (n > bestN) { bestN = n; pick = r; } }
+      }
+      if (!pick) pick = rows[0];
+      pick.click(); await sleep(250); await waitForEl('.claim', 1200);
+      closeAttackList();
+      log('U6 自動切換 → ' + nmOf(pick));
+    } catch (e) { log('N3 切換失敗 → 回我的國家'); openMyCountry(); }
+    finally { switching = false; }
+  }
+
+  async function autoNextTarget() {
+    if (switching) return false;
+    switching = true;
+    try {
+      const rows = await openAttackList();
+      if (!rows) { openMyCountry(); return false; }
+      for (const r of rows.slice(0, 8)) {
+        r.click(); await sleep(250); await waitForEl('.claim', 800); await sleep(120);
+        const stt = claimState();
+        if (stt.exists && !stt.protected && !stt.notTarget) { log('U7 選下一國 → ' + nmOf(r)); return true; }
+      }
+      return false;
+    } catch (e) { log('N3 選國失敗'); return false; }
+    finally { switching = false; }
+  }
+
+  // ── U9 自動投票 ────────────────────────────────────
+  // ── M1 每日聊天任務（在國家聊天說句話 +25）────────────
+  async function chatTask() {
+    if (!S.autoChat || !S.running || switching) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (S.chatDay === today) return;
+    const now = Date.now();
+    if (now - S.chatAt < 60000) return;
+    S.chatAt = now;
+    const btn = qButtons().find(x => /^聊天/.test((x.textContent || '').trim()));
+    if (!btn) return;
+    btn.click(); await sleep(900);
+    const inp = document.querySelector('input.cmsg-in');
+    const send = document.querySelector('button.cmsg-post');
+    if (inp && send) {
+      inp.value = '大家好，一起加油！';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(200);
+      send.click();
+      S.chatDay = today; store.set('chatDay', today);
+      log('M1 聊天任務已送出');
+    }
+    await sleep(400);
+    btn.click(); // 收起聊天面板
+  }
+  // chatTask 由 ticker 每 15 秒呼叫
+
+  // ── M2 自動申請加入同盟 / M3 盟友名單擷取 ────────────
+  async function allyTask() {
+    if (!(S.autoAllyApply || S.allyAssist) || !S.running || switching) return;
+    const now = Date.now();
+    if (now - S.allyApplyAt < 300000) return;
+    S.allyApplyAt = now;
+    const allyBtn = qButtons().find(x => /同盟/.test(x.textContent || ''));
+    if (!allyBtn) return;
+    allyBtn.click(); await sleep(800);
+    try {
+      const names = qButtons().map(b => (b.textContent || '').trim()).filter(t => t && t.length <= 6 && !/[0-9🙋🗳️➕🤝🌍🟢]/.test(t) && !/同盟|投票|新|我的國家|開始|匯|鍵|CSV/.test(t));
+      if (names.length) { S.allyNames = names.slice(0, 30); log('M3 盟友名單 ' + S.allyNames.length); }
+    } catch (e) {}
+    if (S.autoAllyApply) {
+      const apply = qButtons().find(x => x.offsetParent !== null && /申請加入/.test(x.textContent || ''));
+      if (apply) { try { apply.click(); log('M2 申請加入同盟'); } catch (e) {} }
+    }
+    await sleep(300);
+    allyBtn.click(); // 收起同盟面板
+  }
+  // allyTask 由 ticker 每 15 秒呼叫
+
+  function autoVoteTick() {
+    if (!S.autoVote || !S.running) return;
+    const now = Date.now();
+    if (now - S.voteAt < 300000) return;
+    // X7：先挑被攻擊清單中控制度最低的國家，再投它為目標
+    if (S.voteSmart && !switching) {
+      openAttackList().then(rows => {
+        if (!rows || !rows.length) return;
+        let best = rows[0], bc = 101;
+        for (const r of rows) { const c = ctrlOf(r); if (c < bc) { bc = c; best = r; } }
+        best.click();
+        setTimeout(() => {
+          const b = qButtons().find(x => /投票選為目標/.test(x.textContent || ''));
+          if (b && b.offsetParent !== null) { S.voteAt = Date.now(); try { b.click(); log('X7 投給最低控制度 ' + nmOf(best) + ' (' + bc + '%)'); } catch (e) {} }
+        }, 900);
+      }).catch(() => {});
+      return;
+    }
+    const b = qButtons().find(x => /投票選為目標/.test(x.textContent || ''));
+    if (b && b.offsetParent !== null) { S.voteAt = now; try { b.click(); log('U9 投票'); } catch (e) {} }
+  }
+
+  // ── N11 自動同盟投票 ───────────────────────────────
+  function autoAllyTick() {
+    if (!S.autoAlly || !S.running) return;
+    const now = Date.now();
+    if (now - S.allyAt < 60000) return;
+    const tab = qButtons().find(x => /投票/.test(x.textContent || '') && /\d/.test(x.textContent || ''));
+    if (!tab) return;
+    S.allyAt = now;
+    try {
+      tab.click();
+      setTimeout(() => {
+        const b = qButtons().find(x => x.offsetParent !== null && /^(同意|贊成|批准|approve|agree)/i.test((x.textContent || '').trim()));
+        if (b) { try { b.click(); log('N11 同盟投票'); } catch (e) {} }
+      }, 600);
+    } catch (e) {}
+  }
+
+  // ── U12 版本偵測 ───────────────────────────────────
+  (function versionCheck() {
+    try {
+      const res = performance.getEntriesByType('resource').map(e => e.name).filter(n => /\/assets\/main-.*\.js/.test(n));
+      const name = res.length ? res[res.length - 1].split('/').pop() : null;
+      if (name && name !== 'main-BIUi35Al.js') log('U12 bundle 已變更: ' + name);
+    } catch (e) {}
+  })();
+
+  // ── N13 更細的 Cloudflare/Turnstile 偵測 ────────────
+  const turnstile = () => !!document.querySelector('.ts-card') || !!document.querySelector('iframe[src*="challenges.cloudflare.com"]') || /Just a moment|請稍候/.test(document.title || '');
+  // W17：遊戲 me.why 代碼 → 中文說明（來源 main.js 的 why 表）
+  const WHY_TEXT = LANG.startsWith('zh')
+    ? { slow: '疑似機器人 10s', fast: '太快 10s', bot: '疑似機器人 5m', botw: '疑似機器人 10s', check: '人類驗證', dup: '同網路已有人', no_country: '無法判定國家', vpn_zh: 'VPN/機房網路', banned: '被封鎖', paused: '遊戲暫停', break: '賽季休息' }
+    : LANG.startsWith('ja')
+      ? { slow: 'ボット疑い 10秒', fast: '速すぎ 10秒', bot: 'ボット疑い 5分', botw: 'ボット疑い 10秒', check: '人間確認', dup: '同じ回線に別プレイヤー', no_country: '国を判定できない', vpn_zh: 'VPN/データセンター', banned: 'ブロック', paused: '一時停止中', break: 'シーズン休止' }
+      : LANG.startsWith('ko')
+        ? { slow: '봇 의심 10초', fast: '너무 빠름 10초', bot: '봇 의심 5분', botw: '봇 의심 10초', check: '사람 확인', dup: '같은 네트워크에 다른 플레이어', no_country: '국가 판별 불가', vpn_zh: 'VPN/데이터센터', banned: '차단됨', paused: '일시정지', break: '시즌 휴식' }
+        : { slow: 'bot? 10s', fast: 'too fast 10s', bot: 'bot? 5m', botw: 'bot? 10s', check: 'human check', dup: 'same network', no_country: 'no country', vpn_zh: 'VPN/datacenter', banned: 'banned', paused: 'paused', break: 'season break' };
+
+  function fireClaim(btn) {
+    const r = btn.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    let x = 0, y = 0;
+    for (let i = 0; i < 6; i++) {
+      x = r.x + r.width * (0.25 + Math.random() * 0.5);
+      y = r.y + r.height * (0.3 + Math.random() * 0.4);
+      // W17：避免與上一次同一像素（遊戲 FP() 會累計同座標連續次數 PP/NP）
+      if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 3 || Math.abs(y - S.lastClick.y) > 3) break;
+    }
+    if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 3 && Math.abs(y - S.lastClick.y) <= 3) {
+      // 保證與上次座標差距夠大（避免四捨五入後又相同）
+      x = S.lastClick.x + (Math.random() < 0.5 ? -9 : 9);
+      y = S.lastClick.y + (Math.random() < 0.5 ? -6 : 6);
+    }
+    S.lastClick = { x: x, y: y };
+    const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    btn.dispatchEvent(new PointerEvent('pointerdown', o));
+    S.sent++;
+    if (S.sent % 10 === 0) saveStats();
+    return true;
+  }
+
+  // ── N2 斷線偵測 → 自動重載 ──────────────────────────
+  function checkDisconnect() {
+    if (!S.running) return;
+    if (S.wsClosed) { log('N2 WebSocket 已斷 → 重載'); setTimeout(() => location.reload(), 1200); return; }
+    if (S.me && Date.now() - S.meAt > 90000) { log('N2 me 事件超時 → 重載'); setTimeout(() => location.reload(), 1200); }
+  }
+  // checkDisconnect 由 ticker 每 5 秒呼叫
+
