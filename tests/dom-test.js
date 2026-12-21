@@ -58,6 +58,13 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   goBtn().click();
   await sleep(300);
   ok('停止後按鈕文字回到開始', /^(開始|Start)$/.test(goBtn().textContent.trim()));
+  // W17：連續點擊座標不可相同（遊戲 PP/NP 會累計同座標連續次數）
+  const coords = [...logText().matchAll(/claim pointerdown @(\d+),(\d+)/g)].map(m => [+m[1], +m[2]]);
+  let allDiff = coords.length >= 2;
+  for (let i = 1; i < coords.length; i++) {
+    if (Math.abs(coords[i][0] - coords[i - 1][0]) <= 3 && Math.abs(coords[i][1] - coords[i - 1][1]) <= 3) allDiff = false;
+  }
+  ok('W17 反偵測：連續點擊座標不重複（' + coords.length + ' 點）', allDiff);
 
   // P18 外星人模式
   $('alienBtn').click(); // 開 overlay

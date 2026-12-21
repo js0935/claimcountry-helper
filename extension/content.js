@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      8.5
+// @version      8.6
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -68,9 +68,9 @@
     webhook: store.get('webhook', ''), schedule: store.get('schedule', ''), scoreMode: store.get('scoreMode', false),
     stealth: store.get('stealth', false), alienHist: store.get('alienHist', []) || [], healthLogged: 0,
     autoRun: store.get('autoRun', false), manualStop: false, capUntil: store.get('capUntil', 0),
-    guard: store.get('guard', true),
+    guard: store.get('guard', true), antiDetect: store.get('antiDetect', true), lastClick: null,
   };
-  const VERSION = '8.5';
+  const VERSION = '8.6';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -141,8 +141,12 @@
                 const m = arr[1];
                 S.me = { left: m.left, total: m.total, canClick: m.canClick, capIn: m.capIn, why: m.why };
                 S.meAt = Date.now();
-                // Q8 失敗原因
-                if (m.why) S.why = String(m.why); else if (m.canClick !== false) S.why = '';
+                // Q8 失敗原因（W17：遊戲 why 代碼對應中文＋對應冷卻）
+                if (m.why) {
+                  S.why = String(m.why);
+                  const W = { fast: 10000, slow: 10000, botw: 10000, bot: 300000, check: 15000 };
+                  if (W[S.why]) S.tooFastUntil = Math.max(S.tooFastUntil || 0, Date.now() + W[S.why]);
+                } else if (m.canClick !== false) S.why = '';
                 const mLeft = m.left;
                 if (typeof mLeft === 'number') {
                   if (S.lastLeft !== null && mLeft < S.lastLeft) {
@@ -240,6 +244,7 @@
     cb('cc-h-stealth', S.stealth) + '低調模式（半透明/靜音）</label>' +
     cb('cc-h-autorun', S.autoRun) + '自主監看：自動開始（免按 F4）</label>' +
     cb('cc-h-guard', S.guard) + '每小時 150／每日 500 上限守衛</label>' +
+    cb('cc-h-anti', S.antiDetect) + '反偵測強化（不重複座標／人性間隔）</label>' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button></div>' +
@@ -302,7 +307,7 @@
     const pool = (hourly !== null && hourly > 0) ? hourly : total;
     if (typeof pool === 'number' && pool > 0 && S.cps > 0) s += ' · 約 ' + Math.ceil(pool / S.cps) + 's 用完';
     // Q8 失敗原因
-    if (S.why) s += ' · 原因:' + S.why;
+    if (S.why) s += ' · 原因:' + (WHY_TEXT[S.why] || S.why);
     quotaEl.textContent = s; quotaEl.style.color = m.canClick === false ? '#e5a13a' : '#8a94a6';
     try { mini.innerHTML = '🎯<span style="font-size:10px;display:block;line-height:1;margin-top:-2px">' + (total ?? hourly ?? '') + '</span>'; } catch (e) {}
   }
@@ -331,6 +336,7 @@
   bindToggle('cc-h-stealth', 'stealth');
   bindToggle('cc-h-autorun', 'autoRun');
   bindToggle('cc-h-guard', 'guard');
+  bindToggle('cc-h-anti', 'antiDetect');
   function applyStealth() { try { ui.style.opacity = S.stealth ? '0.35' : '1'; mini.style.opacity = S.stealth ? '0.5' : '1'; } catch (e) {} }
   $('cc-h-stealth').onchange = () => { S.stealth = $('cc-h-stealth').checked; store.set('stealth', S.stealth); applyStealth(); };
   applyStealth();
@@ -338,7 +344,7 @@
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, webhook: S.webhook, schedule: S.schedule };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -352,7 +358,7 @@
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
-      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'webhook', 'schedule']) {
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'webhook', 'schedule']) {
         if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
       }
       if (raw.stats) {
@@ -821,12 +827,20 @@
 
   // ── N13 更細的 Cloudflare/Turnstile 偵測 ────────────
   const turnstile = () => !!document.querySelector('.ts-card') || !!document.querySelector('iframe[src*="challenges.cloudflare.com"]') || /Just a moment|請稍候/.test(document.title || '');
+  // W17：遊戲 me.why 代碼 → 中文說明（來源 main.js 的 why 表）
+  const WHY_TEXT = { slow: '疑似機器人 10s', fast: '太快 10s', bot: '疑似機器人 5m', botw: '疑似機器人 10s', check: '人類驗證', dup: '同網路已有人', no_country: '無法判定國家', vpn_zh: 'VPN/機房網路', banned: '被封鎖', paused: '遊戲暫停', break: '賽季休息' };
 
   function fireClaim(btn) {
     const r = btn.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
-    const x = r.x + r.width * (0.25 + Math.random() * 0.5);
-    const y = r.y + r.height * (0.3 + Math.random() * 0.4);
+    let x = 0, y = 0;
+    for (let i = 0; i < 6; i++) {
+      x = r.x + r.width * (0.25 + Math.random() * 0.5);
+      y = r.y + r.height * (0.3 + Math.random() * 0.4);
+      // W17：避免與上一次同一像素（遊戲 FP() 會累計同座標連續次數 PP/NP）
+      if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 3 || Math.abs(y - S.lastClick.y) > 3) break;
+    }
+    S.lastClick = { x: x, y: y };
     const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };
     btn.dispatchEvent(new PointerEvent('pointerdown', o));
     S.sent++;
@@ -969,7 +983,10 @@
       if (S.restCount >= 25 + Math.floor(Math.random() * 20)) { S.restCount = 0; S.restUntil = Date.now() + 4000 + Math.random() * 8000; log('U13 人味休息 ' + Math.round((S.restUntil - Date.now()) / 1000) + 's'); }
     }
     status('執行中（F4 停止）'); stat();
-    const wait = (1000 / S.cps) * (0.75 + Math.random() * 0.5) + (Math.random() < 0.08 ? 300 + Math.random() * 500 : 0);
+    // W17：反偵測強化時把速度壓到 ≤6/s、間隔抖動更大、偶爾多停一下（避免 1 秒內固定節奏）
+    const effCps = S.antiDetect ? Math.min(S.cps, 6) : S.cps;
+    const wait = (1000 / effCps) * (S.antiDetect ? (0.8 + Math.random() * 0.7) : (0.75 + Math.random() * 0.5))
+      + (Math.random() < (S.antiDetect ? 0.12 : 0.08) ? 300 + Math.random() * 600 : 0);
     S.timer = WT.later(loop, wait);
   }
 

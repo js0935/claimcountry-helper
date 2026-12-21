@@ -103,6 +103,9 @@ ok('W19 上限封鎖期', user.includes('function setCapUntil') && user.includes
 ok('W19 dom-test 有封鎖期測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W19 上限封鎖期內不自動開始'));
 ok('W20 配額顯示（小時池＋每日池）', user.includes('＋每日') && user.includes('cc-h-guard'));
 ok('W20 上限守衛可關閉', user.includes('S.guard && S.hourly.n >= 150') && user.includes("bindToggle('cc-h-guard'"));
+ok('W17 反偵測強化', user.includes('cc-h-anti') && user.includes('S.antiDetect') && user.includes('lastClick'));
+ok('W17 why 代碼對應', user.includes('WHY_TEXT') && user.includes("bot: 300000"));
+ok('W17 dom-test 有座標不重複測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W17 反偵測'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
