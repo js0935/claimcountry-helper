@@ -152,6 +152,35 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('W19 狀態顯示「達上限，N 分後自動恢復」', /達上限/.test(w4.document.getElementById('cc-h-status').textContent));
   w4.close();
 
+  // ── W12：假 WebSocket 模擬 me 事件（Q7 配額顯示 / Q8 why 代碼 / delta 計入）──
+  const dom5 = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
+  const w5 = dom5.window;
+  w5.PointerEvent = w5.MouseEvent;
+  Object.defineProperty(w5.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w5.document.body; } });
+  w5.HTMLElement.prototype.getBoundingClientRect = function () {
+    return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+  };
+  w5.WebSocket = class {
+    constructor() { this._ls = {}; this.readyState = 1; }
+    addEventListener(t, f) { (this._ls[t] = this._ls[t] || []).push(f); }
+    send(d) { this._sent = d; }
+    _emit(t, ev) { (this._ls[t] || []).forEach(f => f(ev)); }
+  };
+  w5.eval(src);
+  const ws5 = new w5.WebSocket();
+  ws5.send('42["c",[]]');
+  ws5._emit('message', { data: '42["me",{"left":59,"total":659,"canClick":true,"capIn":30000}]' });
+  await sleep(150);
+  const q5 = w5.document.getElementById('cc-h-quota').textContent;
+  ok('Q7 配額顯示 小時池＋每日池（' + q5 + '）', /59/.test(q5) && /600/.test(q5));
+  ws5._emit('message', { data: '42["me",{"left":0,"total":0,"canClick":false,"why":"bot"}]' });
+  await sleep(150);
+  ok('Q8 why=bot → 中文顯示', /疑似機器人 5m/.test(w5.document.getElementById('cc-h-quota').textContent));
+  ws5._emit('message', { data: '42["me",{"left":59,"total":659,"canClick":true}]' });
+  await sleep(100);
+  ok('Q8 恢復後 why 清除', !/原因:/.test(w5.document.getElementById('cc-h-quota').textContent));
+  w5.close();
+
   const pass = R.filter(x => x.startsWith('PASS')).length;
   const total = R.length;
   R.push('---- ' + pass + '/' + total + ' PASS ----');

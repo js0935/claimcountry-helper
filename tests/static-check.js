@@ -106,6 +106,7 @@ ok('W20 上限守衛可關閉', user.includes('S.guard && S.hourly.n >= 150') &&
 ok('W17 反偵測強化', user.includes('cc-h-anti') && user.includes('S.antiDetect') && user.includes('lastClick'));
 ok('W17 why 代碼對應', user.includes('WHY_TEXT') && user.includes("bot: 300000"));
 ok('W17 dom-test 有座標不重複測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('W17 反偵測'));
+ok('W12 dom-test 有 me 事件測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('Q7 配額顯示 小時池'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
