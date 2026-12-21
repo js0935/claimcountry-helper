@@ -160,7 +160,7 @@ Claim Your Country 是一款「用點擊佔領世界地圖」的多人網頁遊�
 |---|---|
 | raw URL | `https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js`（已可用，一點即安裝） |
 | Tampermonkey Install from URL | 儀表板 → Utilities → 貼上上面那條 |
-| **Greasy Fork** | https://greasyfork.org/zh-TW/scripts/612153 （ID 612153）— Tampermonkey 一點即安裝；**Greasy Fork 上的版本需手動更新或設定 External script 同步**（GitHub 端永遠是最新，目前 v10.6） |
+| **Greasy Fork** | https://greasyfork.org/zh-TW/scripts/612153 （ID 612153，版本 **10.6**，已與 GitHub 同步）— Tampermonkey 一點即安裝 |
 
 ### 2. Chrome 擴充（MV3）
 
