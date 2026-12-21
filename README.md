@@ -431,6 +431,9 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v9.9 | Y3 why 日／韓文、Y12 多 Webhook |
 | v10.0 | Y5 成功率條、Y9 面板分頁（主頁／工具／日誌）、Y15 popup 即時狀態 |
 | v10.1 | Y17 Telegram webhook 格式（form `chat_id` + `text`） |
+| v10.2 | Y13 模組化（`src/*.js` 九檔＋build 合併，輸出逐位元相同）、W17 門檻 3→6px |
+| v10.3 | userscript 標頭補 `@author`／`@homepageURL`／`@supportURL`／`@license`／`@icon`、`@name` 去掉 v7 |
+| v10.4 | 搜尋友善：`@name:en`／`@description:en`、關鍵字 `claimcountry.world`／`auto clicker`／`claim helper` |
 
 ---
 
