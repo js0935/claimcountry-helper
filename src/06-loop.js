@@ -216,9 +216,9 @@
       x = r.x + r.width * (0.25 + Math.random() * 0.5);
       y = r.y + r.height * (0.3 + Math.random() * 0.4);
       // W17：避免與上一次同一像素（遊戲 FP() 會累計同座標連續次數 PP/NP）
-      if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 3 || Math.abs(y - S.lastClick.y) > 3) break;
+      if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 6 || Math.abs(y - S.lastClick.y) > 6) break;
     }
-    if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 3 && Math.abs(y - S.lastClick.y) <= 3) {
+    if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 6 && Math.abs(y - S.lastClick.y) <= 6) {
       // 保證與上次座標差距夠大（避免四捨五入後又相同）
       x = S.lastClick.x + (Math.random() < 0.5 ? -9 : 9);
       y = S.lastClick.y + (Math.random() < 0.5 ? -6 : 6);

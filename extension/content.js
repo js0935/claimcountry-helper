@@ -1,8 +1,13 @@
 // ==UserScript==
-// @name         Claim Your Country 點擊助手 v7
+// @name         Claim Your Country 點擊助手
 // @namespace    cc-helper
-// @version      10.2
-// @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
+// @version      10.3
+// @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）
+// @author       js0935
+// @homepageURL  https://github.com/js0935/claimcountry-helper
+// @supportURL   https://github.com/js0935/claimcountry-helper/issues
+// @license      MIT
+// @icon         https://raw.githubusercontent.com/js0935/claimcountry-helper/main/extension/icon128.png
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
 // @updateURL    https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js
@@ -85,7 +90,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '10.2';
+  const VERSION = '10.3';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1064,9 +1069,9 @@
       x = r.x + r.width * (0.25 + Math.random() * 0.5);
       y = r.y + r.height * (0.3 + Math.random() * 0.4);
       // W17：避免與上一次同一像素（遊戲 FP() 會累計同座標連續次數 PP/NP）
-      if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 3 || Math.abs(y - S.lastClick.y) > 3) break;
+      if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 6 || Math.abs(y - S.lastClick.y) > 6) break;
     }
-    if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 3 && Math.abs(y - S.lastClick.y) <= 3) {
+    if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 6 && Math.abs(y - S.lastClick.y) <= 6) {
       // 保證與上次座標差距夠大（避免四捨五入後又相同）
       x = S.lastClick.x + (Math.random() < 0.5 ? -9 : 9);
       y = S.lastClick.y + (Math.random() < 0.5 ? -6 : 6);

@@ -1,8 +1,13 @@
 // ==UserScript==
-// @name         Claim Your Country 點擊助手 v7
+// @name         Claim Your Country 點擊助手
 // @namespace    cc-helper
-// @version      10.2
-// @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
+// @version      10.3
+// @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）
+// @author       js0935
+// @homepageURL  https://github.com/js0935/claimcountry-helper
+// @supportURL   https://github.com/js0935/claimcountry-helper/issues
+// @license      MIT
+// @icon         https://raw.githubusercontent.com/js0935/claimcountry-helper/main/extension/icon128.png
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
 // @updateURL    https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js
