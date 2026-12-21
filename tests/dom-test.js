@@ -61,9 +61,9 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   $('cc-h-reset').click();
   ok('P1 重置 → hourly 0', JSON.parse(w.localStorage.getItem('c c h:hourly')).n === 0);
 
-  // 開始 → 應該對 button.claim 送 pointerdown
+  // 開始 → 應該對 button.claim 送 pointerdown（等至少 3 次，CI 較慢也不 flaky）
   goBtn().click();
-  await sleep(1600);
+  await waitUntil(() => (logText().match(/claim pointerdown/g) || []).length >= 3, 9000);
   const clickedClaim = (logText().match(/claim pointerdown/g) || []).length;
   ok('開始後有送出 claim pointerdown（' + clickedClaim + ' 次）', clickedClaim > 0);
   goBtn().click();
