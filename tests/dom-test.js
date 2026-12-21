@@ -248,6 +248,28 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('O22 重置後 flush 不會蓋回舊計數（hourly n=' + (afterReset && afterReset.n) + '）', afterReset && afterReset.n === 0);
   w6.close();
 
+  // ── X14：智慧防守（本國 100% 就不點，改打目標國）──
+  const dom7 = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
+  const w7 = dom7.window;
+  w7.PointerEvent = w7.MouseEvent;
+  Object.defineProperty(w7.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w7.document.body; } });
+  w7.HTMLElement.prototype.getBoundingClientRect = function () {
+    return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+  };
+  w7.eval(src);
+  const c7 = w7.document.getElementById('claim');
+  c7.textContent = '防守 為 測試國 守住';
+  const hold7 = w7.document.createElement('div'); hold7.textContent = '控制度 100%'; w7.document.body.appendChild(hold7);
+  w7.document.getElementById('cc-h-go').click();
+  await sleep(2400);
+  const clicks100 = (w7.document.getElementById('log').textContent.match(/claim pointerdown/g) || []).length;
+  ok('X14 本國 100% 不點（clicks=' + clicks100 + '）', clicks100 === 0);
+  hold7.textContent = '控制度 50%';
+  await waitUntil(() => (w7.document.getElementById('log').textContent.match(/claim pointerdown/g) || []).length > 0, 8000);
+  const clicks50 = (w7.document.getElementById('log').textContent.match(/claim pointerdown/g) || []).length;
+  ok('X14 被攻擊（50%）會點（clicks=' + clicks50 + '）', clicks50 > 0);
+  w7.close();
+
   const pass = R.filter(x => x.startsWith('PASS')).length;
   const total = R.length;
   R.push('---- ' + pass + '/' + total + ' PASS ----');

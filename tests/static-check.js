@@ -140,6 +140,8 @@ ok('O22 dom-test 有回歸測試', fs.readFileSync(path.join(root, 'tests/dom-te
 ok('O24 ID lint 存在', fs.existsSync(path.join(root, 'tests/lint-ids.js')));
 ok('O24 build 會跑 lint', read('scripts/build.mjs').includes('lint-ids.js'));
 ok('O24 CI 會跑 lint', read('.github/workflows/ci.yml').includes('lint-ids.js'));
+ok('X14 智慧防守', user.includes('cc-h-smartdef') && user.includes('X14 本國控制度 100%'));
+ok('X14 dom-test 有測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('X14 本國 100% 不點'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
