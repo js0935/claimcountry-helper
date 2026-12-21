@@ -217,6 +217,37 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('X4 控制度曲線容器', !!w5.document.getElementById('cc-h-hold') && /polyline/.test(w5.document.getElementById('cc-h-hold').innerHTML));
   w5.close();
 
+  // ── O22：重置後待寫入（setSoon）不得把舊計數蓋回來 ──
+  const dom6 = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
+  const w6 = dom6.window;
+  w6.PointerEvent = w6.MouseEvent;
+  Object.defineProperty(w6.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w6.document.body; } });
+  w6.HTMLElement.prototype.getBoundingClientRect = function () {
+    return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+  };
+  w6.WebSocket = class {
+    constructor() { this._ls = {}; this.readyState = 1; }
+    addEventListener(t, f) { (this._ls[t] = this._ls[t] || []).push(f); }
+    send(d) { this._sent = d; }
+    _emit(t, ev) { (this._ls[t] || []).forEach(f => f(ev)); }
+  };
+  w6.eval(src);
+  const ws6 = new w6.WebSocket();
+  ws6.send('42["c",[]]');
+  w6.document.getElementById('cc-h-go').click();
+  await sleep(500);
+  ws6._emit('message', { data: '42["me",{"left":59,"total":659,"canClick":true}]' });
+  await sleep(200);
+  ws6._emit('message', { data: '42["me",{"left":57,"total":657,"canClick":true}]' });
+  await sleep(300);
+  w6.document.getElementById('cc-h-go').click(); // stop
+  await sleep(200);
+  w6.document.getElementById('cc-h-reset').click();
+  await sleep(2600); // 等 2 秒 flush 週期過去
+  const afterReset = JSON.parse(w6.localStorage.getItem('c c h:hourly') || 'null');
+  ok('O22 重置後 flush 不會蓋回舊計數（hourly n=' + (afterReset && afterReset.n) + '）', afterReset && afterReset.n === 0);
+  w6.close();
+
   const pass = R.filter(x => x.startsWith('PASS')).length;
   const total = R.length;
   R.push('---- ' + pass + '/' + total + ' PASS ----');

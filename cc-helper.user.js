@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Claim Your Country 點擊助手 v7
 // @namespace    cc-helper
-// @version      9.3
+// @version      9.4
 // @description  自動點擊 + 配額/統計/日誌 + 自動切換/選國/輪替/進攻 + 人味休息 + 通知 + 多語系 + 手機友善 + 分頁鎖/背景計時/診斷
 // @match        https://claimcountry.world/*
 // @match        https://www.claimcountry.world/*
@@ -24,6 +24,7 @@
   let _flushTimer = 0;
   function flushSoon() { _flushTimer = 0; for (const k in _pending) { store.set(k, _pending[k]); delete _pending[k]; } }
   store.setSoon = function (k, v) { _pending[k] = v; if (!_flushTimer) _flushTimer = setTimeout(flushSoon, 2000); };
+  store.flushNow = flushSoon;
   try { addEventListener('beforeunload', flushSoon); addEventListener('pagehide', flushSoon); } catch (e) {}
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -82,7 +83,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '9.3';
+  const VERSION = '9.4';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -405,6 +406,7 @@
     try { s = prompt('貼上設定 JSON（支援備份檔）'); } catch (e) {}
     if (!s) return;
     try {
+      try { store.flushNow(); } catch (e) {}
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
@@ -452,11 +454,14 @@
 
   // ── P1 重置計數 ────────────────────────────────────
   function resetCounters() {
+    // O22：先把待寫入 flush 掉，避免舊計數在 2 秒後蓋回剛重置的 0
+    try { store.flushNow(); } catch (e) {}
     S.hourly = { h: '', n: 0 }; S.daily = { d: '', n: 0 };
     S.sent = 0; S.accepted = 0;
     S.capUntil = 0; store.set('capUntil', 0);
     store.set('hourly', S.hourly); store.set('daily', S.daily); saveStats();
     try { store.set('hist', []); } catch (e) {}
+    try { store.flushNow(); } catch (e) {}
     refreshBars(); renderHist(); stat();
     log('P1 計數已重置');
   }
@@ -1155,6 +1160,7 @@
       const d = new Date();
       const nowH = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + ' ' + d.getHours();
       if (S.hourlyKey && S.hourlyKey !== nowH) {
+        try { store.flushNow(); } catch (e) {}
         S.hourly = { h: nowH, n: 0 }; store.set('hourly', S.hourly); refreshBars();
         log('Q9 整點重置：小時計數歸零'); notify('Claim Your Country', '整點重置，小時計數歸零');
       }

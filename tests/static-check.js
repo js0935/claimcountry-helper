@@ -135,6 +135,8 @@ ok('O19 建置腳本', fs.existsSync(path.join(root, 'scripts/build.mjs')));
 ok('O20 dom-test 有 O2 測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('O2 非 me 封包不 JSON.parse'));
 ok('O21 invalidateButtons 有被呼叫', (user.match(/invalidateButtons\(\)/g) || []).length >= 3);
 ok('V4 dom-test 有 webhook 推播測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('V4 webhook 推播'));
+ok('O22 flushNow 防覆蓋', user.includes('store.flushNow = flushSoon') && user.includes('O22'));
+ok('O22 dom-test 有回歸測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('O22 重置後 flush'));
 
 // 反機器人 / 安全邏輯
 ok('delta 只算執行中且有 pending', user.includes('S.running && pending > 0'));
