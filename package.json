@@ -9,8 +9,9 @@
     "sync": "node scripts/build.mjs --no-test",
     "check": "node --check cc-helper.user.js && node --check extension/content.js && node --check extension/background.js && node --check extension/options.js && node --check extension/popup.js",
     "test:static": "node tests/static-check.js",
+    "test:lint": "node tests/lint-ids.js",
     "test:dom": "node tests/dom-test.js",
-    "test": "npm run check && npm run test:static && npm run test:dom"
+    "test": "npm run check && npm run test:static && npm run test:lint && npm run test:dom"
   },
   "devDependencies": {
     "jsdom": "^31.3.0"

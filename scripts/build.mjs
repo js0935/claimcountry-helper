@@ -29,6 +29,7 @@ run(['--check', 'extension/background.js']);
 run(['--check', 'extension/options.js']);
 run(['--check', 'extension/popup.js']);
 run(['tests/static-check.js']);
+run(['tests/lint-ids.js']);
 if (!noTest) run(['tests/dom-test.js']);
 
 const zip = path.join(process.env.TEMP || '/tmp', 'claimcountry-helper-extension-v' + atVer + '.zip');

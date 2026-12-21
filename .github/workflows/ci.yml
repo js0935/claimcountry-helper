@@ -32,6 +32,9 @@ jobs:
       - name: Static checks
         run: node tests/static-check.js
 
+      - name: ID lint
+        run: node tests/lint-ids.js
+
       - name: Install dev deps (jsdom)
         run: npm ci --no-audit --no-fund
 
