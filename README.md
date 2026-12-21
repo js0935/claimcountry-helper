@@ -12,7 +12,7 @@
 
 - 線上手冊：https://js0935.github.io/claimcountry-helper/
 - 使用教學（詳細）：[`docs/USAGE.md`](docs/USAGE.md)
-- 隱私政策：[`docs/PRIVACY.md`](docs/PRIVACY.md) ／ 商店上架清單：[`docs/STORE.md`](docs/STORE.md) ／ Greasy Fork 發佈步驟：[`docs/GREASYFORK.md`](docs/GREASYFORK.md)
+- 隱私政策：[`docs/PRIVACY.md`](docs/PRIVACY.md) ／ 商店上架清單：[`docs/STORE.md`](docs/STORE.md) ／ Greasy Fork 發佈步驟：[`docs/GREASYFORK.md`](docs/GREASYFORK.md) ／ 發佈統計：[`STATS.md`](STATS.md)
 - 英文：[`README.en.md`](README.en.md) ／ 日文：[`README.ja.md`](README.ja.md) ／ 韓文：[`README.ko.md`](README.ko.md)
 
 ---
