@@ -57,6 +57,7 @@ if (!dry) {
 run('git', ['add', '-A']);
 run('git', ['commit', '-q', '-m', 'release: v' + ver]);
 run('git', ['tag', 'v' + ver]);
+run('git', ['pull', '--rebase']);   // 先接上遠端（例如每日統計自動提交的 STATS.md）
 run('git', ['push']);
 run('git', ['push', '--tags']);
 
