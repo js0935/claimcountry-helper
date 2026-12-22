@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** 兩用，目前版本 **v11.2**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.3**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -44,12 +44,13 @@ Claim Your Country 是一款「用點擊佔領世界地圖」的多人網頁遊�
 3. 自動切換目標、選國、投票、同盟、聊天任務、外星人入侵
 4. 用開關控制風險（上限守衛、反偵測強化、智慧防守、自主監看、時段排程）
 
-### 兩種安裝形式
+### 三種安裝形式
 
 | 形式 | 檔案 | 說明 |
 |---|---|---|
 | Userscript | `cc-helper.user.js` | Tampermonkey／Violentmonkey；內建 `@updateURL` 自動更新 |
 | Chrome 擴充 | `extension/` | MV3；`world: MAIN` 注入；點工具列圖示直接開遊戲網站 |
+| **桌面應用（Electron）** | `app/` → `Claim Country Helper Setup x.y.z.exe` | **不需要開瀏覽器**；系統匣常駐、防休眠、開機自啟（詳見 [`docs/APP.md`](docs/APP.md)） |
 
 ---
 
@@ -177,6 +178,15 @@ F12 → Console → 貼上 `cc-helper.user.js` 全文 → Enter。
 ### 4. 手機
 
 Android 用 **Kiwi Browser**（或 Firefox 手機版）＋ Tampermonkey，貼上腳本後開遊戲網站；面板會自動縮小並可滾動（W21）。
+
+### 5. 桌面應用版（不需要開瀏覽器）
+
+1. 下載 [最新 Release](https://github.com/js0935/claimcountry-helper/releases/latest) 的 `Claim Country Helper Setup x.y.z.exe`（安裝版）或 `Claim Country Helper x.y.z.exe`（免安裝）
+2. 執行後視窗直接載入遊戲頁並自動注入助手（與 userscript 同一份 `cc-helper.user.js`）
+3. 關掉視窗＝縮到系統匣，助手繼續跑；系統匣右鍵可顯示／重新載入／開機自啟／防休眠／檢查更新／結束
+4. 選單「設定 → 開機自動啟動」可讓開機後自動跑（`--hidden` 啟動時不彈視窗）
+
+詳細：[`docs/APP.md`](docs/APP.md)
 
 ---
 
@@ -377,13 +387,25 @@ tests/
   lint-ids.js            # 元素 id 一致性 lint（O24）
   dom-test.js            # jsdom 端到端測試（40 項，跑 tests/mock.html）
   mock.html              # 本地模擬頁（假 claim 按鈕、保護倒數、外星人面板）
-scripts/build.mjs        # 一鍵：同步 content.js＋版本檢查＋跑測試＋印打包指令
+app/                     # 桌面應用版（Electron，不需要開瀏覽器）
+  package.json           # electron-builder 設定（nsis + portable）
+  main.js                # 視窗、系統匣、選單、防休眠、開機自啟、更新檢查、注入助手
+  preload.js             # 極簡 preload
+  icon.png               # 256×256 圖示（scripts/make-icon.mjs 產生）
+  cc-helper.user.js      # 由 build.mjs 同步（與 userscript 同一份）
+scripts/build.mjs        # 一鍵：同步 content.js／app ＋版本檢查＋跑測試＋印打包指令
+scripts/build-app.mjs    # 桌面版打包（electron-builder → dist-app/）
+scripts/make-icon.mjs    # 純 Node 產生 app/icon.png
+scripts/release.mjs      # 一鍵發版（bump／build／zip／commit／tag／push／gh release）
+scripts/fetch-stats.mjs  # 抓 Greasy Fork＋GitHub 下載數 → STATS.md
 docs/
   USAGE.md               # 詳細使用教學
+  APP.md                 # 桌面應用版說明
   PRIVACY.md             # 隱私政策
   STORE.md               # Chrome Web Store 上架清單
   index.html             # GitHub Pages 首頁
 .github/workflows/ci.yml # CI：語法、manifest、static、lint、dom-test
+.github/workflows/app.yml # 桌面版打包並附加到 Release
 ```
 
 ---
@@ -436,6 +458,13 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v10.4 | 搜尋友善：`@name:en`／`@description:en`、關鍵字 `claimcountry.world`／`auto clicker`／`claim helper` |
 | v10.5 | 補 `@description:zh-TW`（Greasy Fork 驗證要求） |
 | v10.6 | 移除 `@name:zh-TW`／`@description:zh-TW`（預設已是繁中），只留英文變體；解決 Greasy Fork「@description:zh-TW 不能為空白」 |
+| v10.7 | Y18 `myName` 解析（從「你為網路連線所在的國家（X）而戰」抓自己的國家），讓 N8 優先防守／N9 輪替真的生效 |
+| v10.8 | Y19 自動加入求助只按 `div.invite.help button.ijoin`（JOIN），不再誤按 `.invite.claimed` 的 SHARE |
+| v10.9 | Y20 自動回防（自己被攻擊時優先回本國）、Y21 保持螢幕長亮（Screen Wake Lock，手機用） |
+| v11.0 | Z1 自動呼叫支援、Z3 手機文件、Z4 Webhook 事件過濾、Z5 成功率折線、Z6 目標切換紀錄、Z7 mock 頁 JOIN/SHARE、Z8 pageText 降頻、Z9 預設組 5 組、Z10 外星人倒數、Z11 Turnstile 提示、Z12 上限動態分配、Z13 歷史 168 小時、Z14 長按開始＝只守、Z15 popup 更多狀態 |
+| v11.1 | Z2 面板文字多語系（`I18N` 字典 + `localizeUi()`，en 全譯、ja/ko fallback） |
+| v11.2 | Y22 W10 新版提示改用 `GM_xmlhttpRequest`（`@grant`＋`@connect`），修正遊戲頁 CSP 擋 `fetch` 的 console 紅字 |
+| v11.3 | Y23 **桌面應用版（Electron）**：`app/`（不需要開瀏覽器）、系統匣常駐、防休眠、開機自啟、背景不節流、更新提示、單一實例；`scripts/build-app.mjs` 打包 NSIS＋portable；`.github/workflows/app.yml` 自動出包並附加到 Release |
 
 ---
 

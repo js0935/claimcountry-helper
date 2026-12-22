@@ -1,0 +1,48 @@
+{
+  "name": "claimcountry-helper-app",
+  "productName": "Claim Country Helper",
+  "version": "11.3.0",
+  "description": "Claim Your Country 點擊助手 — 桌面應用版（不需要瀏覽器）",
+  "main": "main.js",
+  "author": "js0935",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "build": {
+    "appId": "com.js0935.claimcountryhelper",
+    "productName": "Claim Country Helper",
+    "electronVersion": "45.8.2",
+    "files": [
+      "main.js",
+      "preload.js",
+      "cc-helper.user.js",
+      "icon.png"
+    ],
+    "directories": {
+      "output": "../dist-app"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "js0935",
+        "repo": "claimcountry-helper"
+      }
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
       - name: 檢查 manifest JSON
         run: node -e "const m=require('./extension/manifest.json'); if(m.manifest_version!==3) process.exit(1); console.log('manifest ok v'+m.version)"
 
-      - name: 靜態檢查（143 項）
+      - name: 靜態檢查（174 項）
         run: node tests/static-check.js
 
       - name: 元素 ID 一致性 lint

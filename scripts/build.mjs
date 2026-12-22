@@ -32,12 +32,25 @@ if (manifest.version !== atVer) { console.error('❌ manifest 版本不一致:',
 fs.copyFileSync(path.join(root, 'cc-helper.user.js'), path.join(root, 'extension/content.js'));
 console.log('✅ content.js 已同步 (v' + atVer + ')');
 
+// Y23：桌面應用版（app/）也同步同一份腳本與版本
+const appPkgPath = path.join(root, 'app/package.json');
+if (fs.existsSync(appPkgPath)) {
+  fs.copyFileSync(path.join(root, 'cc-helper.user.js'), path.join(root, 'app/cc-helper.user.js'));
+  let ap = fs.readFileSync(appPkgPath, 'utf8');
+  const appVer = atVer.split('.').length === 2 ? atVer + '.0' : atVer;   // electron-builder 要 semver
+  ap = ap.replace(/"version":\s*"[\d.]+"/, '"version": "' + appVer + '"');
+  fs.writeFileSync(appPkgPath, ap, 'utf8');
+  console.log('✅ app/cc-helper.user.js 與 app/package.json 已同步 (v' + atVer + ')');
+}
+
 const run = (args) => { console.log('▶ node ' + args.join(' ')); execFileSync(process.execPath, args, { cwd: root, stdio: 'inherit' }); };
 run(['--check', 'cc-helper.user.js']);
 run(['--check', 'extension/content.js']);
 run(['--check', 'extension/background.js']);
 run(['--check', 'extension/options.js']);
 run(['--check', 'extension/popup.js']);
+run(['--check', 'app/main.js']);
+run(['--check', 'app/preload.js']);
 run(['tests/static-check.js']);
 run(['tests/lint-ids.js']);
 if (!noTest) run(['tests/dom-test.js']);

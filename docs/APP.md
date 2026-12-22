@@ -1,0 +1,92 @@
+# 桌面應用版（Electron）— 不需要開瀏覽器
+
+Claim Country Helper 除了 Tampermonkey 腳本與 Chrome 擴充外，另提供一個 **Windows 桌面應用**：雙擊圖示就會打開一個小視窗（或縮到系統匣），遊戲在裡面自動跑，助手功能與 userscript 完全相同（同一份 `cc-helper.user.js` 注入）。
+
+> 注意：遊戲本身要連網（點擊、控制度都算在伺服器），所以「不用瀏覽器」不等於「離線」。你不需要另外開 Chrome／Firefox。
+
+## 安裝
+
+| 方式 | 檔案 |
+|---|---|
+| 安裝版（推薦） | GitHub Releases 的 `Claim Country Helper Setup x.y.z.exe` |
+| 免安裝版 | GitHub Releases 的 `Claim Country Helper x.y.z.exe`（單檔執行） |
+| 自己編譯 | `npm i` → `npm run app`（開發）／`npm run app:build`（打包） |
+
+## 功能
+
+| 功能 | 說明 |
+|---|---|
+| 不開瀏覽器 | 視窗就是遊戲頁，助手自動注入 |
+| 系統匣常駐 | 關掉視窗不會結束，助手繼續跑；從系統匣圖示可顯示／隱藏／重新載入／結束 |
+| 防休眠 | `powerSaveBlocker`（`prevent-display-sleep`），比瀏覽器的 Screen Wake Lock 更穩 |
+| 背景不節流 | `backgroundThrottling: false` ＋ 關閉 Windows 遮擋節流，視窗最小化或隱藏仍照常點擊 |
+| 開機自啟 | 選單「設定 → 開機自動啟動」或系統匣右鍵切換 |
+| 更新提示 | 啟動 8 秒後比對 GitHub raw 的 `@version`，有新版就跳系統通知；選單「說明 → 檢查更新」可手動查 |
+| 單一實例 | 重複開啟會直接喚出既有視窗 |
+| 通知 | 助手的事件通知（佔領、上限、外星人…）走系統原生通知 |
+| UA | 使用一般 Chrome UA，不露出 `Electron/xx` |
+| 獨立資料 | 使用 `persist:ccapp` 分割區，設定／`vid` 存在 app 的 userData，不與瀏覽器混用 |
+
+## 快速鍵
+
+| 鍵 | 功能 |
+|---|---|
+| `F5` | 重新載入 |
+| `Ctrl+F5` | 強制重新載入（清快取） |
+| `Ctrl+W` | 縮小到系統匣 |
+| `Ctrl+Q` | 結束程式 |
+
+## 目錄結構
+
+```
+app/
+├─ package.json        electron-builder 設定（appId、win 目標 nsis + portable、icon）
+├─ main.js             主程序：視窗、系統匣、選單、防休眠、開機自啟、更新檢查、注入助手
+├─ preload.js          極簡 preload（只暴露版本資訊）
+├─ icon.png            256×256 圖示（scripts/make-icon.mjs 產生）
+└─ cc-helper.user.js   由 build.mjs 從 src/ 同步（與 userscript 同一份）
+scripts/build-app.mjs  同步腳本 → electron-builder 打包 → dist-app/
+scripts/make-icon.mjs  純 Node 產生 icon.png
+```
+
+## 開發與打包
+
+```bash
+npm i                      # 安裝 electron / electron-builder（devDependencies）
+npm run app                # 開發模式直接跑（等同 electron app）
+npm run app:build          # 打包 → dist-app/（NSIS 安裝檔 + portable 免安裝）
+node scripts/build-app.mjs --dir   # 只產出 win-unpacked 目錄（快）
+```
+
+產出（`dist-app/`）：
+
+```
+Claim Country Helper Setup 11.3.0.exe   NSIS 安裝檔
+Claim Country Helper 11.3.0.exe         portable 免安裝
+latest.yml                              更新描述檔
+win-unpacked/                           未封裝目錄
+```
+
+## 煙霧測試
+
+設定環境變數 `CC_SMOKE=12000` 啟動，程式會在頁面載入 12 秒後輸出：
+
+```
+[smoke] {"on":true,"ui":true,"title":"Claim Your Country ...","url":"https://claimcountry.world/"}
+```
+
+`on:true` 代表 `window.__CC_HELPER_ON` 已設（助手腳本跑起來了）、`ui:true` 代表面板 `#cc-helper-ui` 已建立，然後自動結束。
+
+## 常見問題
+
+**Q：視窗關掉後程式還在？**
+A：對，這是刻意的（系統匣常駐）。要真正結束請用系統匣右鍵「結束」或 `Ctrl+Q`。
+
+**Q：第一次要驗證？**
+A：遊戲的人機驗證（Turnstile）在應用內照常彈出，點一次即可，跟瀏覽器一樣。
+
+**Q：可以同時開應用版和瀏覽器版嗎？**
+A：不建議，兩邊的 `vid` 不同會被當成兩個裝置，且共用同一個 IP 的配額（每 IP 每小時 2500）。
+
+**Q：更新怎麼辦？**
+A：應用內「說明 → 檢查更新」會比對版本並開下載頁；或直接下載新的安裝檔覆蓋安裝。

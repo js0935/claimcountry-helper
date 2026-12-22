@@ -193,6 +193,23 @@ ok('每小時上限守衛', user.includes('S.hourlyCap) { stop(); setCapUntil') 
 ok('每日上限守衛', user.includes('S.dailyCap) { stop(); setCapUntil') || user.includes('S.dailyCap) { setCapUntil'));
 ok('不偽造 socket 封包（無 emit c）', !/emit\(['"]c['"]/.test(user));
 
+// Y23：桌面應用版（app/）
+const appPkg = JSON.parse(read('app/package.json'));
+ok('Y23 app 版本與 userscript 一致', appPkg.version === usVer || appPkg.version === usVer + '.0');
+ok('Y23 app/cc-helper.user.js 與 userscript 相同', read('app/cc-helper.user.js') === user);
+const appMain = read('app/main.js');
+ok('Y23 app 主程序注入 cc-helper.user.js', appMain.includes("cc-helper.user.js") && appMain.includes('executeJavaScript'));
+ok('Y23 app 有系統匣', appMain.includes('new Tray('));
+ok('Y23 app 有防休眠 powerSaveBlocker', appMain.includes('powerSaveBlocker.start'));
+ok('Y23 app 關視窗縮到系統匣', appMain.includes("win.on('close'") && appMain.includes('win.hide()'));
+ok('Y23 app 有單一實例鎖', appMain.includes('requestSingleInstanceLock'));
+ok('Y23 app 開機自啟', appMain.includes('setLoginItemSettings'));
+ok('Y23 app 背景不節流', appMain.includes('backgroundThrottling: false'));
+ok('Y23 app 遮罩 Electron UA', appMain.includes('setUserAgent'));
+ok('Y23 app 打包設定（nsis+portable）', Array.isArray(appPkg.build.win.target) && appPkg.build.win.target.includes('nsis') && appPkg.build.win.target.includes('portable'));
+ok('Y23 app icon 存在', fs.existsSync(path.join(root, 'app/icon.png')));
+ok('Y23 app 打包腳本存在', fs.existsSync(path.join(root, 'scripts/build-app.mjs')));
+
 // 語法檢查
 let syntaxOk = true;
 try { new Function(user.replace(/^\/\/ ==UserScript==[\s\S]*?\/\/ ==\/UserScript==/, '')); } catch (e) { syntaxOk = false; R.push('SYNTAX ' + e.message); }

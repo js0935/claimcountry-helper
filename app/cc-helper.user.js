@@ -1,0 +1,1651 @@
+// ==UserScript==
+// @name         Claim Your Country 點擊助手
+// @name:en      Claim Your Country Auto Clicker
+// @namespace    cc-helper
+// @version      11.3
+// @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
+// @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
+// @author       js0935
+// @homepageURL  https://github.com/js0935/claimcountry-helper
+// @supportURL   https://github.com/js0935/claimcountry-helper/issues
+// @license      MIT
+// @icon         https://raw.githubusercontent.com/js0935/claimcountry-helper/main/extension/icon128.png
+// @match        https://claimcountry.world/*
+// @match        https://www.claimcountry.world/*
+// @updateURL    https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js
+// @downloadURL  https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js
+// @grant        GM_xmlhttpRequest
+// @connect      raw.githubusercontent.com
+// @run-at       document-idle
+// ==/UserScript==
+(function () {
+  'use strict';
+  if (window.__CC_HELPER_ON) return;
+  window.__CC_HELPER_ON = true;
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('c c h:' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('c c h:' + k, JSON.stringify(v)); } catch (e) {} },
+  };
+  // O1：高頻寫入改 2 秒合併 flush（localStorage 同步寫會卡主執行緒）
+  const _pending = {};
+  let _flushTimer = 0;
+  function flushSoon() { _flushTimer = 0; for (const k in _pending) { store.set(k, _pending[k]); delete _pending[k]; } }
+  store.setSoon = function (k, v) { _pending[k] = v; if (!_flushTimer) _flushTimer = setTimeout(flushSoon, 2000); };
+  store.flushNow = flushSoon;
+  try { addEventListener('beforeunload', flushSoon); addEventListener('pagehide', flushSoon); } catch (e) {}
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ── N14 多語系 ─────────────────────────────────────
+  let LANG = (navigator.language || 'en').toLowerCase();
+  try { const gl = localStorage.getItem('ctw_lang'); if (gl) LANG = String(gl).toLowerCase().replace('_', '-'); } catch (e) {}
+  const T = (function () {
+    if (LANG.startsWith('ja')) return { title: '🎯 クリック助手 v6', start: '開始', stop: '停止', my: '自国', statusInit: 'F4 で開始', quotaWait: '配額：待機…', quotaPre: '残 ', quotaCap: ' / 上限 ', quotaBlocked: ' · ⛔不可', quotaRefill: ' · 補充 ', sent: '送信 ', accepted: ' · 計上 ', times: '', autoJoin: '自動参加', autoSwitch: '自動切替', autoNext: '次の国', humanRest: '休憩', autoVote: '自動投票', notify: '通知', rest: '休憩中…', protected: '保護中…', waitPanel: 'パネル待ち…', tooFast: '速すぎ警告 10秒待機…', quotaOut: 'クリック終了', noBtn: 'ボタン不明', restDone: '休憩終了' };
+    if (LANG.startsWith('zh-cn')) return { title: '🎯 点击助手 v6', start: '开始', stop: '停止', my: '我的国家', statusInit: '按 F4 开始', quotaWait: '配额：等待…', quotaPre: '剩 ', quotaCap: ' / 上限 ', quotaBlocked: ' · ⛔不可点', quotaRefill: ' · 补充 ', sent: '已送 ', accepted: ' · 计入 ', times: ' 次', autoJoin: '自动加入求助', autoSwitch: '自动切换目标', autoNext: '自动选下一国', humanRest: '人味休息', autoVote: '自动投票', notify: '通知', rest: '休息中…', protected: '目标受保护…', waitPanel: '等待面板…', tooFast: '太快警告 等10秒…', quotaOut: '点击用完', noBtn: '找不到按钮', restDone: '休息结束' };
+    if (LANG.startsWith('ru')) return { title: '🎯 Помощник кликов v5', start: 'Старт', stop: 'Стоп', my: 'Моя страна', statusInit: 'F4 — старт', quotaWait: 'Квота: ожидание…', quotaPre: 'Осталось ', quotaCap: ' / лимит ', quotaBlocked: ' · ⛔нельзя', quotaRefill: ' · пополнение ', sent: 'отправлено ', accepted: ' · засчитано ', times: '', autoJoin: 'Авто-помощь', autoSwitch: 'Авто-цель', autoNext: 'След. страна', humanRest: 'Отдых', autoVote: 'Авто-голос', notify: 'Уведомления', rest: 'Отдых…', protected: 'Защита…', waitPanel: 'Ожидание панели…', tooFast: 'Слишком быстро — 10с…', quotaOut: 'Клики кончились', noBtn: 'Кнопка не найдена', restDone: 'Отдых окончен' };
+    if (LANG.startsWith('ko')) return { title: '🎯 클릭 도우미 v6', start: '시작', stop: '중지', my: '내 나라', statusInit: 'F4로 시작', quotaWait: '할당량: 대기…', quotaPre: '남음 ', quotaCap: ' / 한도 ', quotaBlocked: ' · ⛔불가', quotaRefill: ' · 보충 ', sent: '전송 ', accepted: ' · 반영 ', times: '', autoJoin: '자동 도움', autoSwitch: '자동 전환', autoNext: '다음 나라', humanRest: '휴식', autoVote: '자동 투표', notify: '알림', rest: '휴식 중…', protected: '보호 중…', waitPanel: '패널 대기…', tooFast: '너무 빠름 — 10초…', quotaOut: '클릭 소진', noBtn: '버튼 없음', restDone: '휴식 끝' };
+    if (LANG.startsWith('de')) return { title: '🎯 Klick-Helfer v6', start: 'Start', stop: 'Stopp', my: 'Mein Land', statusInit: 'F4 zum Starten', quotaWait: 'Kontingent: warten…', quotaPre: 'Übrig ', quotaCap: ' / Limit ', quotaBlocked: ' · ⛔gesperrt', quotaRefill: ' · Nachschub ', sent: 'gesendet ', accepted: ' · gezählt ', times: '', autoJoin: 'Auto-Hilfe', autoSwitch: 'Auto-Wechsel', autoNext: 'Nächstes Land', humanRest: 'Pause', autoVote: 'Auto-Abstimmung', notify: 'Benachrichtigung', rest: 'Pause…', protected: 'Geschützt…', waitPanel: 'Warte auf Panel…', tooFast: 'Zu schnell — 10s…', quotaOut: 'Klicks leer', noBtn: 'Button fehlt', restDone: 'Pause vorbei' };
+    if (LANG.startsWith('fr')) return { title: '🎯 Aide-clic v6', start: 'Démarrer', stop: 'Arrêter', my: 'Mon pays', statusInit: 'F4 pour démarrer', quotaWait: 'Quota : attente…', quotaPre: 'Reste ', quotaCap: ' / limite ', quotaBlocked: ' · ⛔bloqué', quotaRefill: ' · recharge ', sent: 'envoyés ', accepted: ' · comptés ', times: '', autoJoin: 'Aide auto', autoSwitch: 'Bascule auto', autoNext: 'Pays suivant', humanRest: 'Repos', autoVote: 'Vote auto', notify: 'Notification', rest: 'Repos…', protected: 'Protégé…', waitPanel: 'Attente du panneau…', tooFast: 'Trop rapide — 10s…', quotaOut: 'Clics épuisés', noBtn: 'Bouton introuvable', restDone: 'Repos fini' };
+    if (LANG.startsWith('es')) return { title: '🎯 Ayudante de clics v6', start: 'Iniciar', stop: 'Parar', my: 'Mi país', statusInit: 'F4 para iniciar', quotaWait: 'Cuota: esperando…', quotaPre: 'Quedan ', quotaCap: ' / límite ', quotaBlocked: ' · ⛔bloqueado', quotaRefill: ' · recarga ', sent: 'enviados ', accepted: ' · contados ', times: '', autoJoin: 'Auto-ayuda', autoSwitch: 'Auto-cambio', autoNext: 'Siguiente país', humanRest: 'Descanso', autoVote: 'Auto-voto', notify: 'Notificar', rest: 'Descanso…', protected: 'Protegido…', waitPanel: 'Esperando panel…', tooFast: 'Demasiado rápido — 10s…', quotaOut: 'Clics agotados', noBtn: 'Botón no encontrado', restDone: 'Descanso terminado' };
+    if (LANG.startsWith('pt')) return { title: '🎯 Ajudante de cliques v6', start: 'Iniciar', stop: 'Parar', my: 'Meu país', statusInit: 'F4 para iniciar', quotaWait: 'Cota: aguardando…', quotaPre: 'Restam ', quotaCap: ' / limite ', quotaBlocked: ' · ⛔bloqueado', quotaRefill: ' · recarga ', sent: 'enviados ', accepted: ' · contados ', times: '', autoJoin: 'Auto-ajuda', autoSwitch: 'Auto-troca', autoNext: 'Próximo país', humanRest: 'Descanso', autoVote: 'Auto-voto', notify: 'Notificar', rest: 'Descanso…', protected: 'Protegido…', waitPanel: 'Aguardando painel…', tooFast: 'Muito rápido — 10s…', quotaOut: 'Cliques esgotados', noBtn: 'Botão não encontrado', restDone: 'Descanso terminado' };
+    if (LANG.startsWith('ar')) return { title: '🎯 مساعد النقر v7', start: 'بدء', stop: 'إيقاف', my: 'بلدي', statusInit: 'F4 للبدء', quotaWait: 'الحصة: انتظار…', quotaPre: 'متبقي ', quotaCap: ' / الحد ', quotaBlocked: ' · ⛔محظور', quotaRefill: ' · تجديد ', sent: 'أرسل ', accepted: ' · احتسب ', times: '', autoJoin: 'انضمام تلقائي', autoSwitch: 'تبديل تلقائي', autoNext: 'البلد التالي', humanRest: 'راحة', autoVote: 'تصويت تلقائي', notify: 'إشعار', rest: 'راحة…', protected: 'محمي…', waitPanel: 'انتظار اللوحة…', tooFast: 'سريع جداً — 10ث…', quotaOut: 'انتهت النقرات', noBtn: 'الزر غير موجود', restDone: 'انتهت الراحة' };
+    if (LANG.startsWith('pl')) return { title: '🎯 Pomocnik klikania v7', start: 'Start', stop: 'Stop', my: 'Mój kraj', statusInit: 'F4 aby zacząć', quotaWait: 'Limit: czekam…', quotaPre: 'Zostało ', quotaCap: ' / limit ', quotaBlocked: ' · ⛔zablokowane', quotaRefill: ' · uzupełnienie ', sent: 'wysłano ', accepted: ' · zaliczono ', times: '', autoJoin: 'Auto-pomoc', autoSwitch: 'Auto-przełączanie', autoNext: 'Następny kraj', humanRest: 'Odpoczynek', autoVote: 'Auto-głos', notify: 'Powiadomienia', rest: 'Odpoczynek…', protected: 'Chroniony…', waitPanel: 'Czekam na panel…', tooFast: 'Za szybko — 10s…', quotaOut: 'Kliknięcia skończone', noBtn: 'Brak przycisku', restDone: 'Koniec odpoczynku' };
+    if (LANG.startsWith('tr')) return { title: '🎯 Tıklama Yardımcısı v7', start: 'Başlat', stop: 'Durdur', my: 'Ülkem', statusInit: 'Başlamak için F4', quotaWait: 'Kota: bekleniyor…', quotaPre: 'Kalan ', quotaCap: ' / sınır ', quotaBlocked: ' · ⛔engelli', quotaRefill: ' · yenileme ', sent: 'gönderilen ', accepted: ' · sayılan ', times: '', autoJoin: 'Oto-yardım', autoSwitch: 'Oto-geçiş', autoNext: 'Sonraki ülke', humanRest: 'Dinlenme', autoVote: 'Oto-oy', notify: 'Bildirim', rest: 'Dinlenme…', protected: 'Korumalı…', waitPanel: 'Panel bekleniyor…', tooFast: 'Çok hızlı — 10sn…', quotaOut: 'Tıklama bitti', noBtn: 'Buton yok', restDone: 'Dinlenme bitti' };
+    if (LANG.startsWith('it')) return { title: '🎯 Aiuto-clic v7', start: 'Avvia', stop: 'Ferma', my: 'Il mio paese', statusInit: 'F4 per iniziare', quotaWait: 'Quota: attesa…', quotaPre: 'Rimasti ', quotaCap: ' / limite ', quotaBlocked: ' · ⛔bloccato', quotaRefill: ' · ricarica ', sent: 'inviati ', accepted: ' · contati ', times: '', autoJoin: 'Auto-aiuto', autoSwitch: 'Auto-cambio', autoNext: 'Prossimo paese', humanRest: 'Riposo', autoVote: 'Auto-voto', notify: 'Notifiche', rest: 'Riposo…', protected: 'Protetto…', waitPanel: 'Attesa pannello…', tooFast: 'Troppo veloce — 10s…', quotaOut: 'Clic esauriti', noBtn: 'Pulsante non trovato', restDone: 'Riposo finito' };
+    if (LANG.startsWith('nl')) return { title: '🎯 Klik-hulp v7', start: 'Start', stop: 'Stop', my: 'Mijn land', statusInit: 'F4 om te starten', quotaWait: 'Quota: wachten…', quotaPre: 'Over ', quotaCap: ' / max ', quotaBlocked: ' · ⛔geblokkeerd', quotaRefill: ' · aanvullen ', sent: 'verzonden ', accepted: ' · geteld ', times: '', autoJoin: 'Auto-hulp', autoSwitch: 'Auto-wissel', autoNext: 'Volgend land', humanRest: 'Pauze', autoVote: 'Auto-stem', notify: 'Melding', rest: 'Pauze…', protected: 'Beschermd…', waitPanel: 'Wachten op paneel…', tooFast: 'Te snel — 10s…', quotaOut: 'Kliks op', noBtn: 'Knop niet gevonden', restDone: 'Pauze voorbij' };
+    if (LANG.startsWith('vi')) return { title: '🎯 Trợ lý click v7', start: 'Bắt đầu', stop: 'Dừng', my: 'Quốc gia của tôi', statusInit: 'F4 để bắt đầu', quotaWait: 'Hạn mức: chờ…', quotaPre: 'Còn ', quotaCap: ' / giới hạn ', quotaBlocked: ' · ⛔bị chặn', quotaRefill: ' · nạp ', sent: 'đã gửi ', accepted: ' · tính ', times: '', autoJoin: 'Tự tham gia', autoSwitch: 'Tự chuyển', autoNext: 'Nước kế tiếp', humanRest: 'Nghỉ', autoVote: 'Tự bỏ phiếu', notify: 'Thông báo', rest: 'Đang nghỉ…', protected: 'Được bảo vệ…', waitPanel: 'Chờ bảng…', tooFast: 'Quá nhanh — 10s…', quotaOut: 'Hết lượt', noBtn: 'Không thấy nút', restDone: 'Hết nghỉ' };
+    if (LANG.startsWith('th')) return { title: '🎯 ตัวช่วยคลิก v7', start: 'เริ่ม', stop: 'หยุด', my: 'ประเทศของฉัน', statusInit: 'กด F4 เพื่อเริ่ม', quotaWait: 'โควตา: รอ…', quotaPre: 'เหลือ ', quotaCap: ' / สูงสุด ', quotaBlocked: ' · ⛔ถูกบล็อก', quotaRefill: ' · เติม ', sent: 'ส่งแล้ว ', accepted: ' · นับ ', times: '', autoJoin: 'ช่วยอัตโนมัติ', autoSwitch: 'สลับอัตโนมัติ', autoNext: 'ประเทศถัดไป', humanRest: 'พัก', autoVote: 'โหวตอัตโนมัติ', notify: 'แจ้งเตือน', rest: 'กำลังพัก…', protected: 'ถูกป้องกัน…', waitPanel: 'รอแผง…', tooFast: 'เร็วเกิน — 10วิ…', quotaOut: 'คลิกหมด', noBtn: 'ไม่พบปุ่ม', restDone: 'พักเสร็จ' };
+    if (LANG.startsWith('id')) return { title: '🎯 Asisten klik v7', start: 'Mulai', stop: 'Berhenti', my: 'Negara saya', statusInit: 'Tekan F4 untuk mulai', quotaWait: 'Kuota: menunggu…', quotaPre: 'Sisa ', quotaCap: ' / batas ', quotaBlocked: ' · ⛔diblokir', quotaRefill: ' · isi ulang ', sent: 'terkirim ', accepted: ' · dihitung ', times: '', autoJoin: 'Bantu otomatis', autoSwitch: 'Ganti otomatis', autoNext: 'Negara berikutnya', humanRest: 'Istirahat', autoVote: 'Vote otomatis', notify: 'Notifikasi', rest: 'Istirahat…', protected: 'Dilindungi…', waitPanel: 'Menunggu panel…', tooFast: 'Terlalu cepat — 10d…', quotaOut: 'Klik habis', noBtn: 'Tombol tidak ada', restDone: 'Istirahat selesai' };
+    if (LANG.startsWith('uk')) return { title: '🎯 Помічник кліків v7', start: 'Старт', stop: 'Стоп', my: 'Моя країна', statusInit: 'F4 — старт', quotaWait: 'Квота: очікування…', quotaPre: 'Залишилось ', quotaCap: ' / ліміт ', quotaBlocked: ' · ⛔заблоковано', quotaRefill: ' · поповнення ', sent: 'надіслано ', accepted: ' · зараховано ', times: '', autoJoin: 'Авто-допомога', autoSwitch: 'Авто-ціль', autoNext: 'Наступна країна', humanRest: 'Відпочинок', autoVote: 'Авто-голос', notify: 'Сповіщення', rest: 'Відпочинок…', protected: 'Захист…', waitPanel: 'Очікування панелі…', tooFast: 'Занадто швидко — 10с…', quotaOut: 'Кліки закінчились', noBtn: 'Кнопку не знайдено', restDone: 'Відпочинок завершено' };
+    if (LANG.startsWith('hi')) return { title: '🎯 क्लिक सहायक v7', start: 'शुरू', stop: 'रोकें', my: 'मेरा देश', statusInit: 'शुरू करने के लिए F4', quotaWait: 'कोटा: प्रतीक्षा…', quotaPre: 'शेष ', quotaCap: ' / सीमा ', quotaBlocked: ' · ⛔अवरुद्ध', quotaRefill: ' · रिफिल ', sent: 'भेजा ', accepted: ' · गिना ', times: '', autoJoin: 'ऑटो-सहायता', autoSwitch: 'ऑटो-स्विच', autoNext: 'अगला देश', humanRest: 'विश्राम', autoVote: 'ऑटो वोट', notify: 'सूचना', rest: 'विश्राम…', protected: 'सुरक्षित…', waitPanel: 'पैनल की प्रतीक्षा…', tooFast: 'बहुत तेज़ — 10से…', quotaOut: 'क्लिक खत्म', noBtn: 'बटन नहीं मिला', restDone: 'विश्राम समाप्त' };
+    if (LANG.startsWith('zh')) return { title: '🎯 點擊助手 v6', start: '開始', stop: '停止', my: '我的國家', statusInit: '按 F4 開始', quotaWait: '配額：等待狀態…', quotaPre: '配額：剩 ', quotaCap: ' / 上限 ', quotaBlocked: ' · ⛔不可點', quotaRefill: ' · 補充 ', sent: '已送 ', accepted: ' · 計入 ', times: ' 次', autoJoin: '自動加入求助', autoSwitch: '自動切換目標', autoNext: '自動選下一國', humanRest: '人味休息', autoVote: '自動投票', notify: '通知', rest: '人味休息中…', protected: '目標受保護，切換中…', waitPanel: '等國家面板出現…', tooFast: '系統警告太快，等 10 秒…', quotaOut: '點擊已用完，已停止', noBtn: '找不到按鈕（遊戲可能改版）', restDone: '休息結束' };
+    return { title: '🎯 CC Helper v6', start: 'Start', stop: 'Stop', my: 'My country', statusInit: 'Press F4 to start', quotaWait: 'Quota: waiting…', quotaPre: 'Quota: ', quotaCap: ' / cap ', quotaBlocked: ' · ⛔blocked', quotaRefill: ' · refill ', sent: 'sent ', accepted: ' · counted ', times: '', autoJoin: 'Auto-join help', autoSwitch: 'Auto-switch', autoNext: 'Auto next country', humanRest: 'Human rest', autoVote: 'Auto vote', notify: 'Notify', rest: 'Resting…', protected: 'Protected, switching…', waitPanel: 'Waiting for panel…', tooFast: 'Too fast — wait 10s…', quotaOut: 'Out of clicks', noBtn: 'Button not found', restDone: 'Rest over' };
+  })();
+
+  const S = {
+    cps: store.get('cps', 4), running: false, timer: null,
+    sent: store.get('stats', {}).sent || 0, accepted: store.get('stats', {}).accepted || 0, lastLeft: null,
+    paused: false, pauseReason: '', me: null, meAt: 0,
+    autoJoin: store.get('autoJoin', true), autoSwitch: store.get('autoSwitch', true),
+    autoNext: store.get('autoNext', true), humanRest: store.get('humanRest', true),
+    autoVote: store.get('autoVote', false), notify: store.get('notify', false),
+    rotate: store.get('rotate', true), attackMode: store.get('attackMode', false), autoAlly: store.get('autoAlly', false),
+    log: store.get('log', []) || [], restUntil: 0, restCount: 0, tooFastUntil: 0, switchAt: 0, voteAt: 0, joinAt: 0, openAt: 0, allyAt: 0,
+    hourly: store.get('hourly', { h: '', n: 0 }), daily: store.get('daily', { d: '', n: 0 }),
+    myName: store.get('myName', null), rotFlip: false, wsClosed: false, gameSent: 0,
+    noBtnSince: 0, refused: 0,
+    allyNames: [], allyApplyAt: 0, chatDay: store.get('chatDay', ''), chatAt: 0,
+    autoChat: store.get('autoChat', true), autoAllyApply: store.get('autoAllyApply', false), allyAssist: store.get('allyAssist', false),
+    alienMode: store.get('alienMode', true), alienPause: store.get('alienPause', false), alienSent: 0,
+    keys: store.get('keys', { toggle: 'F4', pause: 'F8', join: 'F9' }),
+    instId: Math.random().toString(36).slice(2), banNotified: '', lastHref: location.href, targetAt: 0,
+    protectUntil: 0, why: '', hourlyKey: '', alienSeen: false, bc: null,
+    webhook: store.get('webhook', ''), schedule: store.get('schedule', ''), scoreMode: store.get('scoreMode', false),
+    stealth: store.get('stealth', false), alienHist: store.get('alienHist', []) || [], healthLogged: 0,
+    autoRun: store.get('autoRun', false), manualStop: false, capUntil: store.get('capUntil', 0),
+    guard: store.get('guard', true), antiDetect: store.get('antiDetect', true), lastClick: null,
+    voteSmart: store.get('voteSmart', false), smartDefend: store.get('smartDefend', true),
+    adaptiveDefend: store.get('adaptiveDefend', false), defendOnly: store.get('defendOnly', false),
+    autoDefend: store.get('autoDefend', true), keepAwake: store.get('keepAwake', true),
+    autoCallHelp: store.get('autoCallHelp', true), callHelpAt: 0, tsWarned: false,
+    webhookFilter: store.get('webhookFilter', ''), rateHist: store.get('rateHist', []) || [],
+    switchLog: store.get('switchLog', []) || [],
+    frenzyHist: store.get('frenzyHist', []) || [], preset: store.get('preset', '預設'),
+    hold: null, claimNotified: false, holdSrc: '',
+    hourlyCap: store.get('hourlyCap', 150), dailyCap: store.get('dailyCap', 500),
+    waitTurn: 0, frenzy: false, waitLogged: false, holdHist: store.get('holdHist', []) || [],
+    frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
+    claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
+  };
+  const VERSION = '11.3';
+  try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
+
+  // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
+  const WT = (function () {
+    let w = null, seq = 0; const cbs = {};
+    try {
+      const src = 'onmessage=function(e){setTimeout(function(){postMessage(e.data.i)},e.data.m)}';
+      w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      w.onmessage = function (ev) { const f = cbs[ev.data]; delete cbs[ev.data]; if (f) f(); };
+    } catch (e) { w = null; }
+    return {
+      later(fn, ms) { if (w) { const i = ++seq; cbs[i] = fn; w.postMessage({ i: i, m: ms }); return { i: i }; } return { t: setTimeout(fn, ms) }; },
+      cancel(h) { if (!h) return; if (h.i !== undefined) delete cbs[h.i]; else if (h.t !== undefined) clearTimeout(h.t); },
+    };
+  })();
+
+  // ── P5 分頁實例鎖 ──────────────────────────────────
+  function instOwner() {
+    try { const cur = JSON.parse(localStorage.getItem('c c h:inst') || 'null'); if (cur && cur.id !== S.instId && Date.now() - cur.t < 8000) return cur; } catch (e) {}
+    return null;
+  }
+  function instBeat() { try { localStorage.setItem('c c h:inst', JSON.stringify({ id: S.instId, t: Date.now() })); } catch (e) {} }
+
+  // ── Q5 多分頁同步（BroadcastChannel）────────────────
+  function bcSend(msg) { try { if (S.bc) S.bc.postMessage(Object.assign({ id: S.instId }, msg)); } catch (e) {} }
+  try {
+    S.bc = new BroadcastChannel('cc-helper');
+    S.bc.onmessage = ev => {
+      const d = ev.data || {};
+      if (d.id === S.instId) return;
+      if (d.t === 'start' && S.running) { stop(); log('Q5 另一分頁已開始 → 本頁停止'); }
+      else if (d.t === 'stop' && S.running) { log('Q5 另一分頁已停止'); }
+    };
+  } catch (e) { S.bc = null; }
+
+  // ── P8 日誌持久化 ──────────────────────────────────
+  function saveLog() { try { store.setSoon('log', S.log.slice(-60)); } catch (e) {} }
+  let switching = false;
+  let cachedText = '', cachedAt = 0;
+  function pageText() { const now = Date.now(); if (now - cachedAt > 2000) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
+
+  // O5：按鈕清單快取 500ms（避免每秒多次全頁掃描）
+  let _btnCache = null, _btnAt = 0;
+  function qButtons() { const now = Date.now(); if (!_btnCache || now - _btnAt > 500) { _btnCache = Array.prototype.slice.call(document.querySelectorAll('button')); _btnAt = now; } return _btnCache; }
+  function invalidateButtons() { _btnCache = null; }
+  // O10：等元素出現（取代固定 sleep）
+  async function waitForEl(sel, ms) { const t0 = Date.now(); while (Date.now() - t0 < (ms || 1500)) { const el = document.querySelector(sel); if (el) return el; await sleep(100); } return null; }
+
+  // W22b / Y1：控制度多來源＋優先級（回傳 { v, src }）
+  function readHold() {
+    try {
+      const btn = findClaimBtn();
+      if (btn) {
+        const own = (btn.textContent || '').replace(/\s+/g, '');
+        let m = own.match(/控制度(\d+)%/);
+        if (m) return { v: +m[1], src: 'claim' };
+        let el = btn;
+        for (let i = 1; i <= 5 && el; i++) {
+          el = el.parentElement;
+          if (!el) break;
+          // 不要掃到 body／html（會含「被攻擊中」清單裡別國的控制度）
+          if (el === document.body || el === document.documentElement) break;
+          const t = (el.textContent || '').replace(/\s+/g, '');
+          m = t.match(/控制度(\d+)%/);
+          if (m) return { v: +m[1], src: 'claim-parent-' + i };
+        }
+      }
+      // 3) 頁面上帶 hold / pct 類的元素（避開 .lrow 清單）
+      for (const e of document.querySelectorAll('[class*="hold" i],[class*="pct" i],[class*="control" i]')) {
+        if (e.closest && e.closest('.lrow')) continue;
+        const m = (e.textContent || '').replace(/\s+/g, '').match(/控制度(\d+)%/);
+        if (m) return { v: +m[1], src: 'hold-el' };
+      }
+      // 4) 整頁文字（排除 .lrow 清單列）
+      let pt2 = pageText().replace(/\s+/g, '');
+      for (const row of document.querySelectorAll('div.lrow')) {
+        const rt = (row.textContent || '').replace(/\s+/g, '');
+        if (rt) pt2 = pt2.split(rt).join('');
+      }
+      const m2 = pt2.match(/控制度(\d+)%/);
+      return m2 ? { v: +m2[1], src: 'page' } : { v: null, src: 'none' };
+    } catch (e) { return { v: null, src: 'err' }; }
+  }
+
+  // Y2：從按鈕文字抓國家名（防守 為 X 守住 / keep it X / for X）
+  function nameOfClaim() {
+    try {
+      const b = findClaimBtn();
+      const t = ((b && b.textContent) || '').replace(/\s+/g, ' ').trim();
+      const m = t.match(/為\s*([^\s]+)\s*守住/) || t.match(/keep it\s+(\S+)/i) || t.match(/for\s+(\S+)/i);
+      return m ? m[1] : (t.slice(0, 24) || '?');
+    } catch (e) { return '?'; }
+  }
+
+  // X4 控制度曲線（最近 60 個樣本）
+  function renderHold() {
+    const el = $('cc-h-hold'); if (!el) return;
+    const hs = S.holdHist || [];
+    if (hs.length < 2) { el.innerHTML = ''; return; }
+    const max = Math.max(1, ...hs.map(x => x.v));
+    const w = 200, h = 18;
+    const pts = hs.map((x, i) => {
+      const px = (i / (hs.length - 1)) * w;
+      const py = h - (x.v / max) * (h - 2) - 1;
+      return px.toFixed(1) + ',' + py.toFixed(1);
+    }).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polyline fill="none" stroke="#e5a13a" stroke-width="1.5" points="' + pts + '"></polyline></svg>';
+  }
+
+  function log(msg) { S.log.push(new Date().toLocaleTimeString() + ' ' + msg); if (S.log.length > 60) S.log.shift(); renderLog(); saveLog(); }
+  function saveStats() { store.setSoon('stats', { sent: S.sent, accepted: S.accepted }); }
+  function notify(title, body) {
+    if (!S.notify || S.stealth) return;
+    try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
+    try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
+    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：支援 Telegram 格式；Z4：可設關鍵字過濾）
+    if (S.webhook) {
+      const text = '[' + title + '] ' + (body || '');
+      const kws = String(S.webhookFilter || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+      if (kws.length && !kws.some(k => text.indexOf(k) >= 0)) return;
+      const urls = String(S.webhook).split(/[\s,;]+/).filter(u => /^https?:\/\//i.test(u));
+      for (const u of urls) {
+        try {
+          if (/api\.telegram\.org/i.test(u)) {
+            let chatId = '';
+            try { chatId = new URL(u).searchParams.get('chat_id') || ''; } catch (e) {}
+            const base = u.split('?')[0];
+            fetch(base, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'chat_id=' + encodeURIComponent(chatId) + '&text=' + encodeURIComponent(text) });
+          } else {
+            fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text }) });
+          }
+        } catch (e) {}
+      }
+    }
+  }
+
+  // ── socket 鉤子（me 事件、斷線偵測、c 封包監看）────────────
+  (function hookWS() {
+    const origSend = WebSocket.prototype.send;
+    const seen = new WeakSet();
+    WebSocket.prototype.send = function (data) {
+      try {
+        if (!seen.has(this)) {
+          seen.add(this);
+          this.addEventListener('message', ev => {
+            try {
+              if (typeof ev.data !== 'string' || ev.data.indexOf('42["me"') !== 0) return;   // O2：只 parse me 封包
+              const arr = JSON.parse(ev.data.slice(2));
+              if (Array.isArray(arr) && arr[0] === 'me' && arr[1] && typeof arr[1] === 'object') {
+                const m = arr[1];
+                S.me = { left: m.left, total: m.total, canClick: m.canClick, capIn: m.capIn, why: m.why };
+                S.meAt = Date.now();
+                // Q8 失敗原因（W17：遊戲 why 代碼對應中文＋對應冷卻）
+                if (m.why) {
+                  S.why = String(m.why);
+                  const W = { fast: 10000, slow: 10000, botw: 10000, bot: 300000, check: 15000 };
+                  if (W[S.why]) S.tooFastUntil = Math.max(S.tooFastUntil || 0, Date.now() + W[S.why]);
+                } else if (m.canClick !== false) S.why = '';
+                const mLeft = m.left;
+                if (typeof mLeft === 'number') {
+                  if (S.lastLeft !== null && mLeft < S.lastLeft) {
+                    const d = S.lastLeft - mLeft;
+                    const pending = Math.max(0, S.sent - S.accepted);
+                    if (d > 0 && d <= 25 && S.running && pending > 0) addAccepted(Math.min(d, pending));
+                  }
+                  S.lastLeft = mLeft;
+                }
+                // P4 封禁/停權偵測
+                if (m.banMsg && m.banMsg !== S.banNotified) {
+                  S.banNotified = m.banMsg;
+                  log('P4 封禁/停權: ' + m.banMsg);
+                  notify('Claim Your Country', m.banMsg);
+                  if (S.running) { stop(); status('P4 帳號受限: ' + m.banMsg, true); }
+                }
+                refreshQuota();
+              }
+            } catch (e) {}
+          });
+          this.addEventListener('close', () => { S.wsClosed = true; });
+          this.addEventListener('open', () => { S.wsClosed = false; });
+        }
+        if (typeof data === 'string' && data.startsWith('42["c"')) S.gameSent++;
+      } catch (e) {}
+      return origSend.apply(this, arguments);
+    };
+  })();
+
+  function addAccepted(n) {
+    S.accepted += n; stat(); saveStats(); refreshBars();
+    const now = new Date();
+    const hKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate() + ' ' + now.getHours();
+    const dKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
+    if (S.hourly.h !== hKey) S.hourly = { h: hKey, n: 0 };
+    if (S.daily.d !== dKey) S.daily = { d: dKey, n: 0 };
+    S.hourly.n += n; S.daily.n += n;
+    store.setSoon('hourly', S.hourly); store.setSoon('daily', S.daily);
+    histAdd(n);
+    if (S.guard && S.hourly.n >= S.hourlyCap) { stop(); setCapUntil('hourly'); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); log('U4 每小時上限 ' + S.hourlyCap); notify('Claim Your Country', '每小時上限 ' + S.hourlyCap + ' 已達'); }
+    if (S.guard && S.daily.n >= S.dailyCap) { stop(); setCapUntil('daily'); status('達每日上限 ' + S.dailyCap + '，已停止', true); log('U4 每日上限 ' + S.dailyCap); notify('Claim Your Country', '每日上限 ' + S.dailyCap + ' 已達'); }
+  }
+
+  // W19：上限封鎖期（到恢復時間前不允許自動/手動開始，避免自主監看反覆重啟）
+  function setCapUntil(kind) {
+    const d = new Date();
+    if (kind === 'hourly') { d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); }
+    else { d.setHours(24, 0, 0, 0); }
+    S.capUntil = d.getTime();
+    store.set('capUntil', S.capUntil);
+    log('U4 上限已達，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
+  }
+
+  // ── Y21 保持螢幕長亮（Screen Wake Lock API，手機用）──────
+  let wakeLock = null;
+  async function acquireWake() {
+    try {
+      if (!S.keepAwake || !S.running) return;
+      if (!('wakeLock' in navigator) || wakeLock) return;
+      if (document.visibilityState !== 'visible') return;
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+      log('Y21 螢幕保持長亮');
+    } catch (e) {}
+  }
+  function releaseWake() {
+    try { if (wakeLock) { wakeLock.release(); wakeLock = null; log('Y21 已釋放螢幕長亮'); } } catch (e) {}
+  }
+  try {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && S.running) acquireWake();
+    });
+  } catch (e) {}
+
+  // ── N15 手機友善 CSS ────────────────────────────────
+  const stl = document.createElement('style');
+  stl.textContent = '#cc-helper-ui{max-width:92vw;max-height:calc(100vh - 90px);display:flex;flex-direction:column}#cc-h-body{overflow-y:auto;overflow-x:hidden;padding-right:2px}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cc-h-adv>summary{list-style:none}#cc-h-adv>summary::-webkit-details-marker{display:none}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px;max-height:calc(100vh - 60px)}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:54px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
+  document.documentElement.appendChild(stl);
+
+  const ui = document.createElement('div');
+  ui.id = 'cc-helper-ui';
+  ui.style.cssText = 'position:fixed;top:70px;left:8px;z-index:2147483647;background:rgba(14,16,22,.94);color:#e8e8e8;font:13px/1.5 system-ui,sans-serif;padding:10px 12px;border-radius:12px;border:1px solid #2a2f3a;width:260px;user-select:none;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+  const cb = (id, on) => '<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:2px"><input id="' + id + '" type="checkbox"' + (on ? ' checked' : '') + '> ';
+  ui.innerHTML =
+    '<div id="cc-h-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;cursor:move"><b>' + T.title + '</b><span><a id="cc-h-site" href="https://claimcountry.world/" target="_blank" rel="noopener" title="開啟 claimcountry.world" style="color:#889;font-size:13px;margin-right:6px;text-decoration:none;cursor:pointer">🌐</a><span id="cc-h-ic" style="cursor:pointer;color:#889;font-size:13px;margin-right:6px">◱</span><span id="cc-h-min" style="cursor:pointer;color:#889;font-size:16px;line-height:1">–</span></span></div>' +
+    '<div id="cc-h-body">' +
+    '<div id="cc-h-tabs" style="display:flex;gap:4px;margin-bottom:6px">' +
+    '<button id="cc-h-tab1" style="flex:1;background:#2d6cdf;color:#fff;border:0;border-radius:6px;padding:3px 0;font-size:12px">主頁</button>' +
+    '<button id="cc-h-tab2" style="flex:1;border:0;border-radius:6px;padding:3px 0;font-size:12px">工具</button>' +
+    '<button id="cc-h-tab3" style="flex:1;border:0;border-radius:6px;padding:3px 0;font-size:12px">日誌</button>' +
+    '</div>' +
+    '<div id="cc-h-gA">' +
+    '<div id="cc-h-status" style="color:#8a94a6;font-size:12px;margin-bottom:4px">' + T.statusInit + '</div>' +
+    '<div id="cc-h-quota" style="color:#8a94a6;font-size:12px;margin-bottom:4px">' + T.quotaWait + '</div>' +
+    '<div id="cc-h-bars" style="font-size:10px;color:#667;margin-bottom:8px">' +
+    '<div style="display:flex;justify-content:space-between"><span>時</span><span id="cc-h-ht">0/150</span></div>' +
+    '<div style="height:4px;background:#222;border-radius:2px;margin:2px 0 4px"><div id="cc-h-hf" style="height:4px;background:#3a6;border-radius:2px;width:0%"></div></div>' +
+    '<div style="display:flex;justify-content:space-between"><span>日</span><span id="cc-h-dt">0/500</span></div>' +
+    '<div style="height:4px;background:#222;border-radius:2px;margin:2px 0"><div id="cc-h-df" style="height:4px;background:#2d6cdf;border-radius:2px;width:0%"></div></div>' +
+    '</div>' +
+    '<div id="cc-h-hist" style="height:28px;margin-bottom:6px;display:flex;align-items:flex-end;gap:2px"></div>' +
+    '<div id="cc-h-hold" style="height:20px;margin-bottom:6px"></div>' +
+    '<div id="cc-h-rate" title="佔領成功率" style="height:6px;margin-bottom:6px;background:#222;border-radius:2px;overflow:hidden"><div id="cc-h-ratef" style="height:6px;width:0%;background:#e5a13a"></div></div>' +
+    '<div style="display:flex;gap:6px;margin-bottom:8px">' +
+    '<button id="cc-h-open" style="flex:1">' + T.my + '</button>' +
+    '<button id="cc-h-go" style="flex:1;background:#2d6cdf;color:#fff;border:0;border-radius:7px;padding:5px 0">' + T.start + '</button>' +
+    '</div>' +
+    '<label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:4px">速度 <input id="cc-h-cps" type="range" min="1" max="8" step="1" value="' + S.cps + '" style="flex:1"><span id="cc-h-cpsv">' + S.cps + '</span>/s</label>' +
+    cb('cc-h-join', S.autoJoin) + T.autoJoin + '</label>' +
+    cb('cc-h-switch', S.autoSwitch) + T.autoSwitch + '</label>' +
+    cb('cc-h-next', S.autoNext) + T.autoNext + '</label>' +
+    cb('cc-h-rest', S.humanRest) + T.humanRest + '</label>' +
+    '<details id="cc-h-adv" style="margin:2px 0 6px"><summary style="cursor:pointer;color:#8a94a6;font-size:12px;outline:none">進階開關 ▾</summary><div style="margin-top:4px">' +
+    cb('cc-h-vote', S.autoVote) + T.autoVote + '</label>' +
+    cb('cc-h-notify', S.notify) + T.notify + '</label>' +
+    cb('cc-h-rotate', S.rotate) + '多目標輪替</label>' +
+    cb('cc-h-attack', S.attackMode) + '進攻模式</label>' +
+    cb('cc-h-ally', S.autoAlly) + '自動同盟投票</label>' +
+    cb('cc-h-chat', S.autoChat) + '每日聊天任務</label>' +
+    cb('cc-h-allyapply', S.autoAllyApply) + '自動申請同盟</label>' +
+    cb('cc-h-allyassist', S.allyAssist) + '盟友協助</label>' +
+    cb('cc-h-alien', S.alienMode) + '外星人模式</label>' +
+    cb('cc-h-alienpause', S.alienPause) + '外星人期間暫停一般點擊</label>' +
+    cb('cc-h-score', S.scoreMode) + '權重選國（Q28）</label>' +
+    cb('cc-h-stealth', S.stealth) + '低調模式（半透明/靜音）</label>' +
+    cb('cc-h-autorun', S.autoRun) + '自主監看：自動開始（免按 F4）</label>' +
+    cb('cc-h-guard', S.guard) + '每小時 150／每日 500 上限守衛</label>' +
+    cb('cc-h-anti', S.antiDetect) + '反偵測強化（不重複座標／人性間隔）</label>' +
+    cb('cc-h-votesmart', S.voteSmart) + '投票選最低控制度（X7）</label>' +
+    cb('cc-h-smartdef', S.smartDefend) + '智慧防守：本國 100% 就不點（X14）</label>' +
+    cb('cc-h-adaptive', S.adaptiveDefend) + '自適應守／攻：本國 >60% 就轉攻（Y6）</label>' +
+    cb('cc-h-defonly', S.defendOnly) + '只守不打目標（Y8）</label>' +
+    cb('cc-h-autodefend', S.autoDefend) + '自動回防：自己被攻擊時優先回本國（Y20）</label>' +
+    cb('cc-h-keepawake', S.keepAwake) + '保持螢幕長亮（手機用，Y21）</label>' +
+    cb('cc-h-callhelp', S.autoCallHelp) + '自動呼叫支援：本國被攻擊時（Z1）</label>' +
+    '</div></details>' +
+    '</div>' +
+    '<div id="cc-h-gB" style="display:none">' +
+    '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button><button id="cc-h-caps" style="flex:1">上限</button><button id="cc-h-preset" style="flex:1">預設</button></div>' +
+    '</div>' +
+    '<div id="cc-h-gC" style="display:none">' +
+    '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
+    '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:140px;overflow:hidden"></div>' +
+    '</div>' +
+    '</div>';
+  // Z2：面板文字多語系（en 全譯；ja/ko 缺的用 en 補）
+  const I18N = {
+    en: {
+      '主頁': 'Home', '工具': 'Tools', '日誌': 'Log', '速度': 'Speed',
+      '時': 'Hour', '日': 'Day',
+      '匯出': 'Export', '匯入': 'Import', '鍵': 'Keys', '重置': 'Reset', '診斷': 'Diag', '自測': 'Self-test', '備份': 'Backup',
+      '鉤子': 'Webhook', '排程': 'Schedule', '統計': 'Stats', '回報': 'Report', '上限': 'Caps', '預設': 'Preset',
+      '進階開關 ▾': 'Advanced ▾',
+      '多目標輪替': 'Rotate targets', '進攻模式': 'Attack mode', '自動同盟投票': 'Auto ally vote', '每日聊天任務': 'Daily chat task',
+      '自動申請同盟': 'Auto apply ally', '盟友協助': 'Ally assist', '外星人模式': 'Alien mode', '外星人期間暫停一般點擊': 'Pause normal clicks during alien event',
+      '權重選國': 'Weighted target', '低調模式': 'Stealth mode', '自主監看：自動開始': 'Auto-run (no F4)', '每小時 150／每日 500 上限守衛': 'Hourly/daily cap guard',
+      '反偵測強化': 'Anti-detection', '投票選最低控制度': 'Vote lowest hold', '智慧防守：本國 100% 就不點': 'Smart defend (skip at 100%)',
+      '自適應守／攻：本國 >60% 就轉攻': 'Adaptive defend (>60% → attack)', '只守不打目標': 'Defend only', '自動回防：自己被攻擊時優先回本國': 'Auto defend home',
+      '保持螢幕長亮': 'Keep screen awake', '自動呼叫支援：本國被攻擊時': 'Auto call for help',
+    },
+    ja: { '主頁': 'ホーム', '工具': 'ツール', '日誌': 'ログ', '重置': 'リセット', '統計': '統計', '速度': '速度', '時': '時', '日': '日' },
+    ko: { '主頁': '홈', '工具': '도구', '日誌': '로그', '重置': '초기화', '統計': '통계', '速度': '속도', '時': '시', '日': '일' },
+  };
+  function localizeUi() {
+    try {
+      if (LANG.startsWith('zh')) return;
+      const lang = LANG.startsWith('ja') ? 'ja' : LANG.startsWith('ko') ? 'ko' : 'en';
+      const d = I18N[lang] || {};
+      const en = I18N.en;
+      const tr = t => d[t] || en[t];
+      const walk = document.createTreeWalker(ui, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walk.nextNode())) {
+        const raw = n.nodeValue || '';
+        const t = raw.trim();
+        if (!t) continue;
+        const base = t.replace(/（[^）]*）$/, '').trim();
+        const hit = tr(t) || tr(base);
+        if (hit) n.nodeValue = raw.replace(t, hit);
+      }
+      for (const el of ui.querySelectorAll('[title]')) {
+        const ti = el.getAttribute('title');
+        if (ti && tr(ti)) el.setAttribute('title', tr(ti));
+      }
+    } catch (e) {}
+  }
+  document.documentElement.appendChild(ui);
+  localizeUi();
+  const mini = document.createElement('div');
+  mini.id = 'cc-h-mini';
+  mini.textContent = '🎯';
+  mini.style.cssText = 'display:none;position:fixed;left:8px;bottom:90px;z-index:2147483647;width:36px;height:36px;border-radius:50%;background:rgba(14,16,22,.94);border:1px solid #2a2f3a;color:#fff;font-size:18px;line-height:36px;text-align:center;cursor:pointer;user-select:none';
+  document.documentElement.appendChild(mini);
+
+  const $ = id => ui.querySelector('#' + id);
+  // W21：進階開關收合狀態記憶
+  (function advState() {
+    const a = $('cc-h-adv'); if (!a) return;
+    if (store.get('advOpen', false)) a.open = true;
+    a.addEventListener('toggle', () => store.set('advOpen', a.open));
+  })();
+  // Y9：面板分頁（主頁／工具／日誌）
+  (function tabs() {
+    const setTab = n => {
+      ['A', 'B', 'C'].forEach((k, i) => { const el = $('cc-h-g' + k); if (el) el.style.display = (i === n - 1) ? '' : 'none'; });
+      [1, 2, 3].forEach(i => { const b = $('cc-h-tab' + i); if (b) { b.style.background = i === n ? '#2d6cdf' : ''; b.style.color = i === n ? '#fff' : ''; } });
+      store.set('tab', n);
+    };
+    [1, 2, 3].forEach(i => { const b = $('cc-h-tab' + i); if (b) b.onclick = () => setTab(i); });
+    setTab(store.get('tab', 1) || 1);
+  })();
+  // Y5 / Z5：佔領成功率（SVG 折線；資料點存在 rateHist）
+  function renderRate() {
+    const el = $('cc-h-rate'); if (!el) return;
+    const hs = (S.rateHist || []).slice(-30);
+    if (hs.length < 2) { const f = $('cc-h-ratef'); if (f) f.style.width = (S.engage ? Math.min(100, Math.round(((S.claims || []).length / S.engage) * 100)) : 0) + '%'; return; }
+    const w = 200, h = 8;
+    const pts = hs.map((x, i) => ((i / (hs.length - 1)) * w).toFixed(1) + ',' + (h - (x.v / 100) * (h - 1) - 0.5).toFixed(1)).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polyline fill="none" stroke="#e5a13a" stroke-width="1.2" points="' + pts + '"></polyline></svg>';
+  }
+  const statusEl = $('cc-h-status'), statEl = $('cc-h-stat'), goBtn = $('cc-h-go'), body = $('cc-h-body'), quotaEl = $('cc-h-quota'), logEl = $('cc-h-log');
+  $('cc-h-min').onclick = () => { body.style.display = body.style.display === 'none' ? '' : 'none'; store.set('uiMin', body.style.display === 'none'); };
+  if (store.get('uiMin', false)) body.style.display = 'none';
+  $('cc-h-ic').onclick = () => { ui.style.display = 'none'; mini.style.display = 'block'; store.set('uiIcon', true); };
+  mini.onclick = () => { ui.style.display = ''; mini.style.display = 'none'; store.set('uiIcon', false); };
+  if (store.get('uiIcon', false)) { ui.style.display = 'none'; mini.style.display = 'block'; }
+
+  // ── N5 拖曳＋記憶位置 ──────────────────────────────
+  (function drag() {
+    const pos = store.get('uiPos', null);
+    if (pos) { ui.style.left = pos.x + 'px'; ui.style.top = pos.y + 'px'; }
+    const head = $('cc-h-head');
+    let sx = 0, sy = 0, ox = 0, oy = 0, on = false;
+    head.addEventListener('pointerdown', ev => {
+      if (ev.target && (ev.target.id === 'cc-h-min' || ev.target.id === 'cc-h-ic' || ev.target.id === 'cc-h-site')) return;
+      on = true; sx = ev.clientX; sy = ev.clientY;
+      const r = ui.getBoundingClientRect(); ox = r.left; oy = r.top;
+      ev.preventDefault();
+    });
+    addEventListener('pointermove', ev => {
+      if (!on) return;
+      const nx = Math.max(0, Math.min(innerWidth - 60, ox + ev.clientX - sx));
+      const ny = Math.max(0, Math.min(innerHeight - 40, oy + ev.clientY - sy));
+      ui.style.left = nx + 'px'; ui.style.top = ny + 'px';
+    });
+    addEventListener('pointerup', () => {
+      if (!on) return; on = false;
+      const r = ui.getBoundingClientRect();
+      store.set('uiPos', { x: Math.round(r.left), y: Math.round(r.top) });
+    });
+  })();
+
+  function status(s, warn) { statusEl.textContent = s; statusEl.style.color = warn ? '#ff7b72' : '#8a94a6'; }
+  // O4/O16：DOM 寫入節流（250ms），tick 每秒強制刷新一次
+  let _lastStatAt = 0, _lastLogAt = 0, _lastBarsAt = 0;
+  function stat(force) { const now = Date.now(); if (!force && now - _lastStatAt < 250) return; _lastStatAt = now; const rate = S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0; statEl.textContent = T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + ' (' + rate + '%) · 拒絕 ' + Math.max(0, S.sent - S.accepted) + (S.paused ? ' · ⚠' : ''); }
+  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-5).join('\n'); }
+  function refreshQuota() {
+    if (!S.me) { quotaEl.textContent = T.quotaWait; return; }
+    const m = S.me;
+    const hourly = (typeof m.left === 'number') ? m.left : null;      // 小時池（定時補回，不累積）
+    const total = (typeof m.total === 'number') ? m.total : null;     // 小時池 + 每日池
+    const daily = (hourly !== null && total !== null) ? Math.max(0, total - hourly) : null;
+    let s = T.quotaPre + (hourly ?? '?') + (daily !== null ? ' ＋每日 ' + daily : '');
+    if (m.canClick === false) s += T.quotaBlocked + (m.why ? '(' + m.why + ')' : '');
+    if (m.capIn) s += T.quotaRefill + Math.max(0, Math.round((S.meAt + m.capIn - Date.now()) / 1000)) + 's';
+    // Q7 配額預測：以小時池（沒了才用每日池）估算
+    const pool = (hourly !== null && hourly > 0) ? hourly : total;
+    if (typeof pool === 'number' && pool > 0 && S.cps > 0) s += ' · 約 ' + Math.ceil(pool / S.cps) + 's 用完';
+    // Q8 失敗原因
+    if (S.why) s += ' · 原因:' + (WHY_TEXT[S.why] || S.why);
+    // W22 佔領進度（控制度 %）
+    if (typeof S.hold === 'number') s += ' · 控制度 ' + S.hold + '%';
+    quotaEl.textContent = s; quotaEl.style.color = m.canClick === false ? '#e5a13a' : '#8a94a6';
+    try { mini.innerHTML = '🎯<span style="font-size:10px;display:block;line-height:1;margin-top:-2px">' + (total ?? hourly ?? '') + '</span>'; } catch (e) {}
+  }
+  // refreshQuota 由 ticker 每秒呼叫
+
+  // ── M4 配額進度條 ──────────────────────────────────
+  function refreshBars(force) {
+    const now = Date.now(); if (!force && now - _lastBarsAt < 250) return; _lastBarsAt = now;
+    const h = Math.min(100, Math.round(S.hourly.n / S.hourlyCap * 100)), d = Math.min(100, Math.round(S.daily.n / S.dailyCap * 100));
+    const hf = $('cc-h-hf'), df = $('cc-h-df'), ht = $('cc-h-ht'), dt = $('cc-h-dt');
+    if (hf) hf.style.width = h + '%'; if (df) df.style.width = d + '%';
+    if (ht) ht.textContent = S.hourly.n + '/' + S.hourlyCap; if (dt) dt.textContent = S.daily.n + '/' + S.dailyCap;
+  }
+  refreshBars();
+
+  // ── 設定持久化 ─────────────────────────────────────
+  function bindToggle(id, key) {
+    const el = $(id);
+    el.onchange = () => { S[key] = el.checked; store.set(key, el.checked); if (key === 'notify' && el.checked) notify('Claim Your Country', '通知已開啟'); };
+  }
+  bindToggle('cc-h-join', 'autoJoin'); bindToggle('cc-h-switch', 'autoSwitch'); bindToggle('cc-h-next', 'autoNext');
+  bindToggle('cc-h-rest', 'humanRest'); bindToggle('cc-h-vote', 'autoVote'); bindToggle('cc-h-notify', 'notify');
+  bindToggle('cc-h-rotate', 'rotate'); bindToggle('cc-h-attack', 'attackMode'); bindToggle('cc-h-ally', 'autoAlly');
+  bindToggle('cc-h-chat', 'autoChat'); bindToggle('cc-h-allyapply', 'autoAllyApply'); bindToggle('cc-h-allyassist', 'allyAssist');
+  bindToggle('cc-h-alien', 'alienMode'); bindToggle('cc-h-alienpause', 'alienPause');
+  bindToggle('cc-h-score', 'scoreMode');
+  bindToggle('cc-h-stealth', 'stealth');
+  bindToggle('cc-h-autorun', 'autoRun');
+  bindToggle('cc-h-guard', 'guard');
+  bindToggle('cc-h-anti', 'antiDetect');
+  bindToggle('cc-h-votesmart', 'voteSmart');
+  bindToggle('cc-h-smartdef', 'smartDefend');
+  bindToggle('cc-h-adaptive', 'adaptiveDefend');
+  bindToggle('cc-h-defonly', 'defendOnly');
+  bindToggle('cc-h-autodefend', 'autoDefend');
+  bindToggle('cc-h-keepawake', 'keepAwake');
+  bindToggle('cc-h-callhelp', 'autoCallHelp');
+  $('cc-h-keepawake').onchange = () => {
+    S.keepAwake = $('cc-h-keepawake').checked; store.set('keepAwake', S.keepAwake);
+    if (S.keepAwake && S.running) acquireWake(); else releaseWake();
+  };
+  function applyStealth() { try { ui.style.opacity = S.stealth ? '0.35' : '1'; mini.style.opacity = S.stealth ? '0.5' : '1'; } catch (e) {} }
+  $('cc-h-stealth').onchange = () => { S.stealth = $('cc-h-stealth').checked; store.set('stealth', S.stealth); applyStealth(); };
+  applyStealth();
+  $('cc-h-cps').oninput = e => { S.cps = +e.target.value; $('cc-h-cpsv').textContent = S.cps; store.set('cps', S.cps); };
+
+  // ── N6 設定匯出/匯入 ───────────────────────────────
+  function exportSettings() {
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, autoDefend: S.autoDefend, keepAwake: S.keepAwake, autoCallHelp: S.autoCallHelp, webhookFilter: S.webhookFilter, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
+    const s = JSON.stringify(o);
+    try { navigator.clipboard.writeText(s); } catch (e) {}
+    log('N6 匯出: ' + s);
+    try { prompt('設定 JSON（已複製到剪貼簿）', s); } catch (e) {}
+  }
+  function importSettings() {
+    let s = null;
+    try { s = prompt('貼上設定 JSON（支援備份檔）'); } catch (e) {}
+    if (!s) return;
+    try {
+      try { store.flushNow(); } catch (e) {}
+      const raw = JSON.parse(s);
+      // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
+      const o = raw.settings || raw;
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
+        if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
+      }
+      if (raw.stats) {
+        S.sent = raw.stats.sent || 0; S.accepted = raw.stats.accepted || 0;
+        if (raw.stats.hourly) S.hourly = raw.stats.hourly;
+        if (raw.stats.daily) S.daily = raw.stats.daily;
+        store.set('stats', { sent: S.sent, accepted: S.accepted });
+        store.set('hourly', S.hourly); store.set('daily', S.daily);
+      }
+      if (Array.isArray(raw.hist)) store.set('hist', raw.hist);
+      $('cc-h-cps').value = S.cps; $('cc-h-cpsv').textContent = S.cps;
+      const map = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause' };
+      for (const id in map) { const el = $(id); if (el) el.checked = !!S[map[id]]; }
+      refreshBars(); renderHist(); stat();
+      log('N6 已匯入' + (raw.stats ? '（含統計/歷史）' : '設定'));
+    } catch (e) { log('N6 匯入失敗'); }
+  }
+  $('cc-h-exp').onclick = exportSettings;
+  $('cc-h-imp').onclick = importSettings;
+
+  // ── M10 CSV 匯出 ──────────────────────────────────
+  function exportCSV() {
+    const rows = [['time', 'event']];
+    for (const l of S.log) { const i = l.indexOf(' '); rows.push([l.slice(0, i), l.slice(i + 1)]); }
+    rows.push(['stats', 'sent=' + S.sent + ' accepted=' + S.accepted + ' hourly=' + S.hourly.n + ' daily=' + S.daily.n]);
+    // Y11：順便匯出每小時歷史與佔領紀錄
+    for (const h of (store.get('hist', []) || [])) rows.push(['hour', h.h + ' ' + h.n]);
+    for (const c of (S.claims || [])) rows.push(['claim', new Date(c.t).toISOString() + ' ' + (c.name || '?') + ' hold=' + (c.v === null || c.v === undefined ? '?' : c.v) + '%']);
+    const csv = '\uFEFF' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    try { const blob = new Blob([csv], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cc-helper-log.csv'; a.click(); } catch (e) {}
+    log('M10 CSV 已匯出');
+  }
+  $('cc-h-csv').onclick = exportCSV;
+
+  // ── M11 自訂快捷鍵 ─────────────────────────────────
+  function editKeys() {
+    let s = null;
+    try { s = prompt('三個鍵（開關,暫停,加入），例：F4,F8,F9', S.keys.toggle + ',' + S.keys.pause + ',' + S.keys.join); } catch (e) {}
+    if (!s) return;
+    const p = s.split(',').map(x => x.trim()).filter(Boolean);
+    if (p.length === 3) { S.keys = { toggle: p[0], pause: p[1], join: p[2] }; store.set('keys', S.keys); log('M11 快捷鍵 → ' + p.join('/')); }
+  }
+  $('cc-h-keys').onclick = editKeys;
+
+  // ── P1 重置計數 ────────────────────────────────────
+  function resetCounters() {
+    // O22：先把待寫入 flush 掉，避免舊計數在 2 秒後蓋回剛重置的 0
+    try { store.flushNow(); } catch (e) {}
+    S.hourly = { h: '', n: 0 }; S.daily = { d: '', n: 0 };
+    S.sent = 0; S.accepted = 0;
+    S.capUntil = 0; store.set('capUntil', 0);
+    store.set('hourly', S.hourly); store.set('daily', S.daily); saveStats();
+    try { store.set('hist', []); } catch (e) {}
+    try { store.flushNow(); } catch (e) {}
+    refreshBars(); renderHist(); stat();
+    log('P1 計數已重置');
+  }
+  $('cc-h-reset').onclick = resetCounters;
+
+  // ── P8 查看全部日誌 ────────────────────────────────
+  function showLogAll() {
+    const s = S.log.join('\n');
+    try { navigator.clipboard.writeText(s); } catch (e) {}
+    try { prompt('完整日誌（已複製）', s); } catch (e) {}
+  }
+  $('cc-h-logall').onclick = showLogAll;
+
+  // ── P14 診斷模式 ───────────────────────────────────
+  function diag() {
+    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, myName: S.myName, hold: S.hold, holdSrc: S.holdSrc, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent, mode: S.alienMode, pause: S.alienPause }, log: S.log.slice(-10) };
+    const s = JSON.stringify(d, null, 1);
+    try { navigator.clipboard.writeText(s); } catch (e) {}
+    try { prompt('診斷資訊（已複製）', s); } catch (e) {}
+    log('P14 診斷已輸出');
+  }
+  $('cc-h-diag').onclick = diag;
+
+  // ── P13 自測 ───────────────────────────────────────
+  function selfTest() {
+    const r = [];
+    const ok = (n, c) => r.push((c ? 'PASS ' : 'FAIL ') + n);
+    ok('panel', !!document.getElementById('cc-helper-ui'));
+    ok('quota', !!document.getElementById('cc-h-quota'));
+    ok('bars', !!document.getElementById('cc-h-bars'));
+    ok('hist', !!document.getElementById('cc-h-hist'));
+    ok('toggles', !!document.getElementById('cc-h-chat') && !!document.getElementById('cc-h-allyassist'));
+    ok('buttons', !!document.getElementById('cc-h-reset') && !!document.getElementById('cc-h-diag') && !!document.getElementById('cc-h-selftest') && !!document.getElementById('cc-h-backup'));
+    ok('storage', (function () { try { localStorage.setItem('c c h:t', '1'); localStorage.removeItem('c c h:t'); return true; } catch (e) { return false; } })());
+    ok('claim', !!findClaimBtn());
+    const pass = r.filter(x => x.indexOf('PASS') === 0).length;
+    log('P13 自測 ' + pass + '/' + r.length + ' PASS');
+    if (pass < r.length) log('P13 FAIL: ' + r.filter(x => x.indexOf('FAIL') === 0).join(', '));
+  }
+  $('cc-h-selftest').onclick = selfTest;
+
+  // ── P9 備份檔下載（設定＋統計）─────────────────────
+  function backupDownload() {
+    const o = { version: VERSION, settings: { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist }, stats: { sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily }, hist: store.get('hist', []) };
+    try {
+      const blob = new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cc-helper-backup.json'; a.click();
+    } catch (e) {}
+    log('P9 備份已下載');
+  }
+  $('cc-h-backup').onclick = backupDownload;
+
+  // ── Q18 Webhook 設定 ───────────────────────────────
+  function editWebhook() {
+    let s = null;
+    try { s = prompt('Webhook URL（可多個，逗號分隔；Discord 直接貼，Telegram 貼含 chat_id 的 sendMessage URL）', S.webhook || ''); } catch (e) {}
+    if (s === null) return;
+    S.webhook = s.trim(); store.set('webhook', S.webhook);
+    let f = null;
+    try { f = prompt('（Z4）只推含這些關鍵字的事件（逗號分隔，留空=全部）', S.webhookFilter || ''); } catch (e) {}
+    if (f !== null) { S.webhookFilter = f.trim(); store.set('webhookFilter', S.webhookFilter); }
+    log(S.webhook ? 'Q18 Webhook 已設定' + (S.webhookFilter ? '（過濾：' + S.webhookFilter + '）' : '') : 'Q18 Webhook 已關閉');
+  }
+  $('cc-h-hook').onclick = editWebhook;
+
+  // ── Q23 時段排程 ───────────────────────────────────
+  function editSchedule() {
+    let s = null;
+    try { s = prompt('排程時段（HH:MM-HH:MM，例 09:00-23:00，留空=不限）', S.schedule || ''); } catch (e) {}
+    if (s === null) return;
+    S.schedule = s.trim(); store.set('schedule', S.schedule);
+    log(S.schedule ? 'Q23 排程 → ' + S.schedule : 'Q23 排程已關閉');
+  }
+  $('cc-h-sched').onclick = editSchedule;
+  function inSchedule() {
+    if (!S.schedule) return true;
+    const m = S.schedule.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+    if (!m) return true;
+    const now = new Date(); const cur = now.getHours() * 60 + now.getMinutes();
+    const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+    return a <= b ? (cur >= a && cur < b) : (cur >= a || cur < b);
+  }
+
+  // ── Q29 統計表 ─────────────────────────────────────
+  function showStats() {
+    const hist = store.get('hist', []) || [];
+    const lines = ['每小時歷史（最多 12 筆）'];
+    for (const h of hist) lines.push('  ' + h.h + '  ' + h.n);
+    lines.push('');
+    lines.push('目前：已送 ' + S.sent + ' / 計入 ' + S.accepted + ' (' + (S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0) + '%)');
+    lines.push('小時 ' + S.hourly.n + '/' + S.hourlyCap + ' · 每日 ' + S.daily.n + '/' + S.dailyCap);
+    // W3 外星人週期統計
+    const ah = S.alienHist || [];
+    if (ah.length >= 2) {
+      const gaps = []; for (let i = 1; i < ah.length; i++) gaps.push(ah[i] - ah[i - 1]);
+      const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+      lines.push('');
+      lines.push('外星人入侵 ' + ah.length + ' 次，平均間隔 ' + Math.round(avg / 60000) + ' 分，下次約 ' + new Date(ah[ah.length - 1] + avg).toLocaleTimeString());
+    }
+    // Z6 目標切換紀錄（最近 5 筆）
+    const sw = S.switchLog || [];
+    if (sw.length) {
+      lines.push('');
+      lines.push('最近目標切換：');
+      for (const s of sw.slice(-5)) lines.push('  ' + new Date(s.t).toLocaleTimeString() + '  ' + (s.name || '?') + '  ' + (s.why || ''));
+    }
+    // X5/X10 佔領紀錄與成功率
+    const cs = S.claims || [];
+    if (cs.length) {
+      lines.push('');
+      lines.push('佔領成功 ' + cs.length + ' 次' + (S.engage ? '（成功率 ' + Math.round(cs.length / S.engage * 100) + '%，交戰 ' + S.engage + ' 次）' : ''));
+      for (const c of cs.slice(-5)) lines.push('  ' + new Date(c.t).toLocaleTimeString() + '  ' + (c.name || '?') + '  控制度 ' + (c.v === null || c.v === undefined ? '?' : c.v + '%'));
+    }
+    // Y4 事件日曆：Frenzy 平均間隔（約 3 小時）→ 下次預估
+    const fh = S.frenzyHist || [];
+    if (fh.length >= 2) {
+      const gaps = []; for (let i = 1; i < fh.length; i++) gaps.push(fh[i] - fh[i - 1]);
+      const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+      lines.push('⚡ 狂熱 ' + fh.length + ' 次，平均間隔 ' + Math.round(avg / 60000) + ' 分，下次約 ' + new Date(fh[fh.length - 1] + avg).toLocaleTimeString());
+    }
+    // X6 任務進度（Tap 300 / Tap 800）
+    lines.push('');
+    lines.push('今日點擊 ' + S.daily.n + '（任務 300：' + Math.min(100, Math.round(S.daily.n / 300 * 100)) + '%，800：' + Math.min(100, Math.round(S.daily.n / 800 * 100)) + '%）');
+    // O15 任務面板真實進度
+    if (S.missions && S.missions.length) { lines.push('任務面板：'); for (const m of S.missions) lines.push('  ' + m); }
+    if (S.myCountries) lines.push('持有國數 ' + S.myCountries + '（速度上限 ' + (S.myCountries >= 30 ? 4 : S.myCountries >= 20 ? 5 : S.myCountries >= 10 ? 6 : 8) + '/s）');
+    const text = lines.join('\n');
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    try { prompt('統計（已複製）', text); } catch (e) {}
+  }
+  $('cc-h-stats').onclick = showStats;
+
+  // ── Q25 一鍵回報 issue ─────────────────────────────
+  function reportIssue() {
+    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, why: S.why, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent }, log: S.log.slice(-15) };
+    const body = '```json\n' + JSON.stringify(d, null, 1) + '\n```\n\n（請描述發生什麼事）';
+    const url = 'https://github.com/js0935/claimcountry-helper/issues/new?title=' + encodeURIComponent('[bug] ') + '&body=' + encodeURIComponent(body);
+    try { window.open(url, '_blank'); } catch (e) {}
+    log('Q25 已開啟 issue 草稿');
+  }
+  $('cc-h-report').onclick = reportIssue;
+
+  // ── X8 自訂上限 ────────────────────────────────────
+  function editCaps() {
+    let s = null;
+    try { s = prompt('每小時上限,每日上限（例 150,500）', S.hourlyCap + ',' + S.dailyCap); } catch (e) {}
+    if (!s) return;
+    const p = s.split(',').map(x => parseInt(x.trim(), 10)).filter(n => n > 0);
+    if (p.length === 2) { S.hourlyCap = p[0]; S.dailyCap = p[1]; store.set('hourlyCap', S.hourlyCap); store.set('dailyCap', S.dailyCap); refreshBars(); log('X8 上限 → ' + S.hourlyCap + '/' + S.dailyCap); }
+  }
+  $('cc-h-caps').onclick = editCaps;
+
+  // ── Y10 設定預設組（預設 → 保守 → 激進）─────────────
+  const PRESETS = {
+    '預設': { cps: 4, humanRest: true, antiDetect: true, guard: true, autoRun: false, alienPause: false, defendOnly: false },
+    '保守': { cps: 2, humanRest: true, antiDetect: true, guard: true, autoRun: true, alienPause: true, defendOnly: false },
+    '激進': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false, defendOnly: false },
+    '只守': { cps: 4, humanRest: true, antiDetect: true, guard: true, autoRun: true, alienPause: true, defendOnly: true },
+    'Frenzy 衝刺': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false, defendOnly: false }
+  };
+  const PRESET_ORDER = ['預設', '保守', '激進', '只守', 'Frenzy 衝刺'];
+  const PRESET_LABEL = { '預設': 'Default', '保守': 'Safe', '激進': 'Aggressive', '只守': 'Defend only', 'Frenzy 衝刺': 'Frenzy rush' };
+  const presetLabel = n => (LANG.startsWith('zh') ? n : (PRESET_LABEL[n] || n));
+  function applyPreset(name) {
+    const p = PRESETS[name]; if (!p) return;
+    for (const k in p) { S[k] = p[k]; store.set(k, p[k]); }
+    S.preset = name; store.set('preset', name);
+    $('cc-h-cps').value = S.cps; $('cc-h-cpsv').textContent = S.cps;
+    const map = { 'cc-h-rest': 'humanRest', 'cc-h-anti': 'antiDetect', 'cc-h-guard': 'guard', 'cc-h-autorun': 'autoRun', 'cc-h-alienpause': 'alienPause', 'cc-h-defonly': 'defendOnly' };
+    for (const id in map) { const el = $(id); if (el) el.checked = !!S[map[id]]; }
+    $('cc-h-preset').textContent = presetLabel(name);
+    log('Y10 套用預設：' + name + '（cps ' + S.cps + '）');
+  }
+  $('cc-h-preset').textContent = presetLabel(S.preset || '預設');
+  $('cc-h-preset').onclick = () => {
+    const i = PRESET_ORDER.indexOf(S.preset || '預設');
+    applyPreset(PRESET_ORDER[(i + 1) % PRESET_ORDER.length]);
+  };
+
+  // ── P15 每小時歷史圖（W4 月輪轉 + W11 SVG 折線）────────
+  function histAdd(n) {
+    try {
+      const now = new Date();
+      const monthKey = now.getFullYear() + '-' + (now.getMonth() + 1);
+      const key = monthKey + '-' + now.getDate() + ' ' + now.getHours();
+      const curMonth = store.get('histMonth', monthKey);
+      let hist = store.get('hist', []) || [];
+      if (curMonth !== monthKey) {
+        if (hist.length) {
+          const months = store.get('histMonths', {}) || {};
+          months[curMonth] = hist;
+          const keys = Object.keys(months).sort();
+          while (keys.length > 12) delete months[keys.shift()];
+          store.set('histMonths', months);
+        }
+        hist = [];
+        store.set('histMonth', monthKey);
+        store.set('hist', hist);
+      }
+      let e = hist.find(x => x.h === key);
+      if (!e) { e = { h: key, n: 0 }; hist.push(e); }
+      e.n += n;
+      while (hist.length > 168) hist.shift();
+      store.setSoon('hist', hist);
+      renderHist();
+    } catch (e) {}
+  }
+  function renderHist() {
+    const el = $('cc-h-hist'); if (!el) return;
+    const hist = (store.get('hist', []) || []).slice(-12);
+    if (!hist.length) { el.innerHTML = ''; return; }
+    const max = Math.max(1, ...hist.map(x => x.n));
+    const w = 200, h = 26;
+    const pt = (x, i) => {
+      const px = hist.length === 1 ? w / 2 : (i / (hist.length - 1)) * w;
+      const py = h - (x.n / max) * (h - 3) - 1.5;
+      return [px.toFixed(1), py.toFixed(1)];
+    };
+    const pts = hist.map((x, i) => pt(x, i).join(',')).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+      '<polyline fill="none" stroke="#3a6" stroke-width="1.5" points="' + pts + '"></polyline>' +
+      hist.map((x, i) => { const p = pt(x, i); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.6" fill="#6f9"><title>' + x.h + ' ' + x.n + '</title></circle>'; }).join('') +
+      '</svg>';
+  }
+
+  // ── P11 主題跟隨（亮/暗）───────────────────────────
+  function applyTheme() {
+    try {
+      const light = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      ui.style.background = light ? 'rgba(248,249,251,.97)' : 'rgba(14,16,22,.94)';
+      ui.style.color = light ? '#1c1e24' : '#e8e8e8';
+      ui.style.borderColor = light ? '#c9ced8' : '#2a2f3a';
+    } catch (e) {}
+  }
+  try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme); } catch (e) {}
+  applyTheme();
+
+  // P2：多語系「我的國家」按鈕比對
+  function openMyCountry() {
+    const b = qButtons().find(x => /我的國家|我的国家|My country|自国|내 나라|Моя страна|Mein Land|Mon pays|Mi país|Meu país|بلدي|Mój kraj|Ülkem|Il mio paese/i.test(x.textContent || ''));
+    if (b) { b.click(); invalidateButtons(); return true; }
+    return false;
+  }
+  $('cc-h-open').onclick = openMyCountry;
+
+  addEventListener('keydown', e => {
+    if (e.key === S.keys.toggle) { e.preventDefault(); toggle(); }
+    else if (e.key === S.keys.pause) { e.preventDefault(); S.paused = !S.paused; log(S.paused ? '暫停' : '繼續'); stat(); }
+    else if (e.key === S.keys.join) { e.preventDefault(); S.autoJoin = !S.autoJoin; $('cc-h-join').checked = S.autoJoin; store.set('autoJoin', S.autoJoin); log('autoJoin=' + S.autoJoin); }
+  }, true);
+
+  // ── N1 選擇器備援（W2：優先 class／aria-label，其次文字）──
+  function findClaimBtn() {
+    let b = document.querySelector('button.claim');
+    if (b && b.offsetParent !== null) return b;
+    b = [...document.querySelectorAll('button[class*="claim" i], button[aria-label*="claim" i], button[data-action*="claim" i]')].find(x => x.offsetParent !== null);
+    if (b) return b;
+    b = qButtons().find(x => x.offsetParent !== null && /^(防守|佔領|解放|攻擊|defend|claim|liberate|attack)/i.test((x.textContent || '').trim()));
+    return b || null;
+  }
+
+  // ── W1 選擇器健康檢查 ──────────────────────────────
+  function healthCheck() {
+    try {
+      const cands = qButtons().filter(x => x.offsetParent !== null)
+        .map(x => (x.className || '(no-class)') + '|' + (x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24))
+        .slice(0, 8);
+      log('W1 找不到 claim 按鈕，候選: ' + cands.join(' ; '));
+    } catch (e) {}
+  }
+  // P17：目標國導向（地圖上的 .target-mark）
+  function goToTarget() {
+    const tm = document.querySelector('.target-mark');
+    if (!tm) return false;
+    const r = tm.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    try {
+      tm.dispatchEvent(new PointerEvent('pointerdown', o));
+      tm.dispatchEvent(new PointerEvent('pointerup', o));
+      tm.dispatchEvent(new MouseEvent('click', o));
+    } catch (e) {}
+    return true;
+  }
+
+  function claimState() {
+    const b = findClaimBtn();
+    if (!b) return { exists: false };
+    const text = (b.textContent || '').replace(/\s+/g, '');
+    const locked = b.classList.contains('locked');
+    const notTarget = /不是目標|不是目标|Notthetarget|nottarget/i.test(text);
+    const prot = /受保護|後可進|後可進攻|不可|無法/.test(text) || (locked && !notTarget);
+    // Q6：解析保護倒數（例：17m32s後可進攻 / 45s後可進攻）
+    let waitMs = 0;
+    const mm = text.match(/(\d+)m(\d+)s/);
+    if (mm) waitMs = (+mm[1] * 60 + +mm[2]) * 1000;
+    else { const ss = text.match(/(\d+)s/); if (ss) waitMs = +ss[1] * 1000; }
+    return { exists: true, btn: b, locked, notTarget, protected: prot, text, waitMs };
+  }
+
+  // Z1：自己被攻擊時自動按「呼叫支援」（CALL FOR HELP）
+  function callHelpTick() {
+    if (!S.autoCallHelp || !S.running) return;
+    const now = Date.now();
+    if (now - S.callHelpAt < 600000) return;          // 10 分鐘最多一次
+    if (typeof S.hold === 'number' && S.hold >= 100) return;  // 沒被打就不用叫
+    const st = claimState();
+    if (!st.exists || !/防守|守住|Defend|keep it/i.test(st.text)) return;
+    const b = qButtons().find(x => x.offsetParent !== null && /呼叫支援|號召你的國家|CALL FOR HELP|rally your country/i.test((x.textContent || '').trim()));
+    if (b) { S.callHelpAt = now; try { b.click(); log('Z1 呼叫支援 → ' + (S.myName || '本國')); } catch (e) {} }
+  }
+
+  // ── U8 自動加入求助（尊重 helpOff）──────────────────
+  function joinTick() {
+    if (!S.autoJoin) return;
+    try { if (localStorage.getItem('helpOff') === '1') return; } catch (e) {}
+    const now = Date.now();
+    if (now - S.joinAt < 20000) return;
+    // Y19：只按「求助邀請」的 JOIN（div.invite.help），不要按到佔領後分享的 SHARE（div.invite.claimed）
+    let b = document.querySelector('div.invite.help button.ijoin');
+    if (!b) b = [...document.querySelectorAll('button.ijoin')].find(x => x.closest && !x.closest('.invite.claimed'));
+    if (b && b.offsetParent !== null) { S.joinAt = now; try { b.click(); log('加入求助（隊友佔領中）'); } catch (e) {} }
+  }
+
+  // ── U6/N8/N9/N10 切換目標 ──────────────────────────
+  async function openAttackList() {
+    const btn = qButtons().find(x => /被攻擊中|Under attack/i.test(x.textContent || ''));
+    if (!btn) return null;
+    const m = (btn.textContent || '').match(/(\d+)/);
+    if (!(m && +m[1] > 0)) return null;
+    btn.click(); await waitForEl('div.lrow', 1500);
+    return [...document.querySelectorAll('div.lrow')];
+  }
+  function ctrlOf(row) {
+    const mm = (row.textContent || '').match(/控制度\s*(\d+)\s*%/);
+    return mm ? +mm[1] : 100;
+  }
+  function hotOf(row) {
+    const hn = row.querySelector('.hotnum');
+    return hn ? (parseInt((hn.textContent || '').replace(/\D/g, ''), 10) || 0) : 0;
+  }
+  function nmOf(row) { const e = row.querySelector('.nm'); return e ? (e.textContent || '').trim() : '?'; }
+
+  // M12：清單還開著就再按一次「被攻擊中」收起（避免遮住 claim 按鈕）
+  function closeAttackList() {
+    try {
+      const rows = [...document.querySelectorAll('div.lrow')];
+      if (rows.length && rows[0].offsetParent !== null) {
+        const btn = qButtons().find(x => /被攻擊中|Under attack/i.test(x.textContent || ''));
+        if (btn) { btn.click(); invalidateButtons(); }
+      }
+    } catch (e) {}
+  }
+
+  async function autoSwitchToAttacked() {
+    if (switching) return;
+    switching = true;
+    try {
+      const rows = await openAttackList();
+      if (!rows || !rows.length) { openMyCountry(); log('N3 清單空 → 回我的國家'); return; }
+      let pick = null;
+      // Y20：自動回防 — 被攻擊清單裡有自己的國家就優先回防
+      if (S.autoDefend && S.myName) {
+        const mine = rows.find(r => nmOf(r) === S.myName);
+        if (mine) { pick = mine; log('Y20 自動回防 → ' + S.myName); }
+      }
+      if (!pick && S.allyAssist && S.allyNames.length) {
+        // M3 盟友協助：被攻擊清單中屬於盟友的國家
+        const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
+        if (hit) { pick = hit; log('M3 盟友協助 → ' + nmOf(hit)); }
+      }
+      if (!pick && S.scoreMode) {
+        // Q28 權重選國：分數 = (100 - 控制度) + min(20, 線上士兵/100)
+        let best = -1e9; pick = rows[0];
+        for (const r of rows) {
+          const sc = (100 - ctrlOf(r)) + Math.min(20, hotOf(r) / 100);
+          if (sc > best) { best = sc; pick = r; }
+        }
+        log('Q28 權重 → ' + nmOf(pick) + ' (' + Math.round(best) + ')');
+      }
+      if (!pick && S.attackMode) {
+        // N10 進攻模式：控制度最低的國家（解放/攻擊）
+        let bestC = 101; pick = rows[0];
+        for (const r of rows) { const c = ctrlOf(r); if (c < bestC) { bestC = c; pick = r; } }
+        log('N10 進攻 → ' + nmOf(pick) + ' (' + bestC + '%)');
+      } else if (!pick && S.rotate) {
+        // N9 多目標輪替：自己國家 ↔ 攻擊者最多
+        if (S.rotFlip && S.myName) { pick = rows.find(r => nmOf(r) === S.myName) || null; }
+        if (!pick) { let bestN = -1; for (const r of rows) { const n = hotOf(r); if (n > bestN) { bestN = n; pick = r; } } }
+        S.rotFlip = !S.rotFlip;
+      } else if (!pick && S.myName && rows.some(r => nmOf(r) === S.myName)) {
+        // N8 優先序：自己的國家 > 攻擊者最多
+        pick = rows.find(r => nmOf(r) === S.myName);
+        log('N8 優先防守 → ' + S.myName);
+      } else if (!pick) {
+        let bestN = -1; for (const r of rows) { const n = hotOf(r); if (n > bestN) { bestN = n; pick = r; } }
+      }
+      if (!pick) pick = rows[0];
+      pick.click(); await sleep(250); await waitForEl('.claim', 1200);
+      closeAttackList();
+      log('U6 自動切換 → ' + nmOf(pick));
+      // Z6：記錄目標切換
+      try {
+        S.switchLog.push({ t: Date.now(), name: nmOf(pick), why: 'U6' });
+        while (S.switchLog.length > 30) S.switchLog.shift();
+        store.set('switchLog', S.switchLog);
+      } catch (e) {}
+    } catch (e) { log('N3 切換失敗 → 回我的國家'); openMyCountry(); }
+    finally { switching = false; }
+  }
+
+  async function autoNextTarget() {
+    if (switching) return false;
+    switching = true;
+    try {
+      const rows = await openAttackList();
+      if (!rows) { openMyCountry(); return false; }
+      for (const r of rows.slice(0, 8)) {
+        r.click(); await sleep(250); await waitForEl('.claim', 800); await sleep(120);
+        const stt = claimState();
+        if (stt.exists && !stt.protected && !stt.notTarget) { log('U7 選下一國 → ' + nmOf(r)); return true; }
+      }
+      return false;
+    } catch (e) { log('N3 選國失敗'); return false; }
+    finally { switching = false; }
+  }
+
+  // ── U9 自動投票 ────────────────────────────────────
+  // ── M1 每日聊天任務（在國家聊天說句話 +25）────────────
+  async function chatTask() {
+    if (!S.autoChat || !S.running || switching) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (S.chatDay === today) return;
+    const now = Date.now();
+    if (now - S.chatAt < 60000) return;
+    S.chatAt = now;
+    const btn = qButtons().find(x => /^聊天/.test((x.textContent || '').trim()));
+    if (!btn) return;
+    btn.click(); await sleep(900);
+    const inp = document.querySelector('input.cmsg-in');
+    const send = document.querySelector('button.cmsg-post');
+    if (inp && send) {
+      inp.value = '大家好，一起加油！';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(200);
+      send.click();
+      S.chatDay = today; store.set('chatDay', today);
+      log('M1 聊天任務已送出');
+    }
+    await sleep(400);
+    btn.click(); // 收起聊天面板
+  }
+  // chatTask 由 ticker 每 15 秒呼叫
+
+  // ── M2 自動申請加入同盟 / M3 盟友名單擷取 ────────────
+  async function allyTask() {
+    if (!(S.autoAllyApply || S.allyAssist) || !S.running || switching) return;
+    const now = Date.now();
+    if (now - S.allyApplyAt < 300000) return;
+    S.allyApplyAt = now;
+    const allyBtn = qButtons().find(x => /同盟/.test(x.textContent || ''));
+    if (!allyBtn) return;
+    allyBtn.click(); await sleep(800);
+    try {
+      const names = qButtons().map(b => (b.textContent || '').trim()).filter(t => t && t.length <= 6 && !/[0-9🙋🗳️➕🤝🌍🟢]/.test(t) && !/同盟|投票|新|我的國家|開始|匯|鍵|CSV/.test(t));
+      if (names.length) { S.allyNames = names.slice(0, 30); log('M3 盟友名單 ' + S.allyNames.length); }
+    } catch (e) {}
+    if (S.autoAllyApply) {
+      const apply = qButtons().find(x => x.offsetParent !== null && /申請加入/.test(x.textContent || ''));
+      if (apply) { try { apply.click(); log('M2 申請加入同盟'); } catch (e) {} }
+    }
+    await sleep(300);
+    allyBtn.click(); // 收起同盟面板
+  }
+  // allyTask 由 ticker 每 15 秒呼叫
+
+  function autoVoteTick() {
+    if (!S.autoVote || !S.running) return;
+    const now = Date.now();
+    if (now - S.voteAt < 300000) return;
+    // X7：先挑被攻擊清單中控制度最低的國家，再投它為目標
+    if (S.voteSmart && !switching) {
+      openAttackList().then(rows => {
+        if (!rows || !rows.length) return;
+        let best = rows[0], bc = 101;
+        for (const r of rows) { const c = ctrlOf(r); if (c < bc) { bc = c; best = r; } }
+        best.click();
+        setTimeout(() => {
+          const b = qButtons().find(x => /投票選為目標/.test(x.textContent || ''));
+          if (b && b.offsetParent !== null) { S.voteAt = Date.now(); try { b.click(); log('X7 投給最低控制度 ' + nmOf(best) + ' (' + bc + '%)'); } catch (e) {} }
+        }, 900);
+      }).catch(() => {});
+      return;
+    }
+    const b = qButtons().find(x => /投票選為目標/.test(x.textContent || ''));
+    if (b && b.offsetParent !== null) { S.voteAt = now; try { b.click(); log('U9 投票'); } catch (e) {} }
+  }
+
+  // ── N11 自動同盟投票 ───────────────────────────────
+  function autoAllyTick() {
+    if (!S.autoAlly || !S.running) return;
+    const now = Date.now();
+    if (now - S.allyAt < 60000) return;
+    const tab = qButtons().find(x => /投票/.test(x.textContent || '') && /\d/.test(x.textContent || ''));
+    if (!tab) return;
+    S.allyAt = now;
+    try {
+      tab.click();
+      setTimeout(() => {
+        const b = qButtons().find(x => x.offsetParent !== null && /^(同意|贊成|批准|approve|agree)/i.test((x.textContent || '').trim()));
+        if (b) { try { b.click(); log('N11 同盟投票'); } catch (e) {} }
+      }, 600);
+    } catch (e) {}
+  }
+
+  // ── U12 版本偵測 ───────────────────────────────────
+  (function versionCheck() {
+    try {
+      const res = performance.getEntriesByType('resource').map(e => e.name).filter(n => /\/assets\/main-.*\.js/.test(n));
+      const name = res.length ? res[res.length - 1].split('/').pop() : null;
+      if (name && name !== 'main-BIUi35Al.js') log('U12 bundle 已變更: ' + name);
+    } catch (e) {}
+  })();
+
+  // ── N13 更細的 Cloudflare/Turnstile 偵測 ────────────
+  const turnstile = () => !!document.querySelector('.ts-card') || !!document.querySelector('iframe[src*="challenges.cloudflare.com"]') || /Just a moment|請稍候/.test(document.title || '');
+  // W17：遊戲 me.why 代碼 → 中文說明（來源 main.js 的 why 表）
+  const WHY_TEXT = LANG.startsWith('zh')
+    ? { slow: '疑似機器人 10s', fast: '太快 10s', bot: '疑似機器人 5m', botw: '疑似機器人 10s', check: '人類驗證', dup: '同網路已有人', no_country: '無法判定國家', vpn_zh: 'VPN/機房網路', banned: '被封鎖', paused: '遊戲暫停', break: '賽季休息' }
+    : LANG.startsWith('ja')
+      ? { slow: 'ボット疑い 10秒', fast: '速すぎ 10秒', bot: 'ボット疑い 5分', botw: 'ボット疑い 10秒', check: '人間確認', dup: '同じ回線に別プレイヤー', no_country: '国を判定できない', vpn_zh: 'VPN/データセンター', banned: 'ブロック', paused: '一時停止中', break: 'シーズン休止' }
+      : LANG.startsWith('ko')
+        ? { slow: '봇 의심 10초', fast: '너무 빠름 10초', bot: '봇 의심 5분', botw: '봇 의심 10초', check: '사람 확인', dup: '같은 네트워크에 다른 플레이어', no_country: '국가 판별 불가', vpn_zh: 'VPN/데이터센터', banned: '차단됨', paused: '일시정지', break: '시즌 휴식' }
+        : { slow: 'bot? 10s', fast: 'too fast 10s', bot: 'bot? 5m', botw: 'bot? 10s', check: 'human check', dup: 'same network', no_country: 'no country', vpn_zh: 'VPN/datacenter', banned: 'banned', paused: 'paused', break: 'season break' };
+
+  function fireClaim(btn) {
+    const r = btn.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    let x = 0, y = 0;
+    for (let i = 0; i < 6; i++) {
+      x = r.x + r.width * (0.25 + Math.random() * 0.5);
+      y = r.y + r.height * (0.3 + Math.random() * 0.4);
+      // W17：避免與上一次同一像素（遊戲 FP() 會累計同座標連續次數 PP/NP）
+      if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 6 || Math.abs(y - S.lastClick.y) > 6) break;
+    }
+    if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 6 && Math.abs(y - S.lastClick.y) <= 6) {
+      // 保證與上次座標差距夠大（避免四捨五入後又相同）
+      x = S.lastClick.x + (Math.random() < 0.5 ? -9 : 9);
+      y = S.lastClick.y + (Math.random() < 0.5 ? -6 : 6);
+    }
+    S.lastClick = { x: x, y: y };
+    const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    btn.dispatchEvent(new PointerEvent('pointerdown', o));
+    S.sent++;
+    if (S.sent % 10 === 0) saveStats();
+    return true;
+  }
+
+  // ── N2 斷線偵測 → 自動重載 ──────────────────────────
+  function checkDisconnect() {
+    if (!S.running) return;
+    if (S.wsClosed) { log('N2 WebSocket 已斷 → 重載'); setTimeout(() => location.reload(), 1200); return; }
+    if (S.me && Date.now() - S.meAt > 90000) { log('N2 me 事件超時 → 重載'); setTimeout(() => location.reload(), 1200); }
+  }
+  // checkDisconnect 由 ticker 每 5 秒呼叫
+
+  // ── P18 外星人入侵模式 ─────────────────────────────
+  function alienActive() {
+    return !!document.querySelector('.alien-ov.show') || !!document.querySelector('button.chip.event.aliens') || (document.body && document.body.classList.contains('invading'));
+  }
+  function alienClicksLeft() {
+    const m = document.querySelector('.ab-mine');
+    if (!m) return null;
+    const mm = (m.textContent || '').match(/(\d+)/);
+    return mm ? +mm[1] : null;
+  }
+  function alienTap(el) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const x = r.x + r.width * (0.25 + Math.random() * 0.5);
+    const y = r.y + r.height * (0.3 + Math.random() * 0.4);
+    const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    el.dispatchEvent(new PointerEvent('pointerdown', o));
+    return true;
+  }
+  function alienStep() {
+    const ov = document.querySelector('.alien-ov');
+    if (!ov || !ov.classList.contains('show')) {
+      const pill = document.querySelector('button.alien-pill');
+      if (pill && pill.offsetParent !== null) { pill.click(); return 'open'; }
+      return 'idle';
+    }
+    const left = alienClicksLeft();
+    if (left !== null && left <= 0) return 'idle';
+    const ship = ov.querySelector('button.ship');
+    if (!ship || ship.offsetParent === null) return 'idle';
+    if (!alienTap(ship)) return 'idle';
+    S.alienSent++;
+    return 'clicked';
+  }
+  function alienClose() {
+    const ov = document.querySelector('.alien-ov');
+    if (ov && ov.classList.contains('show')) {
+      const c = ov.querySelector('.ab-close');
+      if (c) { try { c.click(); } catch (e) {} }
+    }
+  }
+
+  function loop() {
+    if (!S.running) return;
+    // W19：已在封鎖期／已達上限就不要繼續點（可用「上限守衛」開關關閉）
+    if (S.guard && S.hourly.n >= S.hourlyCap) { setCapUntil('hourly'); stop(); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); return; }
+    if (S.guard && S.daily.n >= S.dailyCap) { setCapUntil('daily'); stop(); status('達每日上限 ' + S.dailyCap + '，已停止', true); return; }
+    const now = Date.now();
+    if (S.paused && !S.pauseReason) { S.timer = WT.later(loop, 800); return; }
+    if (S.humanRest && S.restUntil && now < S.restUntil) { S.paused = true; S.pauseReason = 'rest'; status(T.rest); S.timer = WT.later(loop, 1000); return; }
+    if (S.restUntil && now >= S.restUntil) { S.restUntil = 0; log(T.restDone); }
+    if (turnstile()) {
+      S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat();
+      // Z11：Turnstile 提示（面板紅框＋通知，一次）
+      if (!S.tsWarned) { S.tsWarned = true; try { ui.style.borderColor = '#ff7b72'; } catch (e) {} notify('Claim Your Country', '需要通過 Turnstile 驗證'); }
+      S.timer = WT.later(loop, 1500); return;
+    }
+    if (S.tsWarned) { S.tsWarned = false; try { ui.style.borderColor = ''; } catch (e) {} }
+    if (S.tooFastUntil && now < S.tooFastUntil) { S.paused = true; S.pauseReason = 'fast'; status(T.tooFast + ' ' + Math.ceil((S.tooFastUntil - now) / 1000) + 's'); S.timer = WT.later(loop, 1000); return; }
+    S.paused = false; S.pauseReason = '';
+    // Q23 時段排程
+    if (!inSchedule()) { status('排程外（' + S.schedule + '）'); stat(); S.timer = WT.later(loop, 30000); return; }
+    // P18 外星人入侵模式
+    if (S.alienMode) {
+      if (alienActive()) {
+        const a = alienStep();
+        if (a === 'clicked') {
+          status('外星人模式 · 已打 ' + S.alienSent + ' 次'); stat();
+          S.timer = WT.later(loop, (1000 / S.cps) * (0.8 + Math.random() * 0.4)); return;
+        }
+        const aLeft = alienClicksLeft();
+        if (S.alienPause && (aLeft === null || aLeft > 0)) {
+          status('外星人事件中（暫停一般點擊）'); stat(); S.timer = WT.later(loop, 900); return;
+        }
+      } else if (S.alienSent) {
+        log('P18 外星人事件結束（共打 ' + S.alienSent + ' 次）');
+        S.alienSent = 0; alienClose();
+      }
+    }
+    if (S.me && Date.now() - S.meAt < 60000) {
+      const left = S.me.total ?? S.me.left;
+      if (S.me.canClick === false) { S.paused = true; S.pauseReason = 'gate'; stat(); S.timer = WT.later(loop, 800); return; }
+      if (left !== undefined && left <= 0) {
+        // N12：用 capIn 精準等待補充
+        const refillAt = (S.me.capIn && S.meAt) ? S.meAt + S.me.capIn : 0;
+        const wait = refillAt ? Math.max(500, Math.min(60000, refillAt - now + 400)) : 1500;
+        S.paused = true; S.pauseReason = 'gate'; stat(); S.timer = WT.later(loop, wait); return;
+      }
+    }
+    const txt = pageText();
+    // X1：別的國家正在進攻 → 等它停手 5 秒（規則：停手 5 秒後任何人都能接手）
+    if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
+    if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut); log('點擊用完'); return; }
+    if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
+    if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
+    const stt = claimState();
+    if (!stt.exists) {
+      if (!S.noBtnSince) S.noBtnSince = Date.now();
+      if (Date.now() - S.noBtnSince > 3000 && Date.now() - S.healthLogged > 15000) { S.healthLogged = Date.now(); healthCheck(); }
+      if (Date.now() - S.noBtnSince > 60000) { stop(); status(T.noBtn, true); log('M13 無按鈕 60s → 暫停'); notify('Claim Your Country', T.noBtn); return; }
+      if (Date.now() - S.openAt > 5000) { S.openAt = Date.now(); openMyCountry(); }
+      status(T.waitPanel); S.timer = WT.later(loop, 800); return;
+    }
+    S.noBtnSince = 0;
+    // X11：不再受保護就清掉倒數
+    if (stt.protected === false) S.protectUntil = 0;
+    // P17：目前看的是「不是目標」的國家 → 點地圖目標標記回去
+    if (stt.notTarget) {
+      if (Date.now() - S.targetAt > 6000) {
+        S.targetAt = Date.now();
+        const ok = goToTarget();
+        log(ok ? 'P17 前往目標國' : 'P17 找不到目標標記');
+        if (!ok) openMyCountry();
+      }
+      status('前往目標國…'); stat(); S.timer = WT.later(loop, 1200); return;
+    }
+    if (stt.protected) {
+      // X11：不管倒數長短，都先把結束時間記下來（tick 每秒更新狀態列倒數）
+      if (stt.waitMs) S.protectUntil = Date.now() + stt.waitMs;
+      // Y7：保護期空檔先投票（換下一個目標）
+      try { if (S.autoVote) autoVoteTick(); } catch (e) {}
+      // Q6：保護倒數 ≤ 90 秒 → 原地等到時間到自動續點，不切走
+      if (stt.waitMs && stt.waitMs <= 90000) {
+        S.protectUntil = Date.now() + stt.waitMs;
+        status('保護中，' + Math.ceil(stt.waitMs / 1000) + 's 後自動續點'); stat();
+        S.timer = WT.later(loop, Math.max(800, Math.min(30000, stt.waitMs + 600))); return;
+      }
+      if (S.autoNext) { status(T.protected); autoNextTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 300 : 1500); }); return; }
+      S.paused = true; status(T.protected); S.timer = WT.later(loop, 1500); return;
+    }
+    // X14 / Y6：智慧防守 — 正在守自己國家且控制度已達門檻（預設 100，自適應開=60）→ 改去打目標國
+    const defendCut = S.adaptiveDefend ? 60 : 100;
+    if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof S.hold === 'number' && S.hold >= defendCut) {
+      if (Date.now() - S.targetAt > 8000) {
+        S.targetAt = Date.now();
+        const ok2 = goToTarget();
+        log('X14 本國控制度 ' + S.hold + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
+        if (!ok2) openMyCountry();
+      }
+      status('X14 本國 ' + S.hold + '% → 改打目標國'); stat();
+      S.timer = WT.later(loop, 2000); return;
+    }
+    // Y8：只守模式 — 目前不是防守按鈕就回本國，不打目標
+    if (S.defendOnly && !/防守|守住|Defend|keep it/i.test(stt.text)) {
+      if (Date.now() - S.openAt > 5000) { S.openAt = Date.now(); openMyCountry(); }
+      status('Y8 只守模式：前往本國'); stat(); S.timer = WT.later(loop, 3000); return;
+    }
+    // M6 更細人味模擬：偶爾移動滑鼠
+    if (Math.random() < 0.35) {
+      const br = stt.btn.getBoundingClientRect();
+      for (let i = 0; i < 2; i++) document.dispatchEvent(new MouseEvent('mousemove', { clientX: br.x + Math.random() * br.width, clientY: br.y + Math.random() * br.height, bubbles: true }));
+    }
+    fireClaim(stt.btn);
+    if (S.humanRest) {
+      S.restCount++;
+      if (S.restCount >= 25 + Math.floor(Math.random() * 20)) { S.restCount = 0; S.restUntil = Date.now() + 4000 + Math.random() * 8000; log('U13 人味休息 ' + Math.round((S.restUntil - Date.now()) / 1000) + 's'); }
+    }
+    status('執行中（F4 停止）'); stat();
+    // W17：反偵測強化時把速度壓到 ≤6/s、間隔抖動更大、偶爾多停一下（避免 1 秒內固定節奏）
+    // X2：⚡ 狂熱期間（1.5×、無保護、無等待）可加速到 cps+2（上限 8）
+    let effCps = S.frenzy ? Math.min(8, S.cps + 2) : (S.antiDetect ? Math.min(S.cps, 6) : S.cps);
+    // O11：依持有國數套 refillTiers 上限（大國補得慢 → 別燒太快）
+    if (!S.frenzy) {
+      const tierCap = S.myCountries >= 30 ? 4 : S.myCountries >= 20 ? 5 : S.myCountries >= 10 ? 6 : 8;
+      effCps = Math.min(effCps, tierCap);
+    }
+    // Z12：上限動態分配 — 剩餘配額少 + 本小時剩餘時間多 → 降速免得後面沒事做
+    if (S.guard && S.hourlyCap > 0) {
+      const d = new Date();
+      const minsLeft = 60 - d.getMinutes();
+      const remain = S.hourlyCap - S.hourly.n;
+      if (remain <= 30 && remain >= 0) {
+        const allow = remain / Math.max(1, minsLeft * 60);
+        effCps = Math.min(effCps, Math.max(0.5, allow));
+      }
+    }
+    const wait = (1000 / effCps) * (S.antiDetect ? (0.8 + Math.random() * 0.7) : (0.75 + Math.random() * 0.5))
+      + (Math.random() < (S.antiDetect ? 0.12 : 0.08) ? 300 + Math.random() * 600 : 0);
+    S.timer = WT.later(loop, wait);
+  }
+
+  function start() {
+    // P5：分頁實例鎖
+    const own = instOwner();
+    if (own) { status('P5 另一分頁正在執行'); log('P5 實例鎖：另一分頁正在執行'); return; }
+    // W19：上限封鎖期內不允許開始
+    if (S.capUntil && Date.now() < S.capUntil) {
+      status('達上限，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
+      return;
+    }
+    instBeat();
+    S.running = true; S.paused = false; S.pauseReason = ''; S.manualStop = false;
+    goBtn.textContent = T.stop; goBtn.style.background = '#c0392b';
+    store.set('wasRunning', true);
+    bcSend({ t: 'start' });
+    acquireWake();
+    log('開始（' + S.cps + '/s）');
+    loop();
+  }
+  function stop() {
+    S.running = false; if (S.timer) WT.cancel(S.timer);
+    goBtn.textContent = T.start; goBtn.style.background = '#2d6cdf';
+    store.set('wasRunning', false); saveStats();
+    bcSend({ t: 'stop' });
+    releaseWake();
+    status('已停止'); stat();
+  }
+  function toggle() {
+    if (S.running) { S.manualStop = true; stop(); }
+    else { S.manualStop = false; start(); }
+  }
+  goBtn.onclick = () => { if (goBtn._lp) return; toggle(); };
+  // Z14：長按「開始」按鈕 → 切換「只守不打目標」（手機沒有 F 鍵也能用）
+  (function longPressDefend() {
+    let t0 = 0;
+    goBtn.addEventListener('pointerdown', () => { t0 = Date.now(); });
+    goBtn.addEventListener('pointerup', () => {
+      if (t0 && Date.now() - t0 >= 600) {
+        S.defendOnly = !S.defendOnly; store.set('defendOnly', S.defendOnly);
+        const el = $('cc-h-defonly'); if (el) el.checked = S.defendOnly;
+        log('Z14 長按 → 只守不打目標 ' + (S.defendOnly ? '開' : '關'));
+        goBtn._lp = true; setTimeout(() => { goBtn._lp = false; }, 400);
+      }
+      t0 = 0;
+    });
+  })();
+
+  // N2：重載後自動續跑（若重載前在跑）
+  if (store.get('wasRunning', false)) { setTimeout(() => { if (!S.running) start(); }, 3000); }
+
+  // ── M9 設定 schema 版本遷移 ────────────────────────
+  const SCHEMA = 2;
+  (function migrate() {
+    const v = store.get('schema', 0);
+    if (v < SCHEMA) {
+      if (v < 2) {
+        S.hourly = { h: '', n: 0 }; S.daily = { d: '', n: 0 }; S.sent = 0; S.accepted = 0;
+        store.set('hourly', S.hourly); store.set('daily', S.daily);
+        store.set('stats', { sent: 0, accepted: 0 });
+        store.set('hist', []);
+        refreshBars(); stat();
+        log('M9 清除 v1 被灌爆的計數（accepted > sent）');
+      }
+      store.set('schema', SCHEMA);
+      log('M9 schema ' + v + ' → ' + SCHEMA);
+    }
+  })();
+
+  // ── P7 計時器合併 + P6 Worker ticker + P16 路由偵測 ──
+  let tickN = 0;
+  function tick() {
+    tickN++;
+    try { refreshQuota(); stat(true); renderLog(true); refreshBars(true); } catch (e) {}
+    // Q9 事件提醒：整點重置 / 外星人入侵開始結束
+    try {
+      const d = new Date();
+      const nowH = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + ' ' + d.getHours();
+      if (S.hourlyKey && S.hourlyKey !== nowH) {
+        try { store.flushNow(); } catch (e) {}
+        S.hourly = { h: nowH, n: 0 }; store.set('hourly', S.hourly); refreshBars();
+        log('Q9 整點重置：小時計數歸零'); notify('Claim Your Country', '整點重置，小時計數歸零');
+      }
+      S.hourlyKey = nowH;
+      const al = alienActive();
+      if (al && !S.alienSeen) {
+        S.alienSeen = true;
+        S.alienHist.push(Date.now());
+        while (S.alienHist.length > 50) S.alienHist.shift();
+        store.set('alienHist', S.alienHist);
+        log('Q9 外星人入侵開始'); notify('Claim Your Country', '外星人入侵開始');
+      }
+      else if (!al && S.alienSeen) { S.alienSeen = false; log('Q9 外星人入侵結束'); }
+      // W6 保護倒數每秒更新
+      if (S.protectUntil && Date.now() < S.protectUntil) {
+        status('保護中，' + Math.ceil((S.protectUntil - Date.now()) / 1000) + 's 後自動續點');
+      }
+      // W22/X1/X2/X4/X5/X10 佔領進度、5 秒接手、Frenzy、控制度曲線、佔領紀錄
+      try {
+        const pt = pageText();
+        const hr = readHold();
+        S.holdSrc = hr.src;
+        const hv = hr.v;
+        if (hv !== null) {
+          const v = hv;
+          S.hold = v;
+          store.setSoon('hold', v);
+          const last = S.holdHist[S.holdHist.length - 1];
+          if (!last || last.v !== v) {
+            S.holdHist.push({ t: Date.now(), v });
+            while (S.holdHist.length > 60) S.holdHist.shift();
+            store.set('holdHist', S.holdHist);
+            renderHold();
+          }
+          if (!S.holdSeen) { S.holdSeen = true; S.engage++; store.set('engage', S.engage); }
+        } else { S.holdSeen = false; S.hold = null; store.setSoon('hold', null); }
+        if (/你幫助佔領了|You helped claim/.test(pt)) {
+          if (!S.claimNotified) {
+            S.claimNotified = true;
+            S.claims.push({ t: Date.now(), v: S.hold, name: nameOfClaim() });
+            while (S.claims.length > 20) S.claims.shift();
+            store.set('claims', S.claims);
+            // Z5：成功率歷史
+            S.rateHist.push({ t: Date.now(), v: S.engage ? Math.min(100, Math.round(S.claims.length / S.engage * 100)) : 0 });
+            while (S.rateHist.length > 60) S.rateHist.shift();
+            store.set('rateHist', S.rateHist);
+            renderRate();
+            log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！');
+            // X3：成功後立刻換下一個目標
+            if (S.autoNext) setTimeout(() => { try { autoSwitchToAttacked(); } catch (e) {} }, 700);
+          }
+        } else if (S.claimNotified) { S.claimNotified = false; }
+        // X1：別的國家正在進攻 → 等它停手 5 秒
+        if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(pt)) {
+          if (!S.waitLogged) { S.waitLogged = true; log('X1 對方正在進攻 → 等停手 5 秒'); }
+          S.waitTurn = Date.now();
+        } else if (S.waitLogged) { S.waitLogged = false; }
+        // X2：⚡ Frenzy 20 分鐘（1.5×、無保護、無等待）
+        const fr = /狂熱進行中|Frenzy is on/.test(pt);
+        if (fr && !S.frenzy) {
+          S.frenzy = true;
+          S.frenzyHist.push(Date.now());
+          while (S.frenzyHist.length > 30) S.frenzyHist.shift();
+          store.set('frenzyHist', S.frenzyHist);
+          log('X2 ⚡ 狂熱開始（1.5×、無保護、無等待）'); notify('Claim Your Country', '⚡ 狂熱開始');
+        }
+        else if (!fr && S.frenzy) { S.frenzy = false; log('X2 狂熱結束'); }
+        // O12：Frenzy 前 15 分鐘預告
+        if (/15分鐘後狂熱|Frenzy in 15 min/.test(pt)) {
+          if (!S.frenzySoon) { S.frenzySoon = true; log('O12 ⚡ 狂熱 15 分鐘後開始（準備）'); notify('Claim Your Country', '⚡ 狂熱 15 分鐘後開始'); }
+        } else if (S.frenzySoon && !fr) S.frenzySoon = false;
+        // O13：外星人入侵預告（chip 顯示「外星人入侵 X後」）
+        if (/外星人入侵[^。\n]{0,12}後|Alien invasion in/.test(pt)) {
+          if (!S.alienSoon) { S.alienSoon = true; log('O13 👽 外星人入侵即將開始'); notify('Claim Your Country', '👽 外星人入侵即將開始'); }
+        } else if (S.alienSoon && !alienActive()) S.alienSoon = false;
+        // Y18：抓「我的國家」名稱（N8 優先防守／N9 輪替需要）
+        if (!S.myName) {
+          try {
+            const mm = pt.match(/你為網路連線所在的國家（([^）]+)）而戰/) || pt.match(/internet connection\s*\(([^)]+)\)/i);
+            if (mm && mm[1]) { S.myName = mm[1].trim(); store.set('myName', S.myName); log('Y18 我的國家 → ' + S.myName); }
+            else {
+              const dm = pt.match(/為\s*([^\s]+)\s*守住/);
+              if (dm && dm[1]) { S.myName = dm[1].trim(); store.set('myName', S.myName); log('Y18 我的國家 → ' + S.myName); }
+            }
+          } catch (e) {}
+        }
+        // O11：持有國數（refillTiers 依國數：0–9 每3分150、10–19 每4分100、20–29 每5分75、30+ 每6分60）
+        const cm = pt.match(/現在擁有\s*(\d+)\s*個國家|now holds\s+(\d+)\s+countr/);
+        if (cm) S.myCountries = +(cm[1] || cm[2]);
+        // O15：任務真實進度（例：點擊 120/300）
+        try {
+          const ms = [...pt.matchAll(/(?:點擊|防守|進攻|協助|Tap|Defend|Attack|Help)[^\d]{0,12}(\d+)\s*\/\s*(\d+)/g)].slice(0, 4).map(m => m[0].replace(/\s+/g, ' ').trim());
+          if (ms.length) S.missions = ms;
+        } catch (e) {}
+      } catch (e) {}
+      // W19：上限封鎖期結束 → 解除
+      if (S.capUntil) {
+        if (Date.now() >= S.capUntil) { S.capUntil = 0; store.set('capUntil', 0); log('U4 上限解除，可再開始'); }
+      }
+      // W18 自主監看：偵測到可點擊（或外星人事件）就自動開始，不需按 F4
+      if (S.autoRun && !S.running && !S.manualStop && inSchedule()) {
+        if (S.capUntil && Date.now() < S.capUntil) {
+          status('達上限，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
+        } else {
+          const st = claimState();
+          const ready = (st.exists && !st.protected && !st.notTarget) || (S.alienMode && alienActive());
+          if (ready) { log('W18 自主監看 → 偵測到可點擊，自動開始'); start(); }
+          else status('自主監看中…（等可點擊目標）');
+        }
+      }
+    } catch (e) {}
+    if (S.running) instBeat();
+    // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）
+    try {
+      const alChip = document.querySelector('button.chip.event.aliens');
+      if (alChip && S.running) {
+        const m = (alChip.textContent || '').match(/剩餘\s*([^，,]+)/) || (alChip.textContent || '').match(/(\d+m\s*\d+s|\d+s)/);
+        if (m) status('外星人模式 · 剩餘 ' + m[1].trim() + (S.alienSent ? ' · 已打 ' + S.alienSent : ''));
+      }
+    } catch (e) {}
+    if (location.href !== S.lastHref) { S.lastHref = location.href; log('P16 路由 → ' + location.pathname + location.search); }
+    if (tickN % 2 === 0) { try { joinTick(); } catch (e) {} }
+    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} try { callHelpTick(); } catch (e) {} }
+    if (tickN % 15 === 0) { try { chatTask(); } catch (e) {} try { allyTask(); } catch (e) {} }
+  }
+  // O6：DOM 變動（按鈕文字／事件 chip 變化）時提早跑 tick，最多 400ms 一次
+  (function observeDom() {
+    try {
+      let last = 0, timer = 0;
+      const mo = new MutationObserver(() => {
+        cachedAt = 0;   // Z8：DOM 變動就讓 pageText 快取失效
+        if (!S.running && !S.autoRun) return;
+        if (timer) return;
+        const wait = Math.max(0, 400 - (Date.now() - last));
+        timer = setTimeout(() => { timer = 0; last = Date.now(); try { tick(); } catch (e) {} }, wait);
+      });
+      mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    } catch (e) {}
+  })();
+
+  (function startTicker() {
+    try {
+      const src = 'setInterval(function(){ postMessage(1) }, 1000)';
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      w.onmessage = function () { tick(); };
+    } catch (e) { setInterval(tick, 1000); }
+  })();
+
+  // ── P10 版本檢查 ───────────────────────────────────
+  (function verCheck() {
+    try { const last = store.get('lastVer', ''); if (last !== VERSION) { store.set('lastVer', VERSION); log('P10 版本 ' + (last || '?') + ' → ' + VERSION); } } catch (e) {}
+  })();
+
+  // ── W10 有新版提示（比對 GitHub raw 的 @version）─────
+  // Y22：頁面 CSP 為 connect-src 'self' wss: ws:，直接用 fetch 會被擋並在 console 噴紅字。
+  //      改用 GM_xmlhttpRequest（Tampermonkey 不受頁面 CSP 限制）；沒有 GM API 就靜默跳過。
+  (function checkLatest() {
+    try {
+      const url = 'https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js';
+      const onText = t => {
+        const m = String(t || '').match(/\/\/ @version\s+([\d.]+)/);
+        if (m && m[1] && m[1] !== VERSION) { log('W10 有新版: v' + m[1] + '（目前 v' + VERSION + '）'); notify('Claim Your Country', '有新版 v' + m[1]); }
+      };
+      if (typeof GM_xmlhttpRequest === 'function') {
+        GM_xmlhttpRequest({ method: 'GET', url, onload: r => onText(r.responseText), onerror: () => {} });
+      }
+    } catch (e) {}
+  })();
+
+  renderHist();
+  renderHold();
+  renderRate();
+  log('v7 載入');
+})();
