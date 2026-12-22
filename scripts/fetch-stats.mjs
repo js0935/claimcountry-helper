@@ -12,7 +12,14 @@ const REPO = 'js0935/claimcountry-helper';
 const TOKEN = process.env.GITHUB_TOKEN || '';
 
 async function getJson(url, headers) {
-  const r = await fetch(url, { headers: headers || {} });
+  const r = await fetch(url, {
+    redirect: 'follow',
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+      'Accept': 'application/json,text/plain,*/*',
+      ...(headers || {}),
+    },
+  });
   if (!r.ok) throw new Error(url + ' → ' + r.status);
   return r.json();
 }
