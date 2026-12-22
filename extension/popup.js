@@ -17,9 +17,10 @@ chrome.storage.local.get(['ccStatus'], o => {
   }
   const el = document.getElementById('status');
   el.style.display = 'block';
-  el.innerHTML = '<div>狀態：<b>' + (st.running ? '執行中' : '已停止') + '</b></div>' +
+  el.innerHTML = '<div>狀態：<b>' + (st.running ? '執行中' : '已停止') + '</b>' + (st.myName ? ' · ' + st.myName : '') + '</div>' +
     '<div>小時計數：<b>' + st.hourly + '</b> / 150</div>' +
     '<div>已送 ' + st.sent + ' · 計入 ' + st.accepted + '</div>' +
+    (typeof st.hold === 'number' ? '<div>控制度：<b>' + st.hold + '%</b></div>' : '') +
     '<div class="hint">更新於 ' + Math.round((Date.now() - st.ts) / 1000) + ' 秒前</div>';
   document.getElementById('note').textContent = '遊戲分頁已開啟：點按鈕可切到遊戲網站。';
 });

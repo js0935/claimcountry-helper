@@ -164,6 +164,18 @@ ok('Y18 myName 解析（N8 優先防守）', user.includes('你為網路連線�
 ok('Y19 只按求助 JOIN（不按 SHARE）', user.includes('div.invite.help button.ijoin') && user.includes("closest('.invite.claimed')"));
 ok('Y20 自動回防', user.includes('cc-h-autodefend') && user.includes('Y20 自動回防'));
 ok('Y21 螢幕長亮 Wake Lock', user.includes('cc-h-keepawake') && user.includes('wakeLock.request') && user.includes('acquireWake'));
+ok('Z1 自動呼叫支援', user.includes('cc-h-callhelp') && user.includes('function callHelpTick'));
+ok('Z4 Webhook 事件過濾', user.includes('webhookFilter') && user.includes('kws.some'));
+ok('Z5 成功率折線', user.includes('rateHist') && user.includes('polyline'));
+ok('Z6 目標切換紀錄', user.includes('switchLog'));
+ok('Z9 預設組擴充', user.includes("'只守'") && user.includes("'Frenzy 衝刺'"));
+ok('Z10 外星人倒數', user.includes('外星人模式 · 剩餘'));
+ok('Z11 Turnstile 提示', user.includes('tsWarned') && user.includes("ui.style.borderColor = '#ff7b72'"));
+ok('Z12 上限動態分配', user.includes('Z12：上限動態分配'));
+ok('Z13 歷史 168 小時', user.includes('while (hist.length > 168)'));
+ok('Z8 pageText 2 秒＋DOM 變動失效', user.includes('now - cachedAt > 2000') && user.includes('cachedAt = 0'));
+ok('Z7 dom-test 有 JOIN/SHARE 測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('Z7 只按 help JOIN'));
+ok('Z14 長按切換只守', user.includes('longPressDefend') && user.includes('Z14 長按'));
 ok('Y13 src/ 合併與 cc-helper.user.js 一致', (function () {
   const d = path.join(root, 'src');
   if (!fs.existsSync(d)) return false;

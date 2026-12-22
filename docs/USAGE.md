@@ -1,4 +1,4 @@
-# 使用教學（Claim Your Country 點擊助手 v10.9）
+# 使用教學（Claim Your Country 點擊助手 v11.0）
 
 ## 一、安裝
 
@@ -13,9 +13,24 @@
 3. 遊戲分頁載入後左上角出現面板（`world: MAIN` 注入）
 
 ### 手機
-1. Android 用 **Kiwi Browser**（或 Firefox 手機版）＋ Tampermonkey 擴充
+
+**Android（推薦 Firefox + Tampermonkey）**
+1. 安裝 Firefox for Android → 選單 → 擴充功能 → 安裝 **Tampermonkey**
+2. 開 https://greasyfork.org/zh-TW/scripts/612153 →「安裝腳本」（或貼 raw URL）
+3. 開 `https://claimcountry.world/`（面板自動縮小、可滾動、三頁籤）
+
+**Android（Kiwi Browser／Lemur／Mises，可裝 Chrome 擴充）**
+1. 安裝 Kiwi → 擴充功能 → 安裝 Tampermonkey（或直接載入 `extension/`）
 2. 用「新增腳本」貼上 `cc-helper.user.js` 全文並儲存
-3. 開 `https://claimcountry.world/`（面板自動縮小配合手機畫面）
+
+**Chrome for Android 不行**：Google 不支援手機版 Chrome 安裝擴充功能。
+
+**手機注意事項**
+- **必須保持螢幕長亮**：助手已內建「**保持螢幕長亮（Y21）**」開關（預設開，用 Screen Wake Lock API）；鎖屏或切到別的 App 會釋放，回到遊戲頁會自動重新取得
+- 把瀏覽器加入電池「**不受限制**」（Firefox：設定 → 電池 → 不受限制；Android 設定 → 電池 → 應用程式）
+- 螢幕關掉＝瀏覽器被暫停＝停止點擊（跟桌面關瀏覽器一樣）
+- 手機發熱／耗電較高，可用「排程（Q23）」限制時段
+- 面板：`◱` 縮成 🎯 小圖示、`–` 收起、拖曳標頭可移動、分頁（主頁／工具／日誌）
 
 ## 二、基本操作
 

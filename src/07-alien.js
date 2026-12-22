@@ -49,7 +49,13 @@
     if (S.paused && !S.pauseReason) { S.timer = WT.later(loop, 800); return; }
     if (S.humanRest && S.restUntil && now < S.restUntil) { S.paused = true; S.pauseReason = 'rest'; status(T.rest); S.timer = WT.later(loop, 1000); return; }
     if (S.restUntil && now >= S.restUntil) { S.restUntil = 0; log(T.restDone); }
-    if (turnstile()) { S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat(); S.timer = WT.later(loop, 1500); return; }
+    if (turnstile()) {
+      S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat();
+      // Z11：Turnstile 提示（面板紅框＋通知，一次）
+      if (!S.tsWarned) { S.tsWarned = true; try { ui.style.borderColor = '#ff7b72'; } catch (e) {} notify('Claim Your Country', '需要通過 Turnstile 驗證'); }
+      S.timer = WT.later(loop, 1500); return;
+    }
+    if (S.tsWarned) { S.tsWarned = false; try { ui.style.borderColor = ''; } catch (e) {} }
     if (S.tooFastUntil && now < S.tooFastUntil) { S.paused = true; S.pauseReason = 'fast'; status(T.tooFast + ' ' + Math.ceil((S.tooFastUntil - now) / 1000) + 's'); S.timer = WT.later(loop, 1000); return; }
     S.paused = false; S.pauseReason = '';
     // Q23 時段排程
@@ -158,6 +164,16 @@
       const tierCap = S.myCountries >= 30 ? 4 : S.myCountries >= 20 ? 5 : S.myCountries >= 10 ? 6 : 8;
       effCps = Math.min(effCps, tierCap);
     }
+    // Z12：上限動態分配 — 剩餘配額少 + 本小時剩餘時間多 → 降速免得後面沒事做
+    if (S.guard && S.hourlyCap > 0) {
+      const d = new Date();
+      const minsLeft = 60 - d.getMinutes();
+      const remain = S.hourlyCap - S.hourly.n;
+      if (remain <= 30 && remain >= 0) {
+        const allow = remain / Math.max(1, minsLeft * 60);
+        effCps = Math.min(effCps, Math.max(0.5, allow));
+      }
+    }
     const wait = (1000 / effCps) * (S.antiDetect ? (0.8 + Math.random() * 0.7) : (0.75 + Math.random() * 0.5))
       + (Math.random() < (S.antiDetect ? 0.12 : 0.08) ? 300 + Math.random() * 600 : 0);
     S.timer = WT.later(loop, wait);
@@ -193,7 +209,21 @@
     if (S.running) { S.manualStop = true; stop(); }
     else { S.manualStop = false; start(); }
   }
-  goBtn.onclick = toggle;
+  goBtn.onclick = () => { if (goBtn._lp) return; toggle(); };
+  // Z14：長按「開始」按鈕 → 切換「只守不打目標」（手機沒有 F 鍵也能用）
+  (function longPressDefend() {
+    let t0 = 0;
+    goBtn.addEventListener('pointerdown', () => { t0 = Date.now(); });
+    goBtn.addEventListener('pointerup', () => {
+      if (t0 && Date.now() - t0 >= 600) {
+        S.defendOnly = !S.defendOnly; store.set('defendOnly', S.defendOnly);
+        const el = $('cc-h-defonly'); if (el) el.checked = S.defendOnly;
+        log('Z14 長按 → 只守不打目標 ' + (S.defendOnly ? '開' : '關'));
+        goBtn._lp = true; setTimeout(() => { goBtn._lp = false; }, 400);
+      }
+      t0 = 0;
+    });
+  })();
 
   // N2：重載後自動續跑（若重載前在跑）
   if (store.get('wasRunning', false)) { setTimeout(() => { if (!S.running) start(); }, 3000); }

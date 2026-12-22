@@ -54,6 +54,10 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('Y9 切到工具頁', $('cc-h-gB').style.display !== 'none' && $('cc-h-gA').style.display === 'none');
   $('cc-h-tab1').click();
   ok('Y5 成功率條存在', !!$('cc-h-ratef'));
+  // Z7：自動加入求助只按 div.invite.help 的 JOIN（不按 .invite.claimed 的 SHARE）
+  w.__showInvite(true, true);
+  await waitUntil(() => (w.__joins || []).includes('help'), 6000);
+  ok('Z7 只按 help JOIN（joins=' + JSON.stringify(w.__joins || []) + '）', (w.__joins || []).includes('help') && !(w.__joins || []).includes('share'));
   ok('W8 低調模式 → 面板半透明', (function () { const el = $('cc-h-stealth'); el.checked = true; el.onchange(); const o = $('cc-helper-ui').style.opacity; el.checked = false; el.onchange(); return o === '0.35'; })());
   ok('網站連結 🌐', $('cc-h-site')?.getAttribute('href') === 'https://claimcountry.world/');
 

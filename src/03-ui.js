@@ -58,6 +58,7 @@
     cb('cc-h-defonly', S.defendOnly) + '只守不打目標（Y8）</label>' +
     cb('cc-h-autodefend', S.autoDefend) + '自動回防：自己被攻擊時優先回本國（Y20）</label>' +
     cb('cc-h-keepawake', S.keepAwake) + '保持螢幕長亮（手機用，Y21）</label>' +
+    cb('cc-h-callhelp', S.autoCallHelp) + '自動呼叫支援：本國被攻擊時（Z1）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +
@@ -94,11 +95,14 @@
     [1, 2, 3].forEach(i => { const b = $('cc-h-tab' + i); if (b) b.onclick = () => setTab(i); });
     setTab(store.get('tab', 1) || 1);
   })();
-  // Y5：佔領成功率條
+  // Y5 / Z5：佔領成功率（SVG 折線；資料點存在 rateHist）
   function renderRate() {
-    const f = $('cc-h-ratef'); if (!f) return;
-    const pct = S.engage ? Math.min(100, Math.round(((S.claims || []).length / S.engage) * 100)) : 0;
-    f.style.width = pct + '%';
+    const el = $('cc-h-rate'); if (!el) return;
+    const hs = (S.rateHist || []).slice(-30);
+    if (hs.length < 2) { const f = $('cc-h-ratef'); if (f) f.style.width = (S.engage ? Math.min(100, Math.round(((S.claims || []).length / S.engage) * 100)) : 0) + '%'; return; }
+    const w = 200, h = 8;
+    const pts = hs.map((x, i) => ((i / (hs.length - 1)) * w).toFixed(1) + ',' + (h - (x.v / 100) * (h - 1) - 0.5).toFixed(1)).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polyline fill="none" stroke="#e5a13a" stroke-width="1.2" points="' + pts + '"></polyline></svg>';
   }
   const statusEl = $('cc-h-status'), statEl = $('cc-h-stat'), goBtn = $('cc-h-go'), body = $('cc-h-body'), quotaEl = $('cc-h-quota'), logEl = $('cc-h-log');
   $('cc-h-min').onclick = () => { body.style.display = body.style.display === 'none' ? '' : 'none'; store.set('uiMin', body.style.display === 'none'); };

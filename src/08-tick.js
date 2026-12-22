@@ -35,6 +35,7 @@
         if (hv !== null) {
           const v = hv;
           S.hold = v;
+          store.setSoon('hold', v);
           const last = S.holdHist[S.holdHist.length - 1];
           if (!last || last.v !== v) {
             S.holdHist.push({ t: Date.now(), v });
@@ -43,13 +44,17 @@
             renderHold();
           }
           if (!S.holdSeen) { S.holdSeen = true; S.engage++; store.set('engage', S.engage); }
-        } else { S.holdSeen = false; S.hold = null; }
+        } else { S.holdSeen = false; S.hold = null; store.setSoon('hold', null); }
         if (/你幫助佔領了|You helped claim/.test(pt)) {
           if (!S.claimNotified) {
             S.claimNotified = true;
             S.claims.push({ t: Date.now(), v: S.hold, name: nameOfClaim() });
             while (S.claims.length > 20) S.claims.shift();
             store.set('claims', S.claims);
+            // Z5：成功率歷史
+            S.rateHist.push({ t: Date.now(), v: S.engage ? Math.min(100, Math.round(S.claims.length / S.engage * 100)) : 0 });
+            while (S.rateHist.length > 60) S.rateHist.shift();
+            store.set('rateHist', S.rateHist);
             renderRate();
             log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！');
             // X3：成功後立刻換下一個目標
@@ -116,9 +121,17 @@
       }
     } catch (e) {}
     if (S.running) instBeat();
+    // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）
+    try {
+      const alChip = document.querySelector('button.chip.event.aliens');
+      if (alChip && S.running) {
+        const m = (alChip.textContent || '').match(/剩餘\s*([^，,]+)/) || (alChip.textContent || '').match(/(\d+m\s*\d+s|\d+s)/);
+        if (m) status('外星人模式 · 剩餘 ' + m[1].trim() + (S.alienSent ? ' · 已打 ' + S.alienSent : ''));
+      }
+    } catch (e) {}
     if (location.href !== S.lastHref) { S.lastHref = location.href; log('P16 路由 → ' + location.pathname + location.search); }
     if (tickN % 2 === 0) { try { joinTick(); } catch (e) {} }
-    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} }
+    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} try { callHelpTick(); } catch (e) {} }
     if (tickN % 15 === 0) { try { chatTask(); } catch (e) {} try { allyTask(); } catch (e) {} }
   }
   // O6：DOM 變動（按鈕文字／事件 chip 變化）時提早跑 tick，最多 400ms 一次
@@ -126,6 +139,7 @@
     try {
       let last = 0, timer = 0;
       const mo = new MutationObserver(() => {
+        cachedAt = 0;   // Z8：DOM 變動就讓 pageText 快取失效
         if (!S.running && !S.autoRun) return;
         if (timer) return;
         const wait = Math.max(0, 400 - (Date.now() - last));

@@ -1,3 +1,15 @@
+  // Z1：自己被攻擊時自動按「呼叫支援」（CALL FOR HELP）
+  function callHelpTick() {
+    if (!S.autoCallHelp || !S.running) return;
+    const now = Date.now();
+    if (now - S.callHelpAt < 600000) return;          // 10 分鐘最多一次
+    if (typeof S.hold === 'number' && S.hold >= 100) return;  // 沒被打就不用叫
+    const st = claimState();
+    if (!st.exists || !/防守|守住|Defend|keep it/i.test(st.text)) return;
+    const b = qButtons().find(x => x.offsetParent !== null && /呼叫支援|號召你的國家|CALL FOR HELP|rally your country/i.test((x.textContent || '').trim()));
+    if (b) { S.callHelpAt = now; try { b.click(); log('Z1 呼叫支援 → ' + (S.myName || '本國')); } catch (e) {} }
+  }
+
   // ── U8 自動加入求助（尊重 helpOff）──────────────────
   function joinTick() {
     if (!S.autoJoin) return;
@@ -87,6 +99,12 @@
       pick.click(); await sleep(250); await waitForEl('.claim', 1200);
       closeAttackList();
       log('U6 自動切換 → ' + nmOf(pick));
+      // Z6：記錄目標切換
+      try {
+        S.switchLog.push({ t: Date.now(), name: nmOf(pick), why: 'U6' });
+        while (S.switchLog.length > 30) S.switchLog.shift();
+        store.set('switchLog', S.switchLog);
+      } catch (e) {}
     } catch (e) { log('N3 切換失敗 → 回我的國家'); openMyCountry(); }
     finally { switching = false; }
   }

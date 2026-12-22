@@ -37,6 +37,13 @@
       <div class="lrow"><span class="nm">日本</span> 正在被攻擊（控制度55%）<span class="hotnum">3</span></div>
     </div>
   </div>
+  <!-- Z7：求助邀請（JOIN）與佔領成功分享（SHARE）各一個 button.ijoin -->
+  <div class="invite help" id="inviteHelp" style="display:none">
+    <button class="ijoin" id="helpJoin">JOIN</button>
+  </div>
+  <div class="invite claimed" id="inviteClaimed" style="display:none">
+    <button class="ijoin" id="shareBtn">SHARE</button>
+  </div>
   <div id="frenzy"></div>
 
   <div class="alien-ov" id="ov">
@@ -95,6 +102,14 @@
     };
     document.getElementById('frenzy').textContent = '';
     window.__setFrenzy = on => { document.getElementById('frenzy').textContent = on ? '⚡ 狂熱進行中：佔領1.5倍，無保護，佔領之間無需等待' : ''; };
+    // Z7：求助 JOIN / 分享 SHARE 的點擊記錄
+    window.__joins = [];
+    document.getElementById('helpJoin').onclick = () => { window.__joins.push('help'); add('help JOIN clicked'); };
+    document.getElementById('shareBtn').onclick = () => { window.__joins.push('share'); add('share SHARE clicked'); };
+    window.__showInvite = (help, claimed) => {
+      document.getElementById('inviteHelp').style.display = help ? 'block' : 'none';
+      document.getElementById('inviteClaimed').style.display = claimed ? 'block' : 'none';
+    };
   </script>
 </body>
 </html>

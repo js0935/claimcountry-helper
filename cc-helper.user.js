@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      10.9
+// @version      11.0
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -86,6 +86,9 @@
     voteSmart: store.get('voteSmart', false), smartDefend: store.get('smartDefend', true),
     adaptiveDefend: store.get('adaptiveDefend', false), defendOnly: store.get('defendOnly', false),
     autoDefend: store.get('autoDefend', true), keepAwake: store.get('keepAwake', true),
+    autoCallHelp: store.get('autoCallHelp', true), callHelpAt: 0, tsWarned: false,
+    webhookFilter: store.get('webhookFilter', ''), rateHist: store.get('rateHist', []) || [],
+    switchLog: store.get('switchLog', []) || [],
     frenzyHist: store.get('frenzyHist', []) || [], preset: store.get('preset', '預設'),
     hold: null, claimNotified: false, holdSrc: '',
     hourlyCap: store.get('hourlyCap', 150), dailyCap: store.get('dailyCap', 500),
@@ -93,7 +96,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '10.9';
+  const VERSION = '11.0';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -133,7 +136,7 @@
   function saveLog() { try { store.setSoon('log', S.log.slice(-60)); } catch (e) {} }
   let switching = false;
   let cachedText = '', cachedAt = 0;
-  function pageText() { const now = Date.now(); if (now - cachedAt > 1200) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
+  function pageText() { const now = Date.now(); if (now - cachedAt > 2000) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
 
   // O5：按鈕清單快取 500ms（避免每秒多次全頁掃描）
   let _btnCache = null, _btnAt = 0;
@@ -210,10 +213,12 @@
     try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
     try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
-    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：支援 Telegram 格式）
+    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：支援 Telegram 格式；Z4：可設關鍵字過濾）
     if (S.webhook) {
-      const urls = String(S.webhook).split(/[\s,;]+/).filter(u => /^https?:\/\//i.test(u));
       const text = '[' + title + '] ' + (body || '');
+      const kws = String(S.webhookFilter || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+      if (kws.length && !kws.some(k => text.indexOf(k) >= 0)) return;
+      const urls = String(S.webhook).split(/[\s,;]+/).filter(u => /^https?:\/\//i.test(u));
       for (const u of urls) {
         try {
           if (/api\.telegram\.org/i.test(u)) {
@@ -385,6 +390,7 @@
     cb('cc-h-defonly', S.defendOnly) + '只守不打目標（Y8）</label>' +
     cb('cc-h-autodefend', S.autoDefend) + '自動回防：自己被攻擊時優先回本國（Y20）</label>' +
     cb('cc-h-keepawake', S.keepAwake) + '保持螢幕長亮（手機用，Y21）</label>' +
+    cb('cc-h-callhelp', S.autoCallHelp) + '自動呼叫支援：本國被攻擊時（Z1）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +
@@ -421,11 +427,14 @@
     [1, 2, 3].forEach(i => { const b = $('cc-h-tab' + i); if (b) b.onclick = () => setTab(i); });
     setTab(store.get('tab', 1) || 1);
   })();
-  // Y5：佔領成功率條
+  // Y5 / Z5：佔領成功率（SVG 折線；資料點存在 rateHist）
   function renderRate() {
-    const f = $('cc-h-ratef'); if (!f) return;
-    const pct = S.engage ? Math.min(100, Math.round(((S.claims || []).length / S.engage) * 100)) : 0;
-    f.style.width = pct + '%';
+    const el = $('cc-h-rate'); if (!el) return;
+    const hs = (S.rateHist || []).slice(-30);
+    if (hs.length < 2) { const f = $('cc-h-ratef'); if (f) f.style.width = (S.engage ? Math.min(100, Math.round(((S.claims || []).length / S.engage) * 100)) : 0) + '%'; return; }
+    const w = 200, h = 8;
+    const pts = hs.map((x, i) => ((i / (hs.length - 1)) * w).toFixed(1) + ',' + (h - (x.v / 100) * (h - 1) - 0.5).toFixed(1)).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polyline fill="none" stroke="#e5a13a" stroke-width="1.2" points="' + pts + '"></polyline></svg>';
   }
   const statusEl = $('cc-h-status'), statEl = $('cc-h-stat'), goBtn = $('cc-h-go'), body = $('cc-h-body'), quotaEl = $('cc-h-quota'), logEl = $('cc-h-log');
   $('cc-h-min').onclick = () => { body.style.display = body.style.display === 'none' ? '' : 'none'; store.set('uiMin', body.style.display === 'none'); };
@@ -516,6 +525,7 @@
   bindToggle('cc-h-defonly', 'defendOnly');
   bindToggle('cc-h-autodefend', 'autoDefend');
   bindToggle('cc-h-keepawake', 'keepAwake');
+  bindToggle('cc-h-callhelp', 'autoCallHelp');
   $('cc-h-keepawake').onchange = () => {
     S.keepAwake = $('cc-h-keepawake').checked; store.set('keepAwake', S.keepAwake);
     if (S.keepAwake && S.running) acquireWake(); else releaseWake();
@@ -527,7 +537,7 @@
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, autoDefend: S.autoDefend, keepAwake: S.keepAwake, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, autoDefend: S.autoDefend, keepAwake: S.keepAwake, autoCallHelp: S.autoCallHelp, webhookFilter: S.webhookFilter, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -542,7 +552,7 @@
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
-      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
         if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
       }
       if (raw.stats) {
@@ -655,7 +665,10 @@
     try { s = prompt('Webhook URL（可多個，逗號分隔；Discord 直接貼，Telegram 貼含 chat_id 的 sendMessage URL）', S.webhook || ''); } catch (e) {}
     if (s === null) return;
     S.webhook = s.trim(); store.set('webhook', S.webhook);
-    log(S.webhook ? 'Q18 Webhook 已設定' : 'Q18 Webhook 已關閉');
+    let f = null;
+    try { f = prompt('（Z4）只推含這些關鍵字的事件（逗號分隔，留空=全部）', S.webhookFilter || ''); } catch (e) {}
+    if (f !== null) { S.webhookFilter = f.trim(); store.set('webhookFilter', S.webhookFilter); }
+    log(S.webhook ? 'Q18 Webhook 已設定' + (S.webhookFilter ? '（過濾：' + S.webhookFilter + '）' : '') : 'Q18 Webhook 已關閉');
   }
   $('cc-h-hook').onclick = editWebhook;
 
@@ -692,6 +705,13 @@
       const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
       lines.push('');
       lines.push('外星人入侵 ' + ah.length + ' 次，平均間隔 ' + Math.round(avg / 60000) + ' 分，下次約 ' + new Date(ah[ah.length - 1] + avg).toLocaleTimeString());
+    }
+    // Z6 目標切換紀錄（最近 5 筆）
+    const sw = S.switchLog || [];
+    if (sw.length) {
+      lines.push('');
+      lines.push('最近目標切換：');
+      for (const s of sw.slice(-5)) lines.push('  ' + new Date(s.t).toLocaleTimeString() + '  ' + (s.name || '?') + '  ' + (s.why || ''));
     }
     // X5/X10 佔領紀錄與成功率
     const cs = S.claims || [];
@@ -741,17 +761,19 @@
 
   // ── Y10 設定預設組（預設 → 保守 → 激進）─────────────
   const PRESETS = {
-    '預設': { cps: 4, humanRest: true, antiDetect: true, guard: true, autoRun: false, alienPause: false },
-    '保守': { cps: 2, humanRest: true, antiDetect: true, guard: true, autoRun: true, alienPause: true },
-    '激進': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false }
+    '預設': { cps: 4, humanRest: true, antiDetect: true, guard: true, autoRun: false, alienPause: false, defendOnly: false },
+    '保守': { cps: 2, humanRest: true, antiDetect: true, guard: true, autoRun: true, alienPause: true, defendOnly: false },
+    '激進': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false, defendOnly: false },
+    '只守': { cps: 4, humanRest: true, antiDetect: true, guard: true, autoRun: true, alienPause: true, defendOnly: true },
+    'Frenzy 衝刺': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false, defendOnly: false }
   };
-  const PRESET_ORDER = ['預設', '保守', '激進'];
+  const PRESET_ORDER = ['預設', '保守', '激進', '只守', 'Frenzy 衝刺'];
   function applyPreset(name) {
     const p = PRESETS[name]; if (!p) return;
     for (const k in p) { S[k] = p[k]; store.set(k, p[k]); }
     S.preset = name; store.set('preset', name);
     $('cc-h-cps').value = S.cps; $('cc-h-cpsv').textContent = S.cps;
-    const map = { 'cc-h-rest': 'humanRest', 'cc-h-anti': 'antiDetect', 'cc-h-guard': 'guard', 'cc-h-autorun': 'autoRun', 'cc-h-alienpause': 'alienPause' };
+    const map = { 'cc-h-rest': 'humanRest', 'cc-h-anti': 'antiDetect', 'cc-h-guard': 'guard', 'cc-h-autorun': 'autoRun', 'cc-h-alienpause': 'alienPause', 'cc-h-defonly': 'defendOnly' };
     for (const id in map) { const el = $(id); if (el) el.checked = !!S[map[id]]; }
     $('cc-h-preset').textContent = name;
     log('Y10 套用預設：' + name + '（cps ' + S.cps + '）');
@@ -785,7 +807,7 @@
       let e = hist.find(x => x.h === key);
       if (!e) { e = { h: key, n: 0 }; hist.push(e); }
       e.n += n;
-      while (hist.length > 48) hist.shift();
+      while (hist.length > 168) hist.shift();
       store.setSoon('hist', hist);
       renderHist();
     } catch (e) {}
@@ -883,6 +905,18 @@
     return { exists: true, btn: b, locked, notTarget, protected: prot, text, waitMs };
   }
 
+  // Z1：自己被攻擊時自動按「呼叫支援」（CALL FOR HELP）
+  function callHelpTick() {
+    if (!S.autoCallHelp || !S.running) return;
+    const now = Date.now();
+    if (now - S.callHelpAt < 600000) return;          // 10 分鐘最多一次
+    if (typeof S.hold === 'number' && S.hold >= 100) return;  // 沒被打就不用叫
+    const st = claimState();
+    if (!st.exists || !/防守|守住|Defend|keep it/i.test(st.text)) return;
+    const b = qButtons().find(x => x.offsetParent !== null && /呼叫支援|號召你的國家|CALL FOR HELP|rally your country/i.test((x.textContent || '').trim()));
+    if (b) { S.callHelpAt = now; try { b.click(); log('Z1 呼叫支援 → ' + (S.myName || '本國')); } catch (e) {} }
+  }
+
   // ── U8 自動加入求助（尊重 helpOff）──────────────────
   function joinTick() {
     if (!S.autoJoin) return;
@@ -972,6 +1006,12 @@
       pick.click(); await sleep(250); await waitForEl('.claim', 1200);
       closeAttackList();
       log('U6 自動切換 → ' + nmOf(pick));
+      // Z6：記錄目標切換
+      try {
+        S.switchLog.push({ t: Date.now(), name: nmOf(pick), why: 'U6' });
+        while (S.switchLog.length > 30) S.switchLog.shift();
+        store.set('switchLog', S.switchLog);
+      } catch (e) {}
     } catch (e) { log('N3 切換失敗 → 回我的國家'); openMyCountry(); }
     finally { switching = false; }
   }
@@ -1182,7 +1222,13 @@
     if (S.paused && !S.pauseReason) { S.timer = WT.later(loop, 800); return; }
     if (S.humanRest && S.restUntil && now < S.restUntil) { S.paused = true; S.pauseReason = 'rest'; status(T.rest); S.timer = WT.later(loop, 1000); return; }
     if (S.restUntil && now >= S.restUntil) { S.restUntil = 0; log(T.restDone); }
-    if (turnstile()) { S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat(); S.timer = WT.later(loop, 1500); return; }
+    if (turnstile()) {
+      S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat();
+      // Z11：Turnstile 提示（面板紅框＋通知，一次）
+      if (!S.tsWarned) { S.tsWarned = true; try { ui.style.borderColor = '#ff7b72'; } catch (e) {} notify('Claim Your Country', '需要通過 Turnstile 驗證'); }
+      S.timer = WT.later(loop, 1500); return;
+    }
+    if (S.tsWarned) { S.tsWarned = false; try { ui.style.borderColor = ''; } catch (e) {} }
     if (S.tooFastUntil && now < S.tooFastUntil) { S.paused = true; S.pauseReason = 'fast'; status(T.tooFast + ' ' + Math.ceil((S.tooFastUntil - now) / 1000) + 's'); S.timer = WT.later(loop, 1000); return; }
     S.paused = false; S.pauseReason = '';
     // Q23 時段排程
@@ -1291,6 +1337,16 @@
       const tierCap = S.myCountries >= 30 ? 4 : S.myCountries >= 20 ? 5 : S.myCountries >= 10 ? 6 : 8;
       effCps = Math.min(effCps, tierCap);
     }
+    // Z12：上限動態分配 — 剩餘配額少 + 本小時剩餘時間多 → 降速免得後面沒事做
+    if (S.guard && S.hourlyCap > 0) {
+      const d = new Date();
+      const minsLeft = 60 - d.getMinutes();
+      const remain = S.hourlyCap - S.hourly.n;
+      if (remain <= 30 && remain >= 0) {
+        const allow = remain / Math.max(1, minsLeft * 60);
+        effCps = Math.min(effCps, Math.max(0.5, allow));
+      }
+    }
     const wait = (1000 / effCps) * (S.antiDetect ? (0.8 + Math.random() * 0.7) : (0.75 + Math.random() * 0.5))
       + (Math.random() < (S.antiDetect ? 0.12 : 0.08) ? 300 + Math.random() * 600 : 0);
     S.timer = WT.later(loop, wait);
@@ -1326,7 +1382,21 @@
     if (S.running) { S.manualStop = true; stop(); }
     else { S.manualStop = false; start(); }
   }
-  goBtn.onclick = toggle;
+  goBtn.onclick = () => { if (goBtn._lp) return; toggle(); };
+  // Z14：長按「開始」按鈕 → 切換「只守不打目標」（手機沒有 F 鍵也能用）
+  (function longPressDefend() {
+    let t0 = 0;
+    goBtn.addEventListener('pointerdown', () => { t0 = Date.now(); });
+    goBtn.addEventListener('pointerup', () => {
+      if (t0 && Date.now() - t0 >= 600) {
+        S.defendOnly = !S.defendOnly; store.set('defendOnly', S.defendOnly);
+        const el = $('cc-h-defonly'); if (el) el.checked = S.defendOnly;
+        log('Z14 長按 → 只守不打目標 ' + (S.defendOnly ? '開' : '關'));
+        goBtn._lp = true; setTimeout(() => { goBtn._lp = false; }, 400);
+      }
+      t0 = 0;
+    });
+  })();
 
   // N2：重載後自動續跑（若重載前在跑）
   if (store.get('wasRunning', false)) { setTimeout(() => { if (!S.running) start(); }, 3000); }
@@ -1386,6 +1456,7 @@
         if (hv !== null) {
           const v = hv;
           S.hold = v;
+          store.setSoon('hold', v);
           const last = S.holdHist[S.holdHist.length - 1];
           if (!last || last.v !== v) {
             S.holdHist.push({ t: Date.now(), v });
@@ -1394,13 +1465,17 @@
             renderHold();
           }
           if (!S.holdSeen) { S.holdSeen = true; S.engage++; store.set('engage', S.engage); }
-        } else { S.holdSeen = false; S.hold = null; }
+        } else { S.holdSeen = false; S.hold = null; store.setSoon('hold', null); }
         if (/你幫助佔領了|You helped claim/.test(pt)) {
           if (!S.claimNotified) {
             S.claimNotified = true;
             S.claims.push({ t: Date.now(), v: S.hold, name: nameOfClaim() });
             while (S.claims.length > 20) S.claims.shift();
             store.set('claims', S.claims);
+            // Z5：成功率歷史
+            S.rateHist.push({ t: Date.now(), v: S.engage ? Math.min(100, Math.round(S.claims.length / S.engage * 100)) : 0 });
+            while (S.rateHist.length > 60) S.rateHist.shift();
+            store.set('rateHist', S.rateHist);
             renderRate();
             log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！');
             // X3：成功後立刻換下一個目標
@@ -1467,9 +1542,17 @@
       }
     } catch (e) {}
     if (S.running) instBeat();
+    // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）
+    try {
+      const alChip = document.querySelector('button.chip.event.aliens');
+      if (alChip && S.running) {
+        const m = (alChip.textContent || '').match(/剩餘\s*([^，,]+)/) || (alChip.textContent || '').match(/(\d+m\s*\d+s|\d+s)/);
+        if (m) status('外星人模式 · 剩餘 ' + m[1].trim() + (S.alienSent ? ' · 已打 ' + S.alienSent : ''));
+      }
+    } catch (e) {}
     if (location.href !== S.lastHref) { S.lastHref = location.href; log('P16 路由 → ' + location.pathname + location.search); }
     if (tickN % 2 === 0) { try { joinTick(); } catch (e) {} }
-    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} }
+    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} try { callHelpTick(); } catch (e) {} }
     if (tickN % 15 === 0) { try { chatTask(); } catch (e) {} try { allyTask(); } catch (e) {} }
   }
   // O6：DOM 變動（按鈕文字／事件 chip 變化）時提早跑 tick，最多 400ms 一次
@@ -1477,6 +1560,7 @@
     try {
       let last = 0, timer = 0;
       const mo = new MutationObserver(() => {
+        cachedAt = 0;   // Z8：DOM 變動就讓 pageText 快取失效
         if (!S.running && !S.autoRun) return;
         if (timer) return;
         const wait = Math.max(0, 400 - (Date.now() - last));

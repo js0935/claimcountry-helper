@@ -19,6 +19,7 @@
   bindToggle('cc-h-defonly', 'defendOnly');
   bindToggle('cc-h-autodefend', 'autoDefend');
   bindToggle('cc-h-keepawake', 'keepAwake');
+  bindToggle('cc-h-callhelp', 'autoCallHelp');
   $('cc-h-keepawake').onchange = () => {
     S.keepAwake = $('cc-h-keepawake').checked; store.set('keepAwake', S.keepAwake);
     if (S.keepAwake && S.running) acquireWake(); else releaseWake();
@@ -30,7 +31,7 @@
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, autoDefend: S.autoDefend, keepAwake: S.keepAwake, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, autoDefend: S.autoDefend, keepAwake: S.keepAwake, autoCallHelp: S.autoCallHelp, webhookFilter: S.webhookFilter, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -45,7 +46,7 @@
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
-      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
         if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
       }
       if (raw.stats) {
@@ -158,7 +159,10 @@
     try { s = prompt('Webhook URL（可多個，逗號分隔；Discord 直接貼，Telegram 貼含 chat_id 的 sendMessage URL）', S.webhook || ''); } catch (e) {}
     if (s === null) return;
     S.webhook = s.trim(); store.set('webhook', S.webhook);
-    log(S.webhook ? 'Q18 Webhook 已設定' : 'Q18 Webhook 已關閉');
+    let f = null;
+    try { f = prompt('（Z4）只推含這些關鍵字的事件（逗號分隔，留空=全部）', S.webhookFilter || ''); } catch (e) {}
+    if (f !== null) { S.webhookFilter = f.trim(); store.set('webhookFilter', S.webhookFilter); }
+    log(S.webhook ? 'Q18 Webhook 已設定' + (S.webhookFilter ? '（過濾：' + S.webhookFilter + '）' : '') : 'Q18 Webhook 已關閉');
   }
   $('cc-h-hook').onclick = editWebhook;
 
@@ -195,6 +199,13 @@
       const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
       lines.push('');
       lines.push('外星人入侵 ' + ah.length + ' 次，平均間隔 ' + Math.round(avg / 60000) + ' 分，下次約 ' + new Date(ah[ah.length - 1] + avg).toLocaleTimeString());
+    }
+    // Z6 目標切換紀錄（最近 5 筆）
+    const sw = S.switchLog || [];
+    if (sw.length) {
+      lines.push('');
+      lines.push('最近目標切換：');
+      for (const s of sw.slice(-5)) lines.push('  ' + new Date(s.t).toLocaleTimeString() + '  ' + (s.name || '?') + '  ' + (s.why || ''));
     }
     // X5/X10 佔領紀錄與成功率
     const cs = S.claims || [];
@@ -244,17 +255,19 @@
 
   // ── Y10 設定預設組（預設 → 保守 → 激進）─────────────
   const PRESETS = {
-    '預設': { cps: 4, humanRest: true, antiDetect: true, guard: true, autoRun: false, alienPause: false },
-    '保守': { cps: 2, humanRest: true, antiDetect: true, guard: true, autoRun: true, alienPause: true },
-    '激進': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false }
+    '預設': { cps: 4, humanRest: true, antiDetect: true, guard: true, autoRun: false, alienPause: false, defendOnly: false },
+    '保守': { cps: 2, humanRest: true, antiDetect: true, guard: true, autoRun: true, alienPause: true, defendOnly: false },
+    '激進': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false, defendOnly: false },
+    '只守': { cps: 4, humanRest: true, antiDetect: true, guard: true, autoRun: true, alienPause: true, defendOnly: true },
+    'Frenzy 衝刺': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false, defendOnly: false }
   };
-  const PRESET_ORDER = ['預設', '保守', '激進'];
+  const PRESET_ORDER = ['預設', '保守', '激進', '只守', 'Frenzy 衝刺'];
   function applyPreset(name) {
     const p = PRESETS[name]; if (!p) return;
     for (const k in p) { S[k] = p[k]; store.set(k, p[k]); }
     S.preset = name; store.set('preset', name);
     $('cc-h-cps').value = S.cps; $('cc-h-cpsv').textContent = S.cps;
-    const map = { 'cc-h-rest': 'humanRest', 'cc-h-anti': 'antiDetect', 'cc-h-guard': 'guard', 'cc-h-autorun': 'autoRun', 'cc-h-alienpause': 'alienPause' };
+    const map = { 'cc-h-rest': 'humanRest', 'cc-h-anti': 'antiDetect', 'cc-h-guard': 'guard', 'cc-h-autorun': 'autoRun', 'cc-h-alienpause': 'alienPause', 'cc-h-defonly': 'defendOnly' };
     for (const id in map) { const el = $(id); if (el) el.checked = !!S[map[id]]; }
     $('cc-h-preset').textContent = name;
     log('Y10 套用預設：' + name + '（cps ' + S.cps + '）');
@@ -288,7 +301,7 @@
       let e = hist.find(x => x.h === key);
       if (!e) { e = { h: key, n: 0 }; hist.push(e); }
       e.n += n;
-      while (hist.length > 48) hist.shift();
+      while (hist.length > 168) hist.shift();
       store.setSoon('hist', hist);
       renderHist();
     } catch (e) {}

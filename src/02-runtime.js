@@ -35,7 +35,7 @@
   function saveLog() { try { store.setSoon('log', S.log.slice(-60)); } catch (e) {} }
   let switching = false;
   let cachedText = '', cachedAt = 0;
-  function pageText() { const now = Date.now(); if (now - cachedAt > 1200) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
+  function pageText() { const now = Date.now(); if (now - cachedAt > 2000) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
 
   // O5：按鈕清單快取 500ms（避免每秒多次全頁掃描）
   let _btnCache = null, _btnAt = 0;
@@ -112,10 +112,12 @@
     try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
     try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
-    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：支援 Telegram 格式）
+    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：支援 Telegram 格式；Z4：可設關鍵字過濾）
     if (S.webhook) {
-      const urls = String(S.webhook).split(/[\s,;]+/).filter(u => /^https?:\/\//i.test(u));
       const text = '[' + title + '] ' + (body || '');
+      const kws = String(S.webhookFilter || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+      if (kws.length && !kws.some(k => text.indexOf(k) >= 0)) return;
+      const urls = String(S.webhook).split(/[\s,;]+/).filter(u => /^https?:\/\//i.test(u));
       for (const u of urls) {
         try {
           if (/api\.telegram\.org/i.test(u)) {
