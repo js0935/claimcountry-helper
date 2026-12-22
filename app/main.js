@@ -29,6 +29,8 @@ let autoStart = false;
 let trayHintShown = false;
 let trayMenu = null;
 let trayIconState = '';
+let widgetWin = null;
+let widgetOn = false;
 let status = { run: false, n: 0, acc: 0, hold: null, me: '', ts: 0, tsWarn: false };
 let autoUpdater = null;
 try { autoUpdater = require('electron-updater').autoUpdater; } catch (e) { autoUpdater = null; }
@@ -55,6 +57,7 @@ const L = (() => {
 const STR = {
   zh: {
     file: '檔案', reload: '重新載入', reloadHard: '強制重新載入', hideTray: '縮小到系統匣', quit: '結束',
+    toggleRun: '開始／停止（F4）', toggleDefend: '只守切換（F8）', widget: '小工具視窗',
     settings: '設定', autoStart: '開機自動啟動', keepAwake: '保持螢幕長亮（防休眠）', zoomIn: '放大', zoomOut: '縮小', zoomReset: '重設縮放',
     copyUrl: '複製說明頁網址',
     help: '說明', checkUpdate: '檢查更新…', openRepo: '開啟專案網頁', about: '關於', aboutTitle: '關於',
@@ -68,6 +71,7 @@ const STR = {
   },
   en: {
     file: 'File', reload: 'Reload', reloadHard: 'Force reload', hideTray: 'Minimize to tray', quit: 'Quit',
+    toggleRun: 'Start / Stop (F4)', toggleDefend: 'Toggle defend-only (F8)', widget: 'Mini widget',
     settings: 'Settings', autoStart: 'Start with Windows', keepAwake: 'Keep screen awake', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomReset: 'Reset zoom',
     copyUrl: 'Copy download page URL',
     help: 'Help', checkUpdate: 'Check for updates…', openRepo: 'Open project page', about: 'About', aboutTitle: 'About',
@@ -81,6 +85,7 @@ const STR = {
   },
   ja: {
     file: 'ファイル', reload: '再読み込み', reloadHard: '強制再読み込み', hideTray: 'トレイに最小化', quit: '終了',
+    toggleRun: '開始／停止 (F4)', toggleDefend: '防御のみ切替 (F8)', widget: 'ミニウィジェット',
     settings: '設定', autoStart: 'Windows 起動時に開始', keepAwake: '画面を常時点灯', zoomIn: '拡大', zoomOut: '縮小', zoomReset: 'ズームをリセット',
     copyUrl: 'ダウンロードページの URL をコピー',
     help: 'ヘルプ', checkUpdate: '更新を確認…', openRepo: 'プロジェクトページを開く', about: 'このアプリについて', aboutTitle: 'このアプリについて',
@@ -94,6 +99,7 @@ const STR = {
   },
   ko: {
     file: '파일', reload: '새로고침', reloadHard: '강제 새로고침', hideTray: '트레이로 최소화', quit: '종료',
+    toggleRun: '시작／정지 (F4)', toggleDefend: '방어만 전환 (F8)', widget: '미니 위젯',
     settings: '설정', autoStart: 'Windows 시작 시 실행', keepAwake: '화면 항상 켜기', zoomIn: '확대', zoomOut: '축소', zoomReset: '배율 초기화',
     copyUrl: '다운로드 페이지 URL 복사',
     help: '도움말', checkUpdate: '업데이트 확인…', openRepo: '프로젝트 페이지 열기', about: '정보', aboutTitle: '정보',
@@ -174,9 +180,12 @@ function offlinePage(code, desc) {
 
 // ── 視窗 ────────────────────────────────────────────────
 function createWindow() {
+  const saved = loadBounds();
   win = new BrowserWindow({
-    width: 1180,
-    height: 860,
+    width: (saved && saved.width) || 1180,
+    height: (saved && saved.height) || 860,
+    x: saved ? saved.x : undefined,
+    y: saved ? saved.y : undefined,
     minWidth: 380,
     minHeight: 480,
     title: 'Claim Country Helper v' + APP_VER,
@@ -209,9 +218,12 @@ function createWindow() {
     win.loadURL(offlinePage(code, desc)).catch(() => {});
   });
 
+  win.on('resize', saveBounds);
+  win.on('move', saveBounds);
   win.on('close', e => {
     if (quitting) return;
     e.preventDefault();
+    saveBounds();
     win.hide();
     if (!trayHintShown) {
       trayHintShown = true;
@@ -296,6 +308,7 @@ function buildMenu() {
       label: t('settings'),
       submenu: [
         { label: t('autoStart'), type: 'checkbox', checked: autoStart, click: m => { autoStart = m.checked; applyAutoStart(); } },
+        { label: t('widget'), type: 'checkbox', checked: widgetOn, click: () => toggleWidget() },
         { label: t('keepAwake'), type: 'checkbox', checked: keepAwake, click: m => { keepAwake = m.checked; applyPower(); } },
         { type: 'separator' },
         { label: t('zoomIn'), accelerator: 'CmdOrCtrl+=', click: () => zoomBy(0.5) },
@@ -366,8 +379,11 @@ function buildTray() {
     { label: t('statusLabel') + '：—', enabled: false },
     { type: 'separator' },
     { label: t('show'), click: () => showWin() },
+    { label: t('toggleRun'), click: () => toggleRun() },
+    { label: t('toggleDefend'), click: () => toggleDefend() },
     { label: t('reload'), click: () => win && win.reload() },
     { type: 'separator' },
+    { label: t('widget'), type: 'checkbox', checked: widgetOn, click: () => toggleWidget() },
     { label: t('autoStart'), type: 'checkbox', checked: autoStart, click: m => { autoStart = m.checked; applyAutoStart(); } },
     { label: t('keepAwake'), type: 'checkbox', checked: keepAwake, click: m => { keepAwake = m.checked; applyPower(); } },
     { type: 'separator' },
@@ -397,6 +413,7 @@ async function pollStatus() {
       const s = JSON.parse(raw);
       status = { ...s, hold: typeof s.hold === 'number' ? s.hold : null, ts: Date.now() };
       updateTray();
+      updateWidget();
     }
   } catch (e) {}
 }
@@ -406,16 +423,84 @@ function registerShortcuts() {
   try {
     globalShortcut.unregisterAll();
     // F4：開始／停止（等同按面板上的開始按鈕）
-    const ok1 = globalShortcut.register('F4', () => {
-      evalInPage('(()=>{const b=document.getElementById("cc-h-go"); if(b){b.click(); return "ok"} return "no"})()').then(r => log('快捷鍵 F4 →', r));
-      setTimeout(pollStatus, 800);
-    });
+    const ok1 = globalShortcut.register('F4', () => toggleRun());
     // F8：切換「只守不打目標」
-    const ok2 = globalShortcut.register('F8', () => {
-      evalInPage('(()=>{const c=document.getElementById("cc-h-defonly"); if(c){c.click(); return "ok"} return "no"})()').then(r => log('快捷鍵 F8 →', r));
-    });
+    const ok2 = globalShortcut.register('F8', () => toggleDefend());
     log('全域快捷鍵 F4=' + ok1 + ' F8=' + ok2);
   } catch (e) { log('註冊快捷鍵失敗', e.message); }
+}
+
+// ── AB1 開始／停止／只守（系統匣與全域快捷鍵共用）────────
+function toggleRun() {
+  evalInPage('(()=>{const b=document.getElementById("cc-h-go"); if(b){b.click(); return "ok"} return "no"})()').then(r => log('開始/停止 →', r));
+  setTimeout(pollStatus, 800);
+}
+function toggleDefend() {
+  evalInPage('(()=>{const c=document.getElementById("cc-h-defonly"); if(c){c.click(); return "ok"} return "no"})()').then(r => log('只守切換 →', r));
+}
+
+// ── AB2 小工具視窗（常駐顯示狀態）───────────────────────
+const WIDGET_HTML = '<!doctype html><meta charset="utf-8">' +
+  '<style>html,body{margin:0;height:100%;background:rgba(14,16,22,.92);color:#e8e8e8;font:12px/1.4 system-ui,"Microsoft JhengHei",sans-serif;overflow:hidden}' +
+  '#w{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;box-sizing:border-box;white-space:pre-line}' +
+  'body{-webkit-app-region:drag}</style>' +
+  '<div id="w">Claim Country Helper</div>';
+
+function widgetText() {
+  const s = status;
+  const line1 = (s.run ? '▶ ' + t('statusRunning') : '■ ' + t('statusStopped')) + (s.me ? ' · ' + s.me : '');
+  const line2 = '小時 ' + s.n + '/150' + (typeof s.hold === 'number' ? ' · 控制度 ' + s.hold + '%' : '');
+  return line1 + '\n' + line2;
+}
+
+function updateWidget() {
+  if (!widgetWin || widgetWin.isDestroyed()) return;
+  const js = 'document.getElementById("w").textContent=' + JSON.stringify(widgetText()) + ';void 0;';
+  widgetWin.webContents.executeJavaScript(js).catch(() => {});
+}
+
+function createWidget() {
+  if (widgetWin && !widgetWin.isDestroyed()) return widgetWin;
+  widgetWin = new BrowserWindow({
+    width: 230,
+    height: 72,
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    backgroundColor: '#0e1016',
+    webPreferences: { sandbox: true },
+  });
+  widgetWin.setAlwaysOnTop(true, 'floating');
+  widgetWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(WIDGET_HTML));
+  widgetWin.webContents.once('did-finish-load', () => updateWidget());
+  widgetWin.on('closed', () => { widgetWin = null; widgetOn = false; });
+  return widgetWin;
+}
+
+function toggleWidget() {
+  widgetOn = !widgetOn;
+  if (widgetOn) { createWidget(); updateWidget(); }
+  else if (widgetWin && !widgetWin.isDestroyed()) { widgetWin.close(); widgetWin = null; }
+  buildTray();
+}
+
+// ── AB6 記住視窗位置與大小 ──────────────────────────────
+function boundsFile() { return path.join(app.getPath('userData'), 'window.json'); }
+function loadBounds() {
+  try {
+    const b = JSON.parse(fs.readFileSync(boundsFile(), 'utf8'));
+    if (b && typeof b.width === 'number' && b.width >= 380 && typeof b.height === 'number' && b.height >= 480) return b;
+  } catch (e) {}
+  return null;
+}
+function saveBounds() {
+  try {
+    if (!win || win.isDestroyed() || win.isMinimized()) return;
+    const b = win.getBounds();
+    fs.writeFileSync(boundsFile(), JSON.stringify(b), 'utf8');
+  } catch (e) {}
 }
 
 // ── 更新檢查（AA3 自動更新 + 手動檢查）──────────────────

@@ -227,6 +227,15 @@ ok('AA12 反偵測常態分佈', user.includes('function gauss') && user.include
 ok('AA13 各國控制度清單', user.includes('function showNations') && user.includes('cc-h-nations-box'));
 ok('AA14 智慧排程', user.includes('function scheduleAllowed') && user.includes('cc-h-smartsched') && user.includes('S.smartSchedule'));
 ok('AA15 事件回放', user.includes('cc-h-replay') && user.includes('cc-helper-replay-') && user.includes('S.events'));
+// AB 系列
+ok('AB1 系統匣開始／停止與只守切換', appMain.includes('function toggleRun') && appMain.includes('function toggleDefend') && appMain.includes("t('toggleRun')"));
+ok('AB2 小工具視窗（alwaysOnTop）', appMain.includes('function createWidget') && appMain.includes('alwaysOnTop: true') && appMain.includes('skipTaskbar: true'));
+ok('AB3 多設定檔', user.includes('cc-h-profiles') && user.includes('function snapshotSettings') && user.includes('PROFILE_KEYS'));
+ok('AB4 每日彙總', user.includes('dailyStats') && user.includes('每日彙總（最近'));
+ok('AB5 通知等級接上', user.includes("'你幫助佔領了一個國家！', 'success'") && user.includes("'需要通過 Turnstile 驗證', 'warn'"));
+ok('AB6 記住視窗位置大小', appMain.includes('loadBounds') && appMain.includes('saveBounds') && appMain.includes('window.json'));
+ok('AB7 統計顯示每日彙總與事件數', user.includes('事件回放保留') && user.includes('S.dailyStats'));
+ok('AB8 CSV 含事件回放', user.includes('AB8：CSV 也匯出事件回放'));
 
 // 語法檢查
 let syntaxOk = true;

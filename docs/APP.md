@@ -25,6 +25,9 @@ Claim Country Helper 除了 Tampermonkey 腳本與 Chrome 擴充外，另提供�
 | **系統匣圖示狀態（AA5）** | 執行中綠、停止灰、Turnstile 紅 |
 | **離線重試頁（AA6）** | 連不上遊戲時顯示自訂頁面＋「立即重試」，10 秒後自動重試 |
 | **縮放（AA7）** | `Ctrl +` / `Ctrl -` / `Ctrl 0`，或選單「設定」 |
+| **系統匣開始／停止（AB1）** | 系統匣右鍵直接「開始／停止（F4）」「只守切換（F8）」，不必開視窗 |
+| **小工具視窗（AB2）** | 常駐最上層小視窗（230×72，不佔工作列），顯示執行狀態／小時計數／控制度；系統匣或選單可開關 |
+| **記住視窗位置（AB6）** | 關閉前的位置與大小存在 userData 的 `window.json`，下次開啟還原 |
 | 防休眠 | `powerSaveBlocker`（`prevent-display-sleep`），比瀏覽器的 Screen Wake Lock 更穩 |
 | 背景不節流 | `backgroundThrottling: false` ＋ 關閉 Windows 遮擋節流，視窗最小化或隱藏仍照常點擊 |
 | 開機自啟 | 選單「設定 → 開機自動啟動」或系統匣右鍵切換（帶 `--hidden` 啟動不彈窗） |

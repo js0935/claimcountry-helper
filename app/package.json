@@ -1,7 +1,7 @@
 {
   "name": "claimcountry-helper-app",
   "productName": "Claim Country Helper",
-  "version": "11.6.0",
+  "version": "11.7.0",
   "description": "Claim Your Country 點擊助手 — 桌面應用版（不需要瀏覽器）",
   "main": "main.js",
   "author": "js0935",

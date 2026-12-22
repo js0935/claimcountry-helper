@@ -19,7 +19,7 @@
         S.alienHist.push(Date.now());
         while (S.alienHist.length > 50) S.alienHist.shift();
         store.set('alienHist', S.alienHist);
-        log('Q9 外星人入侵開始'); notify('Claim Your Country', '外星人入侵開始');
+        log('Q9 外星人入侵開始'); notify('Claim Your Country', '外星人入侵開始', 'warn');
       }
       else if (!al && S.alienSeen) { S.alienSeen = false; log('Q9 外星人入侵結束'); }
       // W6 保護倒數每秒更新
@@ -56,7 +56,7 @@
             while (S.rateHist.length > 60) S.rateHist.shift();
             store.set('rateHist', S.rateHist);
             renderRate();
-            log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！');
+            log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！', 'success');
             // X3：成功後立刻換下一個目標
             if (S.autoNext) setTimeout(() => { try { autoSwitchToAttacked(); } catch (e) {} }, 700);
           }
@@ -73,16 +73,16 @@
           S.frenzyHist.push(Date.now());
           while (S.frenzyHist.length > 30) S.frenzyHist.shift();
           store.set('frenzyHist', S.frenzyHist);
-          log('X2 ⚡ 狂熱開始（1.5×、無保護、無等待）'); notify('Claim Your Country', '⚡ 狂熱開始');
+          log('X2 ⚡ 狂熱開始（1.5×、無保護、無等待）'); notify('Claim Your Country', '⚡ 狂熱開始', 'success');
         }
         else if (!fr && S.frenzy) { S.frenzy = false; log('X2 狂熱結束'); }
         // O12：Frenzy 前 15 分鐘預告
         if (/15分鐘後狂熱|Frenzy in 15 min/.test(pt)) {
-          if (!S.frenzySoon) { S.frenzySoon = true; log('O12 ⚡ 狂熱 15 分鐘後開始（準備）'); notify('Claim Your Country', '⚡ 狂熱 15 分鐘後開始'); }
+          if (!S.frenzySoon) { S.frenzySoon = true; log('O12 ⚡ 狂熱 15 分鐘後開始（準備）'); notify('Claim Your Country', '⚡ 狂熱 15 分鐘後開始', 'warn'); }
         } else if (S.frenzySoon && !fr) S.frenzySoon = false;
         // O13：外星人入侵預告（chip 顯示「外星人入侵 X後」）
         if (/外星人入侵[^。\n]{0,12}後|Alien invasion in/.test(pt)) {
-          if (!S.alienSoon) { S.alienSoon = true; log('O13 👽 外星人入侵即將開始'); notify('Claim Your Country', '👽 外星人入侵即將開始'); }
+          if (!S.alienSoon) { S.alienSoon = true; log('O13 👽 外星人入侵即將開始'); notify('Claim Your Country', '👽 外星人入侵即將開始', 'warn'); }
         } else if (S.alienSoon && !alienActive()) S.alienSoon = false;
         // Y18：抓「我的國家」名稱（N8 優先防守／N9 輪替需要）
         if (!S.myName) {

@@ -308,7 +308,7 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
 
   // ── AA13 各國控制度清單（用 mock 的 .lrow 兩列）──────────
   $('cc-h-tab2').click();
-  ok('AA9/AA13/AA15 按鈕存在', ['cc-h-filter', 'cc-h-nations', 'cc-h-replay'].every(id => !!$(id)));
+  ok('AA9/AA13/AA15 按鈕存在', ['cc-h-filter', 'cc-h-nations', 'cc-h-replay', 'cc-h-profiles'].every(id => !!$(id)));
   $('cc-h-nations').click();
   await waitUntil(() => !!d.getElementById('cc-h-nations-box'), 6000);
   const nbox = d.getElementById('cc-h-nations-box');

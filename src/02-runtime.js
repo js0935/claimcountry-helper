@@ -191,7 +191,7 @@
                 if (m.banMsg && m.banMsg !== S.banNotified) {
                   S.banNotified = m.banMsg;
                   log('P4 封禁/停權: ' + m.banMsg);
-                  notify('Claim Your Country', m.banMsg);
+                  notify('Claim Your Country', m.banMsg, 'warn');
                   if (S.running) { stop(); status('P4 帳號受限: ' + m.banMsg, true); }
                 }
                 refreshQuota();
@@ -216,9 +216,17 @@
     if (S.daily.d !== dKey) S.daily = { d: dKey, n: 0 };
     S.hourly.n += n; S.daily.n += n;
     store.setSoon('hourly', S.hourly); store.setSoon('daily', S.daily);
+    // AB4：每日彙總（保留最近 60 天）
+    try {
+      if (!Array.isArray(S.dailyStats)) S.dailyStats = [];
+      let de = S.dailyStats.find(x => x.d === dKey);
+      if (!de) { de = { d: dKey, n: 0 }; S.dailyStats.push(de); while (S.dailyStats.length > 60) S.dailyStats.shift(); }
+      de.n += n;
+      store.setSoon('dailyStats', S.dailyStats);
+    } catch (e) {}
     histAdd(n);
-    if (S.guard && S.hourly.n >= S.hourlyCap) { stop(); setCapUntil('hourly'); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); log('U4 每小時上限 ' + S.hourlyCap); notify('Claim Your Country', '每小時上限 ' + S.hourlyCap + ' 已達'); }
-    if (S.guard && S.daily.n >= S.dailyCap) { stop(); setCapUntil('daily'); status('達每日上限 ' + S.dailyCap + '，已停止', true); log('U4 每日上限 ' + S.dailyCap); notify('Claim Your Country', '每日上限 ' + S.dailyCap + ' 已達'); }
+    if (S.guard && S.hourly.n >= S.hourlyCap) { stop(); setCapUntil('hourly'); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); log('U4 每小時上限 ' + S.hourlyCap); notify('Claim Your Country', '每小時上限 ' + S.hourlyCap + ' 已達', 'warn'); }
+    if (S.guard && S.daily.n >= S.dailyCap) { stop(); setCapUntil('daily'); status('達每日上限 ' + S.dailyCap + '，已停止', true); log('U4 每日上限 ' + S.dailyCap); notify('Claim Your Country', '每日上限 ' + S.dailyCap + ' 已達', 'warn'); }
   }
 
   // W19：上限封鎖期（到恢復時間前不允許自動/手動開始，避免自主監看反覆重啟）

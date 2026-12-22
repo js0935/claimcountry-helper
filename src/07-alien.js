@@ -52,7 +52,7 @@
     if (turnstile()) {
       S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat();
       // Z11：Turnstile 提示（面板紅框＋通知，一次）
-      if (!S.tsWarned) { S.tsWarned = true; try { ui.style.borderColor = '#ff7b72'; } catch (e) {} notify('Claim Your Country', '需要通過 Turnstile 驗證'); }
+      if (!S.tsWarned) { S.tsWarned = true; try { ui.style.borderColor = '#ff7b72'; } catch (e) {} notify('Claim Your Country', '需要通過 Turnstile 驗證', 'warn'); }
       S.timer = WT.later(loop, 1500); return;
     }
     if (S.tsWarned) { S.tsWarned = false; try { ui.style.borderColor = ''; } catch (e) {} }
@@ -90,7 +90,7 @@
     const txt = pageText();
     // X1：別的國家正在進攻 → 等它停手 5 秒（規則：停手 5 秒後任何人都能接手）
     if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
-    if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut); log('點擊用完'); return; }
+    if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut, 'warn'); log('點擊用完'); return; }
     if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
     if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
     const stt = claimState();

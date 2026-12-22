@@ -61,7 +61,8 @@
     // AA9 國家白／黑名單、AA14 智慧排程、AA15 事件回放
     countryAllow: store.get('countryAllow', ''), countryDeny: store.get('countryDeny', ''),
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
+    dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.6';
+  const VERSION = '11.7';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 

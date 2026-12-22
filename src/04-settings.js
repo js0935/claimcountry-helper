@@ -68,11 +68,47 @@
   $('cc-h-exp').onclick = exportSettings;
   $('cc-h-imp').onclick = importSettings;
 
+  // ── AB3 多設定檔（存／讀整組設定，含國家名單、排程）────
+  const PROFILE_KEYS = ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'smartSchedule', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule'];
+  const PROFILE_UI = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause', 'cc-h-score': 'scoreMode', 'cc-h-stealth': 'stealth', 'cc-h-autorun': 'autoRun', 'cc-h-guard': 'guard', 'cc-h-anti': 'antiDetect', 'cc-h-votesmart': 'voteSmart', 'cc-h-smartdef': 'smartDefend', 'cc-h-adaptive': 'adaptiveDefend', 'cc-h-defonly': 'defendOnly', 'cc-h-autodefend': 'autoDefend', 'cc-h-keepawake': 'keepAwake', 'cc-h-callhelp': 'autoCallHelp', 'cc-h-smartsched': 'smartSchedule' };
+  function snapshotSettings() { const o = {}; for (const k of PROFILE_KEYS) o[k] = S[k]; return o; }
+  function applySnapshot(o) {
+    for (const k of PROFILE_KEYS) if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
+    try { $('cc-h-cps').value = S.cps; $('cc-h-cpsv').textContent = S.cps; } catch (e) {}
+    for (const id in PROFILE_UI) { const el = $(id); if (el) el.checked = !!S[PROFILE_UI[id]]; }
+    try { refreshBars(); stat(); } catch (e) {}
+  }
+  function showProfiles() {
+    const names = Object.keys(S.profiles || {});
+    let sel = null;
+    try { sel = prompt('AB3 設定檔：輸入名稱＝載入（現有：' + (names.join('、') || '無') + '）；留空＝新增／覆蓋目前設定', ''); } catch (e) {}
+    if (sel === null) return;
+    sel = String(sel).trim();
+    if (sel) {
+      const p = (S.profiles || {})[sel];
+      if (!p) { log('AB3 找不到設定檔 ' + sel); return; }
+      applySnapshot(p);
+      log('AB3 已載入設定檔 ' + sel);
+      return;
+    }
+    let name = null;
+    try { name = prompt('AB3 新設定檔名稱', '設定' + (names.length + 1)); } catch (e) {}
+    if (!name) return;
+    name = String(name).trim();
+    if (!S.profiles) S.profiles = {};
+    S.profiles[name] = snapshotSettings();
+    store.set('profiles', S.profiles);
+    log('AB3 已儲存設定檔 ' + name);
+  }
+  $('cc-h-profiles').onclick = showProfiles;
+
   // ── M10 CSV 匯出 ──────────────────────────────────
   function exportCSV() {
     const rows = [['time', 'event']];
     for (const l of S.log) { const i = l.indexOf(' '); rows.push([l.slice(0, i), l.slice(i + 1)]); }
     rows.push(['stats', 'sent=' + S.sent + ' accepted=' + S.accepted + ' hourly=' + S.hourly.n + ' daily=' + S.daily.n]);
+    // AB8：CSV 也匯出事件回放
+    for (const e of (S.events || []).slice(-200)) rows.push([new Date(e.t).toISOString(), String(e.m).replace(/[",\n]/g, ' ')]);
     // Y11：順便匯出每小時歷史與佔領紀錄
     for (const h of (store.get('hist', []) || [])) rows.push(['hour', h.h + ' ' + h.n]);
     for (const c of (S.claims || [])) rows.push(['claim', new Date(c.t).toISOString() + ' ' + (c.name || '?') + ' hold=' + (c.v === null || c.v === undefined ? '?' : c.v) + '%']);
@@ -282,6 +318,17 @@
     lines.push('');
     lines.push('目前：已送 ' + S.sent + ' / 計入 ' + S.accepted + ' (' + (S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0) + '%)');
     lines.push('小時 ' + S.hourly.n + '/' + S.hourlyCap + ' · 每日 ' + S.daily.n + '/' + S.dailyCap);
+    // AB4 每日彙總（最近 7 天）
+    try {
+      const ds = (S.dailyStats || []).slice(-7);
+      if (ds.length) {
+        lines.push('');
+        lines.push('每日彙總（最近 ' + ds.length + ' 天）');
+        for (const d of ds) lines.push('  ' + d.d + '  ' + d.n);
+      }
+    } catch (e) {}
+    // AB7 事件筆數
+    try { lines.push('事件回放保留 ' + (S.events || []).length + ' 筆'); } catch (e) {}
     // W3 外星人週期統計
     const ah = S.alienHist || [];
     if (ah.length >= 2) {

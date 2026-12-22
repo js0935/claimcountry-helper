@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.6
+// @version      11.7
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -99,8 +99,9 @@
     // AA9 國家白／黑名單、AA14 智慧排程、AA15 事件回放
     countryAllow: store.get('countryAllow', ''), countryDeny: store.get('countryDeny', ''),
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
+    dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.6';
+  const VERSION = '11.7';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -296,7 +297,7 @@
                 if (m.banMsg && m.banMsg !== S.banNotified) {
                   S.banNotified = m.banMsg;
                   log('P4 封禁/停權: ' + m.banMsg);
-                  notify('Claim Your Country', m.banMsg);
+                  notify('Claim Your Country', m.banMsg, 'warn');
                   if (S.running) { stop(); status('P4 帳號受限: ' + m.banMsg, true); }
                 }
                 refreshQuota();
@@ -321,9 +322,17 @@
     if (S.daily.d !== dKey) S.daily = { d: dKey, n: 0 };
     S.hourly.n += n; S.daily.n += n;
     store.setSoon('hourly', S.hourly); store.setSoon('daily', S.daily);
+    // AB4：每日彙總（保留最近 60 天）
+    try {
+      if (!Array.isArray(S.dailyStats)) S.dailyStats = [];
+      let de = S.dailyStats.find(x => x.d === dKey);
+      if (!de) { de = { d: dKey, n: 0 }; S.dailyStats.push(de); while (S.dailyStats.length > 60) S.dailyStats.shift(); }
+      de.n += n;
+      store.setSoon('dailyStats', S.dailyStats);
+    } catch (e) {}
     histAdd(n);
-    if (S.guard && S.hourly.n >= S.hourlyCap) { stop(); setCapUntil('hourly'); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); log('U4 每小時上限 ' + S.hourlyCap); notify('Claim Your Country', '每小時上限 ' + S.hourlyCap + ' 已達'); }
-    if (S.guard && S.daily.n >= S.dailyCap) { stop(); setCapUntil('daily'); status('達每日上限 ' + S.dailyCap + '，已停止', true); log('U4 每日上限 ' + S.dailyCap); notify('Claim Your Country', '每日上限 ' + S.dailyCap + ' 已達'); }
+    if (S.guard && S.hourly.n >= S.hourlyCap) { stop(); setCapUntil('hourly'); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); log('U4 每小時上限 ' + S.hourlyCap); notify('Claim Your Country', '每小時上限 ' + S.hourlyCap + ' 已達', 'warn'); }
+    if (S.guard && S.daily.n >= S.dailyCap) { stop(); setCapUntil('daily'); status('達每日上限 ' + S.dailyCap + '，已停止', true); log('U4 每日上限 ' + S.dailyCap); notify('Claim Your Country', '每日上限 ' + S.dailyCap + ' 已達', 'warn'); }
   }
 
   // W19：上限封鎖期（到恢復時間前不允許自動/手動開始，避免自主監看反覆重啟）
@@ -425,7 +434,7 @@
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button><button id="cc-h-caps" style="flex:1">上限</button><button id="cc-h-preset" style="flex:1">預設</button></div>' +
-    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-filter" style="flex:1" title="AA9 國家白名單／黑名單">國家</button><button id="cc-h-nations" style="flex:1" title="AA13 各國控制度清單">各國</button><button id="cc-h-replay" style="flex:1" title="AA15 事件回放">回放</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-filter" style="flex:1" title="AA9 國家白名單／黑名單">國家</button><button id="cc-h-nations" style="flex:1" title="AA13 各國控制度清單">各國</button><button id="cc-h-replay" style="flex:1" title="AA15 事件回放">回放</button><button id="cc-h-profiles" style="flex:1" title="AB3 多設定檔">設定檔</button></div>' +
     '</div>' +
     '<div id="cc-h-gC" style="display:none">' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
@@ -446,7 +455,7 @@
       '反偵測強化': 'Anti-detection', '投票選最低控制度': 'Vote lowest hold', '智慧防守：本國 100% 就不點': 'Smart defend (skip at 100%)',
       '自適應守／攻：本國 >60% 就轉攻': 'Adaptive defend (>60% → attack)', '只守不打目標': 'Defend only', '自動回防：自己被攻擊時優先回本國': 'Auto defend home',
       '保持螢幕長亮': 'Keep screen awake', '自動呼叫支援：本國被攻擊時': 'Auto call for help',
-      '國家': 'Nations', '各國': 'Nations', '回放': 'Replay',
+      '國家': 'Nations', '各國': 'Nations', '回放': 'Replay', '設定檔': 'Profiles',
       '智慧排程：Frenzy／外星人破例': 'Smart schedule (Frenzy/alien exception)',
     },
     ja: {
@@ -461,7 +470,7 @@
       '反偵測強化': '検出回避強化', '投票選最低控制度': '制圧度が最も低い国に投票', '智慧防守：本國 100% 就不點': 'スマート防御：自国100%なら停止',
       '自適應守／攻：本國 >60% 就轉攻': '適応守備／攻撃：自国>60%で攻撃', '只守不打目標': '防御のみ', '自動回防：自己被攻擊時優先回本國': '自動帰還防御',
       '保持螢幕長亮': '画面を常時点灯', '自動呼叫支援：本國被攻擊時': '自動支援要請',
-      '國家': '国', '各國': '各国', '回放': 'リプレイ', '智慧排程：Frenzy／外星人破例': 'スマートスケジュール',
+      '國家': '国', '各國': '各国', '回放': 'リプレイ', '智慧排程：Frenzy／外星人破例': 'スマートスケジュール', '設定檔': 'プロファイル',
     },
     ko: {
       '主頁': '홈', '工具': '도구', '日誌': '로그', '速度': '속도',
@@ -475,7 +484,7 @@
       '反偵測強化': '감지 회피 강화', '投票選最低控制度': '최저 통제도에 투표', '智慧防守：本國 100% 就不點': '스마트 방어: 자국 100%면 중지',
       '自適應守／攻：本國 >60% 就轉攻': '적응 방어／공격: 자국 >60%면 공격', '只守不打目標': '방어만', '自動回防：自己被攻擊時優先回本國': '자동 귀환 방어',
       '保持螢幕長亮': '화면 항상 켜기', '自動呼叫支援：本國被攻擊時': '자동 지원 요청',
-      '國家': '국가', '各國': '국가 목록', '回放': '리플레이', '智慧排程：Frenzy／外星人破例': '스마트 일정',
+      '國家': '국가', '各國': '국가 목록', '回放': '리플레이', '智慧排程：Frenzy／外星人破例': '스마트 일정', '設定檔': '프로필',
     },
   };
   function localizeUi() {
@@ -673,11 +682,47 @@
   $('cc-h-exp').onclick = exportSettings;
   $('cc-h-imp').onclick = importSettings;
 
+  // ── AB3 多設定檔（存／讀整組設定，含國家名單、排程）────
+  const PROFILE_KEYS = ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'smartSchedule', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule'];
+  const PROFILE_UI = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause', 'cc-h-score': 'scoreMode', 'cc-h-stealth': 'stealth', 'cc-h-autorun': 'autoRun', 'cc-h-guard': 'guard', 'cc-h-anti': 'antiDetect', 'cc-h-votesmart': 'voteSmart', 'cc-h-smartdef': 'smartDefend', 'cc-h-adaptive': 'adaptiveDefend', 'cc-h-defonly': 'defendOnly', 'cc-h-autodefend': 'autoDefend', 'cc-h-keepawake': 'keepAwake', 'cc-h-callhelp': 'autoCallHelp', 'cc-h-smartsched': 'smartSchedule' };
+  function snapshotSettings() { const o = {}; for (const k of PROFILE_KEYS) o[k] = S[k]; return o; }
+  function applySnapshot(o) {
+    for (const k of PROFILE_KEYS) if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
+    try { $('cc-h-cps').value = S.cps; $('cc-h-cpsv').textContent = S.cps; } catch (e) {}
+    for (const id in PROFILE_UI) { const el = $(id); if (el) el.checked = !!S[PROFILE_UI[id]]; }
+    try { refreshBars(); stat(); } catch (e) {}
+  }
+  function showProfiles() {
+    const names = Object.keys(S.profiles || {});
+    let sel = null;
+    try { sel = prompt('AB3 設定檔：輸入名稱＝載入（現有：' + (names.join('、') || '無') + '）；留空＝新增／覆蓋目前設定', ''); } catch (e) {}
+    if (sel === null) return;
+    sel = String(sel).trim();
+    if (sel) {
+      const p = (S.profiles || {})[sel];
+      if (!p) { log('AB3 找不到設定檔 ' + sel); return; }
+      applySnapshot(p);
+      log('AB3 已載入設定檔 ' + sel);
+      return;
+    }
+    let name = null;
+    try { name = prompt('AB3 新設定檔名稱', '設定' + (names.length + 1)); } catch (e) {}
+    if (!name) return;
+    name = String(name).trim();
+    if (!S.profiles) S.profiles = {};
+    S.profiles[name] = snapshotSettings();
+    store.set('profiles', S.profiles);
+    log('AB3 已儲存設定檔 ' + name);
+  }
+  $('cc-h-profiles').onclick = showProfiles;
+
   // ── M10 CSV 匯出 ──────────────────────────────────
   function exportCSV() {
     const rows = [['time', 'event']];
     for (const l of S.log) { const i = l.indexOf(' '); rows.push([l.slice(0, i), l.slice(i + 1)]); }
     rows.push(['stats', 'sent=' + S.sent + ' accepted=' + S.accepted + ' hourly=' + S.hourly.n + ' daily=' + S.daily.n]);
+    // AB8：CSV 也匯出事件回放
+    for (const e of (S.events || []).slice(-200)) rows.push([new Date(e.t).toISOString(), String(e.m).replace(/[",\n]/g, ' ')]);
     // Y11：順便匯出每小時歷史與佔領紀錄
     for (const h of (store.get('hist', []) || [])) rows.push(['hour', h.h + ' ' + h.n]);
     for (const c of (S.claims || [])) rows.push(['claim', new Date(c.t).toISOString() + ' ' + (c.name || '?') + ' hold=' + (c.v === null || c.v === undefined ? '?' : c.v) + '%']);
@@ -887,6 +932,17 @@
     lines.push('');
     lines.push('目前：已送 ' + S.sent + ' / 計入 ' + S.accepted + ' (' + (S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0) + '%)');
     lines.push('小時 ' + S.hourly.n + '/' + S.hourlyCap + ' · 每日 ' + S.daily.n + '/' + S.dailyCap);
+    // AB4 每日彙總（最近 7 天）
+    try {
+      const ds = (S.dailyStats || []).slice(-7);
+      if (ds.length) {
+        lines.push('');
+        lines.push('每日彙總（最近 ' + ds.length + ' 天）');
+        for (const d of ds) lines.push('  ' + d.d + '  ' + d.n);
+      }
+    } catch (e) {}
+    // AB7 事件筆數
+    try { lines.push('事件回放保留 ' + (S.events || []).length + ' 筆'); } catch (e) {}
     // W3 外星人週期統計
     const ah = S.alienHist || [];
     if (ah.length >= 2) {
@@ -1460,7 +1516,7 @@
     if (turnstile()) {
       S.paused = true; S.pauseReason = 'ts'; status('Turnstile…'); stat();
       // Z11：Turnstile 提示（面板紅框＋通知，一次）
-      if (!S.tsWarned) { S.tsWarned = true; try { ui.style.borderColor = '#ff7b72'; } catch (e) {} notify('Claim Your Country', '需要通過 Turnstile 驗證'); }
+      if (!S.tsWarned) { S.tsWarned = true; try { ui.style.borderColor = '#ff7b72'; } catch (e) {} notify('Claim Your Country', '需要通過 Turnstile 驗證', 'warn'); }
       S.timer = WT.later(loop, 1500); return;
     }
     if (S.tsWarned) { S.tsWarned = false; try { ui.style.borderColor = ''; } catch (e) {} }
@@ -1498,7 +1554,7 @@
     const txt = pageText();
     // X1：別的國家正在進攻 → 等它停手 5 秒（規則：停手 5 秒後任何人都能接手）
     if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
-    if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut); log('點擊用完'); return; }
+    if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut, 'warn'); log('點擊用完'); return; }
     if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
     if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
     const stt = claimState();
@@ -1677,7 +1733,7 @@
         S.alienHist.push(Date.now());
         while (S.alienHist.length > 50) S.alienHist.shift();
         store.set('alienHist', S.alienHist);
-        log('Q9 外星人入侵開始'); notify('Claim Your Country', '外星人入侵開始');
+        log('Q9 外星人入侵開始'); notify('Claim Your Country', '外星人入侵開始', 'warn');
       }
       else if (!al && S.alienSeen) { S.alienSeen = false; log('Q9 外星人入侵結束'); }
       // W6 保護倒數每秒更新
@@ -1714,7 +1770,7 @@
             while (S.rateHist.length > 60) S.rateHist.shift();
             store.set('rateHist', S.rateHist);
             renderRate();
-            log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！');
+            log('W22 佔領成功！（第 ' + S.claims.length + ' 次）'); notify('Claim Your Country', '你幫助佔領了一個國家！', 'success');
             // X3：成功後立刻換下一個目標
             if (S.autoNext) setTimeout(() => { try { autoSwitchToAttacked(); } catch (e) {} }, 700);
           }
@@ -1731,16 +1787,16 @@
           S.frenzyHist.push(Date.now());
           while (S.frenzyHist.length > 30) S.frenzyHist.shift();
           store.set('frenzyHist', S.frenzyHist);
-          log('X2 ⚡ 狂熱開始（1.5×、無保護、無等待）'); notify('Claim Your Country', '⚡ 狂熱開始');
+          log('X2 ⚡ 狂熱開始（1.5×、無保護、無等待）'); notify('Claim Your Country', '⚡ 狂熱開始', 'success');
         }
         else if (!fr && S.frenzy) { S.frenzy = false; log('X2 狂熱結束'); }
         // O12：Frenzy 前 15 分鐘預告
         if (/15分鐘後狂熱|Frenzy in 15 min/.test(pt)) {
-          if (!S.frenzySoon) { S.frenzySoon = true; log('O12 ⚡ 狂熱 15 分鐘後開始（準備）'); notify('Claim Your Country', '⚡ 狂熱 15 分鐘後開始'); }
+          if (!S.frenzySoon) { S.frenzySoon = true; log('O12 ⚡ 狂熱 15 分鐘後開始（準備）'); notify('Claim Your Country', '⚡ 狂熱 15 分鐘後開始', 'warn'); }
         } else if (S.frenzySoon && !fr) S.frenzySoon = false;
         // O13：外星人入侵預告（chip 顯示「外星人入侵 X後」）
         if (/外星人入侵[^。\n]{0,12}後|Alien invasion in/.test(pt)) {
-          if (!S.alienSoon) { S.alienSoon = true; log('O13 👽 外星人入侵即將開始'); notify('Claim Your Country', '👽 外星人入侵即將開始'); }
+          if (!S.alienSoon) { S.alienSoon = true; log('O13 👽 外星人入侵即將開始'); notify('Claim Your Country', '👽 外星人入侵即將開始', 'warn'); }
         } else if (S.alienSoon && !alienActive()) S.alienSoon = false;
         // Y18：抓「我的國家」名稱（N8 優先防守／N9 輪替需要）
         if (!S.myName) {
