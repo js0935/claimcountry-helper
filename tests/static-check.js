@@ -210,6 +210,7 @@ ok('Y23 app 打包設定（nsis+portable）', Array.isArray(appPkg.build.win.tar
 ok('Y23 app icon 存在', fs.existsSync(path.join(root, 'app/icon.png')));
 ok('Y23 app 打包腳本存在', fs.existsSync(path.join(root, 'scripts/build-app.mjs')));
 ok('Y23 app 版本比較會正規化 semver', appMain.includes('normVer') && appMain.includes('normVer(remote) !== normVer(APP_VER)'));
+ok('Y23 app 支援 --hidden 啟動不彈窗', appMain.includes("process.argv.includes('--hidden')"));
 
 // 語法檢查
 let syntaxOk = true;

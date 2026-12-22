@@ -105,7 +105,7 @@ function createWindow() {
     },
   });
 
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('dom-ready', () => injectHelper(win.webContents));
   win.webContents.on('did-navigate', () => injectHelper(win.webContents));
