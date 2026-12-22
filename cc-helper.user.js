@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      10.7
+// @version      10.8
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -92,7 +92,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '10.7';
+  const VERSION = '10.8';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -859,8 +859,10 @@
     try { if (localStorage.getItem('helpOff') === '1') return; } catch (e) {}
     const now = Date.now();
     if (now - S.joinAt < 20000) return;
-    const b = document.querySelector('button.ijoin');
-    if (b && b.offsetParent !== null) { S.joinAt = now; try { b.click(); log('加入求助'); } catch (e) {} }
+    // Y19：只按「求助邀請」的 JOIN（div.invite.help），不要按到佔領後分享的 SHARE（div.invite.claimed）
+    let b = document.querySelector('div.invite.help button.ijoin');
+    if (!b) b = [...document.querySelectorAll('button.ijoin')].find(x => x.closest && !x.closest('.invite.claimed'));
+    if (b && b.offsetParent !== null) { S.joinAt = now; try { b.click(); log('加入求助（隊友佔領中）'); } catch (e) {} }
   }
 
   // ── U6/N8/N9/N10 切換目標 ──────────────────────────

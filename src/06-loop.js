@@ -4,8 +4,10 @@
     try { if (localStorage.getItem('helpOff') === '1') return; } catch (e) {}
     const now = Date.now();
     if (now - S.joinAt < 20000) return;
-    const b = document.querySelector('button.ijoin');
-    if (b && b.offsetParent !== null) { S.joinAt = now; try { b.click(); log('加入求助'); } catch (e) {} }
+    // Y19：只按「求助邀請」的 JOIN（div.invite.help），不要按到佔領後分享的 SHARE（div.invite.claimed）
+    let b = document.querySelector('div.invite.help button.ijoin');
+    if (!b) b = [...document.querySelectorAll('button.ijoin')].find(x => x.closest && !x.closest('.invite.claimed'));
+    if (b && b.offsetParent !== null) { S.joinAt = now; try { b.click(); log('加入求助（隊友佔領中）'); } catch (e) {} }
   }
 
   // ── U6/N8/N9/N10 切換目標 ──────────────────────────
