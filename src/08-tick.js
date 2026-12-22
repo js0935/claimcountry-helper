@@ -79,6 +79,17 @@
         if (/外星人入侵[^。\n]{0,12}後|Alien invasion in/.test(pt)) {
           if (!S.alienSoon) { S.alienSoon = true; log('O13 👽 外星人入侵即將開始'); notify('Claim Your Country', '👽 外星人入侵即將開始'); }
         } else if (S.alienSoon && !alienActive()) S.alienSoon = false;
+        // Y18：抓「我的國家」名稱（N8 優先防守／N9 輪替需要）
+        if (!S.myName) {
+          try {
+            const mm = pt.match(/你為網路連線所在的國家（([^）]+)）而戰/) || pt.match(/internet connection\s*\(([^)]+)\)/i);
+            if (mm && mm[1]) { S.myName = mm[1].trim(); store.set('myName', S.myName); log('Y18 我的國家 → ' + S.myName); }
+            else {
+              const dm = pt.match(/為\s*([^\s]+)\s*守住/);
+              if (dm && dm[1]) { S.myName = dm[1].trim(); store.set('myName', S.myName); log('Y18 我的國家 → ' + S.myName); }
+            }
+          } catch (e) {}
+        }
         // O11：持有國數（refillTiers 依國數：0–9 每3分150、10–19 每4分100、20–29 每5分75、30+ 每6分60）
         const cm = pt.match(/現在擁有\s*(\d+)\s*個國家|now holds\s+(\d+)\s+countr/);
         if (cm) S.myCountries = +(cm[1] || cm[2]);

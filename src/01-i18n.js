@@ -34,7 +34,7 @@
     rotate: store.get('rotate', true), attackMode: store.get('attackMode', false), autoAlly: store.get('autoAlly', false),
     log: store.get('log', []) || [], restUntil: 0, restCount: 0, tooFastUntil: 0, switchAt: 0, voteAt: 0, joinAt: 0, openAt: 0, allyAt: 0,
     hourly: store.get('hourly', { h: '', n: 0 }), daily: store.get('daily', { d: '', n: 0 }),
-    myName: null, rotFlip: false, wsClosed: false, gameSent: 0,
+    myName: store.get('myName', null), rotFlip: false, wsClosed: false, gameSent: 0,
     noBtnSince: 0, refused: 0,
     allyNames: [], allyApplyAt: 0, chatDay: store.get('chatDay', ''), chatAt: 0,
     autoChat: store.get('autoChat', true), autoAllyApply: store.get('autoAllyApply', false), allyAssist: store.get('allyAssist', false),
@@ -55,6 +55,6 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '10.6';
+  const VERSION = '10.7';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
