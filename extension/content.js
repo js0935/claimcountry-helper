@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      10.6
+// @version      10.7
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -71,7 +71,7 @@
     rotate: store.get('rotate', true), attackMode: store.get('attackMode', false), autoAlly: store.get('autoAlly', false),
     log: store.get('log', []) || [], restUntil: 0, restCount: 0, tooFastUntil: 0, switchAt: 0, voteAt: 0, joinAt: 0, openAt: 0, allyAt: 0,
     hourly: store.get('hourly', { h: '', n: 0 }), daily: store.get('daily', { d: '', n: 0 }),
-    myName: null, rotFlip: false, wsClosed: false, gameSent: 0,
+    myName: store.get('myName', null), rotFlip: false, wsClosed: false, gameSent: 0,
     noBtnSince: 0, refused: 0,
     allyNames: [], allyApplyAt: 0, chatDay: store.get('chatDay', ''), chatAt: 0,
     autoChat: store.get('autoChat', true), autoAllyApply: store.get('autoAllyApply', false), allyAssist: store.get('allyAssist', false),
@@ -92,7 +92,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '10.6';
+  const VERSION = '10.7';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1391,6 +1391,17 @@
         if (/外星人入侵[^。\n]{0,12}後|Alien invasion in/.test(pt)) {
           if (!S.alienSoon) { S.alienSoon = true; log('O13 👽 外星人入侵即將開始'); notify('Claim Your Country', '👽 外星人入侵即將開始'); }
         } else if (S.alienSoon && !alienActive()) S.alienSoon = false;
+        // Y18：抓「我的國家」名稱（N8 優先防守／N9 輪替需要）
+        if (!S.myName) {
+          try {
+            const mm = pt.match(/你為網路連線所在的國家（([^）]+)）而戰/) || pt.match(/internet connection\s*\(([^)]+)\)/i);
+            if (mm && mm[1]) { S.myName = mm[1].trim(); store.set('myName', S.myName); log('Y18 我的國家 → ' + S.myName); }
+            else {
+              const dm = pt.match(/為\s*([^\s]+)\s*守住/);
+              if (dm && dm[1]) { S.myName = dm[1].trim(); store.set('myName', S.myName); log('Y18 我的國家 → ' + S.myName); }
+            }
+          } catch (e) {}
+        }
         // O11：持有國數（refillTiers 依國數：0–9 每3分150、10–19 每4分100、20–29 每5分75、30+ 每6分60）
         const cm = pt.match(/現在擁有\s*(\d+)\s*個國家|now holds\s+(\d+)\s+countr/);
         if (cm) S.myCountries = +(cm[1] || cm[2]);
