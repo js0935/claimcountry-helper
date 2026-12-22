@@ -25,15 +25,26 @@ async function getJson(url, headers) {
 }
 
 (async () => {
-  // 1) Greasy Fork 每日統計
+  // 1) Greasy Fork 每日統計（失敗時沿用 STATS.md 上次的數字）
   let gf = {};
+  let gfOk = true;
   try {
     gf = await getJson(`https://greasyfork.org/zh-TW/scripts/${GF_ID}/stats.json`);
-  } catch (e) { console.error('Greasy Fork 失敗:', e.message); }
+  } catch (e) { gfOk = false; console.error('Greasy Fork 失敗:', e.message); }
 
   const days = Object.keys(gf).sort();
   let installs = 0, checks = 0;
   for (const d of days) { installs += gf[d].installs || 0; checks += gf[d].update_checks || 0; }
+  if (!gfOk) {
+    try {
+      const prev = fs.readFileSync(path.join(ROOT, 'STATS.md'), 'utf8');
+      const mi = prev.match(/安裝總數：\*\*(\d+)\*\*/);
+      const mc = prev.match(/檢查更新次數：\*\*(\d+)\*\*/);
+      if (mi) installs = +mi[1];
+      if (mc) checks = +mc[1];
+      console.error('（沿用上次數字：安裝 ' + installs + '、檢查更新 ' + checks + '）');
+    } catch (e) {}
+  }
 
   // 2) GitHub releases 附件下載
   let releases = [];
