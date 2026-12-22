@@ -211,6 +211,22 @@ ok('Y23 app icon 存在', fs.existsSync(path.join(root, 'app/icon.png')));
 ok('Y23 app 打包腳本存在', fs.existsSync(path.join(root, 'scripts/build-app.mjs')));
 ok('Y23 app 版本比較會正規化 semver', appMain.includes('normVer') && appMain.includes('normVer(remote) !== normVer(APP_VER)'));
 ok('Y23 app 支援 --hidden 啟動不彈窗', appMain.includes("process.argv.includes('--hidden')"));
+// AA 系列
+ok('AA1 app 系統匣即時狀態', appMain.includes('pollStatus') && appMain.includes('小時 ') && appMain.includes('setToolTip'));
+ok('AA2 app 全域快捷鍵 F4/F8', appMain.includes('globalShortcut.register') && appMain.includes("'F4'") && appMain.includes("'F8'"));
+ok('AA3 app 自動更新（electron-updater）', appMain.includes('electron-updater') && appMain.includes('checkForUpdatesAndNotify') && JSON.stringify(appPkg.dependencies || {}).includes('electron-updater'));
+ok('AA4 app 選單多語系', appMain.includes('const STR = {') && appMain.includes('app.getLocale()'));
+ok('AA5 app 托盤圖示狀態', appMain.includes('tray-run.png') && appMain.includes('tray-stop.png') && appMain.includes('tray-ts.png'));
+ok('AA6 app 離線重試頁', appMain.includes('offlinePage') && appMain.includes('data:text/html'));
+ok('AA7 app 縮放', appMain.includes('setZoomLevel') && appMain.includes('zoomBy'));
+ok('AA8 歷史折線（48 小時＋合計）', user.includes('最近 \' + hist.length + \' 小時合計') && user.includes('slice(-48)'));
+ok('AA9 國家白／黑名單', user.includes('function countryAllowed') && user.includes('function filterRows') && user.includes('cc-h-filter'));
+ok('AA10 通知格式（Discord embed／ntfy）', user.includes('LV_COLOR') && user.includes('discord(app)?') && user.includes('ntfy'));
+ok('AA11 ja／ko 介面補完', user.includes("'主頁': 'ホーム'") && user.includes("'多目標輪替': '複数ターゲット切替'") && user.includes("'多目標輪替': '다중 대상 순환'"));
+ok('AA12 反偵測常態分佈', user.includes('function gauss') && user.includes('gauss() * r.width') && user.includes('gauss() * 0.16'));
+ok('AA13 各國控制度清單', user.includes('function showNations') && user.includes('cc-h-nations-box'));
+ok('AA14 智慧排程', user.includes('function scheduleAllowed') && user.includes('cc-h-smartsched') && user.includes('S.smartSchedule'));
+ok('AA15 事件回放', user.includes('cc-h-replay') && user.includes('cc-helper-replay-') && user.includes('S.events'));
 
 // 語法檢查
 let syntaxOk = true;

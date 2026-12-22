@@ -110,6 +110,21 @@
       document.getElementById('inviteHelp').style.display = help ? 'block' : 'none';
       document.getElementById('inviteClaimed').style.display = claimed ? 'block' : 'none';
     };
+    // AA16：Turnstile 模擬（動態插入/移除 .ts-card，讓 N13/Z11 偵測得到）
+    window.__showTs = on => {
+      let e = document.getElementById('tsCard');
+      if (on) {
+        if (!e) {
+          e = document.createElement('div');
+          e.id = 'tsCard';
+          e.className = 'ts-card';
+          e.textContent = 'Quick check: are you human?';
+          document.body.appendChild(e);
+        }
+      } else if (e) e.remove();
+    };
+    // AA16：Frenzy 模擬（AA14 智慧排程用）
+    window.__frenzy = on => window.__setFrenzy(on);
   </script>
 </body>
 </html>

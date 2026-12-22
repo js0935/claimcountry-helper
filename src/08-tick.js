@@ -109,7 +109,7 @@
         if (Date.now() >= S.capUntil) { S.capUntil = 0; store.set('capUntil', 0); log('U4 上限解除，可再開始'); }
       }
       // W18 自主監看：偵測到可點擊（或外星人事件）就自動開始，不需按 F4
-      if (S.autoRun && !S.running && !S.manualStop && inSchedule()) {
+      if (S.autoRun && !S.running && !S.manualStop && scheduleAllowed()) {
         if (S.capUntil && Date.now() < S.capUntil) {
           status('達上限，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
         } else {

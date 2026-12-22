@@ -59,7 +59,7 @@
     if (S.tooFastUntil && now < S.tooFastUntil) { S.paused = true; S.pauseReason = 'fast'; status(T.tooFast + ' ' + Math.ceil((S.tooFastUntil - now) / 1000) + 's'); S.timer = WT.later(loop, 1000); return; }
     S.paused = false; S.pauseReason = '';
     // Q23 時段排程
-    if (!inSchedule()) { status('排程外（' + S.schedule + '）'); stat(); S.timer = WT.later(loop, 30000); return; }
+    if (!scheduleAllowed()) { status('排程外（' + S.schedule + '）'); stat(); S.timer = WT.later(loop, 30000); return; }
     // P18 外星人入侵模式
     if (S.alienMode) {
       if (alienActive()) {
@@ -174,7 +174,9 @@
         effCps = Math.min(effCps, Math.max(0.5, allow));
       }
     }
-    const wait = (1000 / effCps) * (S.antiDetect ? (0.8 + Math.random() * 0.7) : (0.75 + Math.random() * 0.5))
+    // AA12：反偵測時改用常態分佈抖動（集中在 1.0 附近，偶爾偏快/偏慢）
+    const jit = S.antiDetect ? Math.max(0.72, Math.min(1.38, 1 + gauss() * 0.16)) : (0.75 + Math.random() * 0.5);
+    const wait = (1000 / effCps) * jit;
       + (Math.random() < (S.antiDetect ? 0.12 : 0.08) ? 300 + Math.random() * 600 : 0);
     S.timer = WT.later(loop, wait);
   }

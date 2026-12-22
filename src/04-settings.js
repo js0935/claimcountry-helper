@@ -20,6 +20,7 @@
   bindToggle('cc-h-autodefend', 'autoDefend');
   bindToggle('cc-h-keepawake', 'keepAwake');
   bindToggle('cc-h-callhelp', 'autoCallHelp');
+  bindToggle('cc-h-smartsched', 'smartSchedule');
   $('cc-h-keepawake').onchange = () => {
     S.keepAwake = $('cc-h-keepawake').checked; store.set('keepAwake', S.keepAwake);
     if (S.keepAwake && S.running) acquireWake(); else releaseWake();
@@ -31,7 +32,7 @@
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, autoDefend: S.autoDefend, keepAwake: S.keepAwake, autoCallHelp: S.autoCallHelp, webhookFilter: S.webhookFilter, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, autoDefend: S.autoDefend, keepAwake: S.keepAwake, autoCallHelp: S.autoCallHelp, smartSchedule: S.smartSchedule, countryAllow: S.countryAllow, countryDeny: S.countryDeny, webhookFilter: S.webhookFilter, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -46,7 +47,7 @@
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
-      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'smartSchedule', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
         if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
       }
       if (raw.stats) {
@@ -183,6 +184,95 @@
     const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
     return a <= b ? (cur >= a && cur < b) : (cur >= a || cur < b);
   }
+  // AA14 智慧排程：排程外但正在 Frenzy／外星人事件 → 破例放行
+  function scheduleAllowed() {
+    if (inSchedule()) return true;
+    if (!S.smartSchedule) return false;
+    try {
+      if (S.frenzy) return true;
+      if (document.querySelector('button.chip.event.aliens') || document.querySelector('.alien-ov.show')) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  // ── AA9 國家白／黑名單 ─────────────────────────────
+  function editCountryFilter() {
+    let a = null;
+    try { a = prompt('AA9 白名單：只打這些國家（逗號分隔，留空＝全部）', S.countryAllow || ''); } catch (e) {}
+    if (a === null) return;
+    S.countryAllow = a.trim(); store.set('countryAllow', S.countryAllow);
+    let d = null;
+    try { d = prompt('AA9 黑名單：絕不打這些國家（逗號分隔，留空＝無）', S.countryDeny || ''); } catch (e) {}
+    if (d === null) return;
+    S.countryDeny = d.trim(); store.set('countryDeny', S.countryDeny);
+    log('AA9 國家名單 白=' + (S.countryAllow || '全部') + ' 黑=' + (S.countryDeny || '無'));
+  }
+  $('cc-h-filter').onclick = editCountryFilter;
+
+  // ── AA13 各國控制度清單 ─────────────────────────────
+  let nationsBox = null;
+  async function showNations() {
+    try { if (nationsBox) { nationsBox.remove(); nationsBox = null; return; } } catch (e) {}
+    let rows = [];
+    try { rows = await openAttackList(); } catch (e) {}
+    if (!rows || !rows.length) { log('AA13 沒有國家清單（先開「被攻擊中」）'); return; }
+    const items = rows.map(r => ({ name: nmOf(r), ctrl: ctrlOf(r), hot: hotOf(r) }));
+    try { closeAttackList(); } catch (e) {}
+    items.sort((a, b) => a.ctrl - b.ctrl);
+    const box = document.createElement('div');
+    box.id = 'cc-h-nations-box';
+    box.style.cssText = 'position:fixed;top:70px;right:8px;z-index:2147483647;background:rgba(14,16,22,.96);color:#e8e8e8;font:12px/1.5 system-ui,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #2a2f3a;width:210px;max-height:60vh;overflow:auto;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b>各國控制度（' + items.length + '）</b><span id="cc-h-nations-x" style="cursor:pointer;color:#889">✕</span></div>' +
+      items.map((it, i) => '<div data-i="' + i + '" class="cc-h-nrow" style="display:flex;justify-content:space-between;gap:6px;padding:2px 4px;border-radius:4px;cursor:pointer"><span>' + it.name + '</span><span style="color:' + (it.ctrl <= 30 ? '#3fb950' : it.ctrl <= 70 ? '#e5a13a' : '#f85149') + '">' + it.ctrl + '%' + (it.hot ? ' · ' + it.hot : '') + '</span></div>').join('');
+    document.documentElement.appendChild(box);
+    nationsBox = box;
+    box.querySelector('#cc-h-nations-x').onclick = () => { box.remove(); nationsBox = null; };
+    box.querySelectorAll('.cc-h-nrow').forEach(el => {
+      el.onclick = async () => {
+        const it = items[+el.dataset.i];
+        try {
+          const rs = await openAttackList();
+          const row = rs && rs.find(r => nmOf(r) === it.name);
+          if (row) { row.click(); await sleep(250); await waitForEl('.claim', 1200); }
+          closeAttackList();
+          log('AA13 選國 → ' + it.name + ' (' + it.ctrl + '%)');
+        } catch (e) { log('AA13 選國失敗'); }
+      };
+    });
+    log('AA13 各國清單 ' + items.length + ' 國');
+  }
+  $('cc-h-nations').onclick = showNations;
+
+  // ── AA15 事件回放 ───────────────────────────────────
+  let replayBox = null;
+  function showReplay() {
+    try { if (replayBox) { replayBox.remove(); replayBox = null; return; } } catch (e) {}
+    const ev = (S.events || []).slice(-120);
+    const box = document.createElement('div');
+    box.id = 'cc-h-replay-box';
+    box.style.cssText = 'position:fixed;bottom:16px;right:8px;z-index:2147483647;background:rgba(14,16,22,.96);color:#e8e8e8;font:11px/1.5 system-ui,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #2a2f3a;width:260px;max-height:45vh;overflow:auto;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    const lines = ev.map(e => {
+      const d = new Date(e.t);
+      const hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+      return '<div><span style="color:#8a94a6">' + hh + '</span> ' + String(e.m).replace(/[<>&]/g, '') + '</div>';
+    }).join('');
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b>事件回放（' + ev.length + '）</b><span><span id="cc-h-replay-dl" style="cursor:pointer;color:#6cf;margin-right:8px">下載</span><span id="cc-h-replay-x" style="cursor:pointer;color:#889">✕</span></span></div>' + (lines || '<div style="color:#667">尚無事件</div>');
+    document.documentElement.appendChild(box);
+    replayBox = box;
+    box.querySelector('#cc-h-replay-x').onclick = () => { box.remove(); replayBox = null; };
+    box.querySelector('#cc-h-replay-dl').onclick = () => {
+      try {
+        const dump = { version: VERSION, at: new Date().toISOString(), state: { running: S.running, hourly: S.hourly, daily: S.daily, hold: S.hold, myName: S.myName, why: S.why, capUntil: S.capUntil }, events: ev };
+        const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'cc-helper-replay-' + Date.now() + '.json';
+        a.click();
+        log('AA15 已下載事件回放');
+      } catch (e) {}
+    };
+  }
+  $('cc-h-replay').onclick = showReplay;
 
   // ── Q29 統計表 ─────────────────────────────────────
   function showStats() {
@@ -308,22 +398,29 @@
       renderHist();
     } catch (e) {}
   }
+  // AA8：168 小時歷史折線（顯示最近 48 小時＋合計／峰值，滑過點看數值）
   function renderHist() {
     const el = $('cc-h-hist'); if (!el) return;
-    const hist = (store.get('hist', []) || []).slice(-12);
+    const all = store.get('hist', []) || [];
+    const hist = all.slice(-48);
     if (!hist.length) { el.innerHTML = ''; return; }
     const max = Math.max(1, ...hist.map(x => x.n));
-    const w = 200, h = 26;
+    const sum = hist.reduce((a, x) => a + x.n, 0);
+    const peak = hist.reduce((a, x) => (x.n > a.n ? x : a), hist[0]);
+    const w = 200, h = 30;
     const pt = (x, i) => {
       const px = hist.length === 1 ? w / 2 : (i / (hist.length - 1)) * w;
-      const py = h - (x.n / max) * (h - 3) - 1.5;
+      const py = h - (x.n / max) * (h - 4) - 2;
       return [px.toFixed(1), py.toFixed(1)];
     };
     const pts = hist.map((x, i) => pt(x, i).join(',')).join(' ');
+    const area = '0,' + h + ' ' + pts + ' ' + w + ',' + h;
     el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+      '<polygon fill="rgba(63,185,80,.18)" points="' + area + '"></polygon>' +
       '<polyline fill="none" stroke="#3a6" stroke-width="1.5" points="' + pts + '"></polyline>' +
-      hist.map((x, i) => { const p = pt(x, i); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.6" fill="#6f9"><title>' + x.h + ' ' + x.n + '</title></circle>'; }).join('') +
-      '</svg>';
+      hist.map((x, i) => { const p = pt(x, i); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.5" fill="#6f9"><title>' + x.h + '  ' + x.n + '</title></circle>'; }).join('') +
+      '</svg>' +
+      '<div style="font-size:10px;opacity:.75;margin-top:2px">最近 ' + hist.length + ' 小時合計 ' + sum + ' · 峰值 ' + peak.n + '（' + peak.h + '）</div>';
   }
 
   // ── P11 主題跟隨（亮/暗）───────────────────────────

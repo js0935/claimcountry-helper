@@ -42,3 +42,6 @@ jobs:
 
       - name: jsdom 端到端測試（mock 頁）
         run: node tests/dom-test.js
+
+      - name: 真站煙霧（AA16，未安裝 playwright 會自動略過）
+        run: node tests/e2e-live.mjs

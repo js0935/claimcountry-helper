@@ -58,7 +58,10 @@
     waitTurn: 0, frenzy: false, waitLogged: false, holdHist: store.get('holdHist', []) || [],
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
+    // AA9 國家白／黑名單、AA14 智慧排程、AA15 事件回放
+    countryAllow: store.get('countryAllow', ''), countryDeny: store.get('countryDeny', ''),
+    smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
   };
-  const VERSION = '11.5';
+  const VERSION = '11.6';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 

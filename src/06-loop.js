@@ -40,6 +40,23 @@
     return hn ? (parseInt((hn.textContent || '').replace(/\D/g, ''), 10) || 0) : 0;
   }
   function nmOf(row) { const e = row.querySelector('.nm'); return e ? (e.textContent || '').trim() : '?'; }
+  // AA9：國家白名單（只打這些）／黑名單（絕不打）；空白＝不限制
+  function listOf(s) { return String(s || '').split(/[,，;；\n]+/).map(x => x.trim()).filter(Boolean); }
+  function countryAllowed(name) {
+    const allow = listOf(S.countryAllow), deny = listOf(S.countryDeny);
+    if (deny.includes(name)) return false;
+    if (allow.length && !allow.includes(name)) return false;
+    return true;
+  }
+  function filterRows(rows) {
+    try {
+      if (!listOf(S.countryAllow).length && !listOf(S.countryDeny).length) return rows;
+      const f = rows.filter(r => countryAllowed(nmOf(r)));
+      if (f.length) return f;
+      log('AA9 名單過濾後無目標 → 不過濾');
+      return rows;
+    } catch (e) { return rows; }
+  }
 
   // M12：清單還開著就再按一次「被攻擊中」收起（避免遮住 claim 按鈕）
   function closeAttackList() {
@@ -56,8 +73,9 @@
     if (switching) return;
     switching = true;
     try {
-      const rows = await openAttackList();
-      if (!rows || !rows.length) { openMyCountry(); log('N3 清單空 → 回我的國家'); return; }
+      const allRows = await openAttackList();
+      if (!allRows || !allRows.length) { openMyCountry(); log('N3 清單空 → 回我的國家'); return; }
+      const rows = filterRows(allRows);   // AA9：白／黑名單過濾
       let pick = null;
       // Y20：自動回防 — 被攻擊清單裡有自己的國家就優先回防
       if (S.autoDefend && S.myName) {
@@ -113,8 +131,9 @@
     if (switching) return false;
     switching = true;
     try {
-      const rows = await openAttackList();
-      if (!rows) { openMyCountry(); return false; }
+      const rows0 = await openAttackList();
+      if (!rows0) { openMyCountry(); return false; }
+      const rows = filterRows(rows0);   // AA9：白／黑名單過濾
       for (const r of rows.slice(0, 8)) {
         r.click(); await sleep(250); await waitForEl('.claim', 800); await sleep(120);
         const stt = claimState();
@@ -233,15 +252,33 @@
         ? { slow: '봇 의심 10초', fast: '너무 빠름 10초', bot: '봇 의심 5분', botw: '봇 의심 10초', check: '사람 확인', dup: '같은 네트워크에 다른 플레이어', no_country: '국가 판별 불가', vpn_zh: 'VPN/데이터센터', banned: '차단됨', paused: '일시정지', break: '시즌 휴식' }
         : { slow: 'bot? 10s', fast: 'too fast 10s', bot: 'bot? 5m', botw: 'bot? 10s', check: 'human check', dup: 'same network', no_country: 'no country', vpn_zh: 'VPN/datacenter', banned: 'banned', paused: 'paused', break: 'season break' };
 
+  // AA12：常態分佈亂數（Box–Muller），讓點擊位置與節奏像真人而不是均勻分佈
+  function gauss() {
+    let u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
   function fireClaim(btn) {
     const r = btn.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
     let x = 0, y = 0;
-    for (let i = 0; i < 6; i++) {
-      x = r.x + r.width * (0.25 + Math.random() * 0.5);
-      y = r.y + r.height * (0.3 + Math.random() * 0.4);
-      // W17：避免與上一次同一像素（遊戲 FP() 會累計同座標連續次數 PP/NP）
-      if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 6 || Math.abs(y - S.lastClick.y) > 6) break;
+    if (S.antiDetect) {
+      // AA12：常態分佈（中心附近較密）＋ 6px 去重（W17）
+      const cx = r.x + r.width * 0.5, cy = r.y + r.height * 0.5;
+      for (let i = 0; i < 8; i++) {
+        x = Math.min(r.x + r.width * 0.8, Math.max(r.x + r.width * 0.2, cx + gauss() * r.width * 0.12));
+        y = Math.min(r.y + r.height * 0.78, Math.max(r.y + r.height * 0.22, cy + gauss() * r.height * 0.12));
+        if (!S.lastClick || Math.abs(x - S.lastClick.x) > 6 || Math.abs(y - S.lastClick.y) > 6) break;
+      }
+    } else {
+      for (let i = 0; i < 6; i++) {
+        x = r.x + r.width * (0.25 + Math.random() * 0.5);
+        y = r.y + r.height * (0.3 + Math.random() * 0.4);
+        // W17：避免與上一次同一像素（遊戲 FP() 會累計同座標連續次數 PP/NP）
+        if (!S.antiDetect || !S.lastClick || Math.abs(x - S.lastClick.x) > 6 || Math.abs(y - S.lastClick.y) > 6) break;
+      }
     }
     if (S.antiDetect && S.lastClick && Math.abs(x - S.lastClick.x) <= 6 && Math.abs(y - S.lastClick.y) <= 6) {
       // 保證與上次座標差距夠大（避免四捨五入後又相同）

@@ -1,8 +1,8 @@
 // Claim Country Helper — Electron 桌面版（不需要開瀏覽器）
-// 把 cc-helper.user.js 注入內嵌頁面；提供系統匣常駐、開機自啟、防休眠、更新提示。
+// 把 cc-helper.user.js 注入內嵌頁面；提供系統匣常駐、即時狀態、全域快捷鍵、防休眠、開機自啟、自動更新。
 const {
   app, BrowserWindow, Tray, Menu, nativeImage, shell, dialog,
-  powerSaveBlocker, Notification, session, clipboard,
+  powerSaveBlocker, Notification, session, clipboard, globalShortcut, nativeTheme,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -27,6 +27,11 @@ let psbId = 0;
 let keepAwake = true;
 let autoStart = false;
 let trayHintShown = false;
+let trayMenu = null;
+let trayIconState = '';
+let status = { run: false, n: 0, acc: 0, hold: null, me: '', ts: 0, tsWarn: false };
+let autoUpdater = null;
+try { autoUpdater = require('electron-updater').autoUpdater; } catch (e) { autoUpdater = null; }
 
 // ── 單一實例 ──────────────────────────────────────────────
 if (!app.requestSingleInstanceLock()) {
@@ -38,6 +43,70 @@ if (!app.requestSingleInstanceLock()) {
 app.setAppUserModelId('com.js0935.claimcountryhelper');
 // Windows：避免視窗被遮住時被系統節流（背景仍照常跑）
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
+// ── 多語系（AA4）────────────────────────────────────────
+const L = (() => {
+  const l = String(app.getLocale() || 'zh').toLowerCase();
+  if (l.startsWith('zh')) return 'zh';
+  if (l.startsWith('ja')) return 'ja';
+  if (l.startsWith('ko')) return 'ko';
+  return 'en';
+})();
+const STR = {
+  zh: {
+    file: '檔案', reload: '重新載入', reloadHard: '強制重新載入', hideTray: '縮小到系統匣', quit: '結束',
+    settings: '設定', autoStart: '開機自動啟動', keepAwake: '保持螢幕長亮（防休眠）', zoomIn: '放大', zoomOut: '縮小', zoomReset: '重設縮放',
+    copyUrl: '複製說明頁網址',
+    help: '說明', checkUpdate: '檢查更新…', openRepo: '開啟專案網頁', about: '關於', aboutTitle: '關於',
+    show: '顯示視窗', statusLabel: '狀態', statusRunning: '執行中', statusStopped: '已停止',
+    trayHint: '視窗已縮到系統匣，助手仍在背景執行。要結束請從系統匣圖示選「結束」。',
+    newVer: '有新版本', nowVer: '目前', latest: '已是最新版', updateFail: '檢查更新失敗',
+    openDownload: '開啟下載頁', later: '稍後',
+    detail: '桌面應用版（Electron）\n遊戲頁：' + GAME_URL + '\n助手腳本：cc-helper.user.js（與 Tampermonkey／Chrome 擴充同一份）\n授權：MIT',
+    offlineTitle: '無法連線到遊戲', offlineBody: '請確認網路連線，稍後會自動重試。', retry: '立即重試',
+    updated: '已下載更新，重新啟動後生效', updateReady: '更新已下載',
+  },
+  en: {
+    file: 'File', reload: 'Reload', reloadHard: 'Force reload', hideTray: 'Minimize to tray', quit: 'Quit',
+    settings: 'Settings', autoStart: 'Start with Windows', keepAwake: 'Keep screen awake', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomReset: 'Reset zoom',
+    copyUrl: 'Copy download page URL',
+    help: 'Help', checkUpdate: 'Check for updates…', openRepo: 'Open project page', about: 'About', aboutTitle: 'About',
+    show: 'Show window', statusLabel: 'Status', statusRunning: 'Running', statusStopped: 'Stopped',
+    trayHint: 'Minimized to tray — the helper keeps running. Choose Quit from the tray menu to exit.',
+    newVer: 'New version', nowVer: 'current', latest: 'You are on the latest version', updateFail: 'Update check failed',
+    openDownload: 'Open download page', later: 'Later',
+    detail: 'Desktop app (Electron)\nGame: ' + GAME_URL + '\nHelper script: cc-helper.user.js (same file as userscript / Chrome extension)\nLicense: MIT',
+    offlineTitle: 'Cannot reach the game', offlineBody: 'Check your connection. Retrying automatically.', retry: 'Retry now',
+    updated: 'Update downloaded — restart to apply', updateReady: 'Update ready',
+  },
+  ja: {
+    file: 'ファイル', reload: '再読み込み', reloadHard: '強制再読み込み', hideTray: 'トレイに最小化', quit: '終了',
+    settings: '設定', autoStart: 'Windows 起動時に開始', keepAwake: '画面を常時点灯', zoomIn: '拡大', zoomOut: '縮小', zoomReset: 'ズームをリセット',
+    copyUrl: 'ダウンロードページの URL をコピー',
+    help: 'ヘルプ', checkUpdate: '更新を確認…', openRepo: 'プロジェクトページを開く', about: 'このアプリについて', aboutTitle: 'このアプリについて',
+    show: 'ウィンドウを表示', statusLabel: '状態', statusRunning: '実行中', statusStopped: '停止',
+    trayHint: 'トレイに最小化しました。ヘルパーはバックグラウンドで動作中です。終了はトレイメニューから。',
+    newVer: '新しいバージョン', nowVer: '現在', latest: '最新版です', updateFail: '更新の確認に失敗しました',
+    openDownload: 'ダウンロードページを開く', later: '後で',
+    detail: 'デスクトップ版（Electron）\nゲーム：' + GAME_URL + '\nヘルパー：cc-helper.user.js（ユーザースクリプト／拡張機能と同じ）\nライセンス：MIT',
+    offlineTitle: 'ゲームに接続できません', offlineBody: 'ネットワークを確認してください。自動的に再試行します。', retry: '今すぐ再試行',
+    updated: '更新をダウンロードしました。再起動で適用されます', updateReady: '更新の準備完了',
+  },
+  ko: {
+    file: '파일', reload: '새로고침', reloadHard: '강제 새로고침', hideTray: '트레이로 최소화', quit: '종료',
+    settings: '설정', autoStart: 'Windows 시작 시 실행', keepAwake: '화면 항상 켜기', zoomIn: '확대', zoomOut: '축소', zoomReset: '배율 초기화',
+    copyUrl: '다운로드 페이지 URL 복사',
+    help: '도움말', checkUpdate: '업데이트 확인…', openRepo: '프로젝트 페이지 열기', about: '정보', aboutTitle: '정보',
+    show: '창 보이기', statusLabel: '상태', statusRunning: '실행 중', statusStopped: '중지됨',
+    trayHint: '트레이로 최소화했습니다. 도우미는 백그라운드에서 계속 실행됩니다. 종료는 트레이 메뉴에서.',
+    newVer: '새 버전', nowVer: '현재', latest: '최신 버전입니다', updateFail: '업데이트 확인 실패',
+    openDownload: '다운로드 페이지 열기', later: '나중에',
+    detail: '데스크톱 앱(Electron)\n게임: ' + GAME_URL + '\n도우미: cc-helper.user.js (유저스크립트/확장과 동일)\n라이선스: MIT',
+    offlineTitle: '게임에 연결할 수 없습니다', offlineBody: '네트워크를 확인하세요. 자동으로 다시 시도합니다.', retry: '지금 다시 시도',
+    updated: '업데이트를 받았습니다. 재시작하면 적용됩니다', updateReady: '업데이트 준비됨',
+  },
+};
+const t = k => (STR[L] && STR[L][k]) || STR.en[k] || k;
 
 // ── 工具 ────────────────────────────────────────────────
 function log(...a) { try { console.log('[app]', ...a); } catch (e) {} }
@@ -67,6 +136,13 @@ function notify(title, body) {
   } catch (e) {}
 }
 
+function evalInPage(code) {
+  try {
+    if (!win || win.isDestroyed()) return Promise.resolve(null);
+    return win.webContents.executeJavaScript(code).catch(() => null);
+  } catch (e) { return Promise.resolve(null); }
+}
+
 // ── 注入助手腳本 ──────────────────────────────────────────
 let helperCode = '';
 function loadHelper() {
@@ -82,6 +158,18 @@ function injectHelper(wc) {
   if (!helperCode) return;
   // 頁面 CSP 不允許連外，但 executeJavaScript 不受 connect-src 影響；GM_xmlhttpRequest 不存在時 W10 會自動略過
   wc.executeJavaScript(helperCode + '\n;void 0;').catch(err => log('inject 失敗：', err && err.message));
+}
+
+// ── 離線／載入失敗重試頁（AA6）───────────────────────────
+function offlinePage(code, desc) {
+  const html = '<!doctype html><meta charset="utf-8"><title>' + t('offlineTitle') + '</title>' +
+    '<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0d1117;color:#c9d1d9;font:14px/1.6 system-ui,"Microsoft JhengHei",sans-serif;text-align:center}' +
+    'button{margin-top:16px;padding:8px 18px;border:0;border-radius:6px;background:#2d6cdf;color:#fff;font-size:14px;cursor:pointer}small{color:#8b949e}</style>' +
+    '<div><div style="font-size:34px">📡</div><h2>' + t('offlineTitle') + '</h2><p>' + t('offlineBody') + '</p>' +
+    '<p><small>HTTP ' + String(code) + ' ' + String(desc || '').replace(/[<>&]/g, '') + '</small></p>' +
+    '<button onclick="location.href=\'' + GAME_URL + '\'">' + t('retry') + '</button></div>' +
+    '<script>setTimeout(()=>{location.href=\'' + GAME_URL + '\'},10000)</script>';
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
 }
 
 // ── 視窗 ────────────────────────────────────────────────
@@ -107,10 +195,18 @@ function createWindow() {
 
   win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('dom-ready', () => injectHelper(win.webContents));
-  win.webContents.on('did-navigate', () => injectHelper(win.webContents));
+  win.webContents.on('dom-ready', () => {
+    if (win.webContents.getURL().startsWith('data:')) return;   // 重試頁不用注入
+    injectHelper(win.webContents);
+  });
+  win.webContents.on('did-navigate', () => {
+    if (win.webContents.getURL().startsWith('data:')) return;
+    injectHelper(win.webContents);
+  });
   win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
-    if (isMainFrame && code !== -3) log('載入失敗', code, desc, url);
+    if (!isMainFrame || code === -3) return;
+    log('載入失敗', code, desc, url);
+    win.loadURL(offlinePage(code, desc)).catch(() => {});
   });
 
   win.on('close', e => {
@@ -119,7 +215,7 @@ function createWindow() {
     win.hide();
     if (!trayHintShown) {
       trayHintShown = true;
-      notify('Claim Country Helper', '視窗已縮到系統匣，助手仍在背景執行。要結束請從系統匣圖示選「結束」。');
+      notify('Claim Country Helper', t('trayHint'));
     }
   });
 
@@ -173,38 +269,52 @@ function applyAutoStart() {
   } catch (e) {}
 }
 
-// ── 選單 ────────────────────────────────────────────────
+// ── 縮放（AA7）───────────────────────────────────────────
+function zoomBy(d) {
+  try {
+    if (!win) return;
+    const cur = win.webContents.getZoomLevel();
+    const next = d === 0 ? 0 : Math.max(-3, Math.min(3, +(cur + d).toFixed(2)));
+    win.webContents.setZoomLevel(next);
+  } catch (e) {}
+}
+
+// ── 選單（AA4 多語系、AA7 縮放）─────────────────────────
 function buildMenu() {
   const template = [
     {
-      label: '檔案',
+      label: t('file'),
       submenu: [
-        { label: '重新載入', accelerator: 'F5', click: () => win && win.reload() },
-        { label: '強制重新載入', accelerator: 'CmdOrCtrl+F5', click: () => win && win.webContents.reloadIgnoringCache() },
+        { label: t('reload'), accelerator: 'F5', click: () => win && win.reload() },
+        { label: t('reloadHard'), accelerator: 'CmdOrCtrl+F5', click: () => win && win.webContents.reloadIgnoringCache() },
         { type: 'separator' },
-        { label: '縮小到系統匣', accelerator: 'CmdOrCtrl+W', click: () => win && win.hide() },
-        { label: '結束', accelerator: 'CmdOrCtrl+Q', click: () => { quitting = true; app.quit(); } },
+        { label: t('hideTray'), accelerator: 'CmdOrCtrl+W', click: () => win && win.hide() },
+        { label: t('quit'), accelerator: 'CmdOrCtrl+Q', click: () => { quitting = true; app.quit(); } },
       ],
     },
     {
-      label: '設定',
+      label: t('settings'),
       submenu: [
-        { label: '開機自動啟動', type: 'checkbox', checked: autoStart, click: m => { autoStart = m.checked; applyAutoStart(); } },
-        { label: '保持螢幕長亮（防休眠）', type: 'checkbox', checked: keepAwake, click: m => { keepAwake = m.checked; applyPower(); } },
+        { label: t('autoStart'), type: 'checkbox', checked: autoStart, click: m => { autoStart = m.checked; applyAutoStart(); } },
+        { label: t('keepAwake'), type: 'checkbox', checked: keepAwake, click: m => { keepAwake = m.checked; applyPower(); } },
         { type: 'separator' },
-        { label: '複製說明頁網址', click: () => clipboard.writeText(RELEASE_PAGE) },
+        { label: t('zoomIn'), accelerator: 'CmdOrCtrl+=', click: () => zoomBy(0.5) },
+        { label: t('zoomOut'), accelerator: 'CmdOrCtrl+-', click: () => zoomBy(-0.5) },
+        { label: t('zoomReset'), accelerator: 'CmdOrCtrl+0', click: () => zoomBy(0) },
+        { type: 'separator' },
+        { label: t('copyUrl'), click: () => clipboard.writeText(RELEASE_PAGE) },
       ],
     },
     {
-      label: '說明',
+      label: t('help'),
       submenu: [
-        { label: '檢查更新…', click: () => checkUpdate(true) },
-        { label: '開啟專案網頁', click: () => shell.openExternal('https://github.com/' + REPO) },
-        { label: '關於', click: () => dialog.showMessageBox(win, {
+        { label: t('checkUpdate'), click: () => checkUpdate(true) },
+        { label: t('openRepo'), click: () => shell.openExternal('https://github.com/' + REPO) },
+        { label: t('about'), click: () => dialog.showMessageBox(win, {
           type: 'info',
-          title: '關於',
+          title: t('aboutTitle'),
           message: 'Claim Country Helper v' + APP_VER,
-          detail: '桌面應用版（Electron）\n遊戲頁：' + GAME_URL + '\n助手腳本：cc-helper.user.js（與 Tampermonkey／Chrome 擴充同一份）\n授權：MIT',
+          detail: t('detail'),
         }) },
       ],
     },
@@ -212,36 +322,123 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-// ── 系統匣 ───────────────────────────────────────────────
-function buildTray() {
-  let img;
+// ── 系統匣（AA1 即時狀態、AA5 圖示變色）─────────────────
+function trayImage(state) {
+  const map = { run: 'tray-run.png', stop: 'tray-stop.png', ts: 'tray-ts.png' };
+  const f = path.join(__dirname, map[state] || map.stop);
   try {
-    img = nativeImage.createFromPath(iconPath);
-    if (!img.isEmpty()) img = img.resize({ width: 16, height: 16 });
+    const img = nativeImage.createFromPath(f);
+    if (!img.isEmpty()) return img.resize({ width: 16, height: 16 });
   } catch (e) {}
-  if (!img || img.isEmpty()) return;
-  tray = new Tray(img);
-  tray.setToolTip('Claim Country Helper v' + APP_VER);
-  const menu = Menu.buildFromTemplate([
-    { label: '顯示視窗', click: () => showWin() },
-    { label: '重新載入', click: () => win && win.reload() },
+  try {
+    const img = nativeImage.createFromPath(iconPath);
+    if (!img.isEmpty()) return img.resize({ width: 16, height: 16 });
+  } catch (e) {}
+  return nativeImage.createEmpty();
+}
+
+function statusText() {
+  const s = status;
+  const bits = [s.run ? t('statusRunning') : t('statusStopped')];
+  bits.push('小時 ' + s.n + '/150');
+  if (typeof s.hold === 'number') bits.push('控制度 ' + s.hold + '%');
+  if (s.me) bits.push(s.me);
+  return bits.join(' · ');
+}
+
+function updateTray() {
+  if (!tray) return;
+  const state = status.tsWarn ? 'ts' : (status.run ? 'run' : 'stop');
+  if (state !== trayIconState) {
+    trayIconState = state;
+    try { tray.setImage(trayImage(state)); } catch (e) {}
+  }
+  try { tray.setToolTip('Claim Country Helper v' + APP_VER + '\n' + statusText()); } catch (e) {}
+  if (trayMenu) {
+    trayMenu.items[0].label = t('statusLabel') + '：' + statusText();
+  }
+}
+
+function buildTray() {
+  tray = new Tray(trayImage('stop'));
+  trayIconState = 'stop';
+  trayMenu = Menu.buildFromTemplate([
+    { label: t('statusLabel') + '：—', enabled: false },
     { type: 'separator' },
-    { label: '開機自動啟動', type: 'checkbox', checked: autoStart, click: m => { autoStart = m.checked; applyAutoStart(); } },
-    { label: '保持螢幕長亮', type: 'checkbox', checked: keepAwake, click: m => { keepAwake = m.checked; applyPower(); } },
+    { label: t('show'), click: () => showWin() },
+    { label: t('reload'), click: () => win && win.reload() },
     { type: 'separator' },
-    { label: '檢查更新', click: () => checkUpdate(true) },
-    { label: '結束', click: () => { quitting = true; app.quit(); } },
+    { label: t('autoStart'), type: 'checkbox', checked: autoStart, click: m => { autoStart = m.checked; applyAutoStart(); } },
+    { label: t('keepAwake'), type: 'checkbox', checked: keepAwake, click: m => { keepAwake = m.checked; applyPower(); } },
+    { type: 'separator' },
+    { label: t('checkUpdate'), click: () => checkUpdate(true) },
+    { label: t('quit'), click: () => { quitting = true; app.quit(); } },
   ]);
-  tray.setContextMenu(menu);
+  tray.setContextMenu(trayMenu);
+  tray.setToolTip('Claim Country Helper v' + APP_VER);
   tray.on('click', () => {
     if (win && win.isVisible()) win.hide(); else showWin();
   });
+  tray.on('double-click', () => showWin());
 }
 
-// ── 更新檢查（主程序不受頁面 CSP 限制）──────────────────
+// ── 狀態輪詢（AA1）：讀頁面 localStorage ────────────────
+let statusTimer = null;
+async function pollStatus() {
+  try {
+    const raw = await evalInPage(
+      '(()=>{try{' +
+      'const g=k=>{try{return JSON.parse(localStorage.getItem("c c h:"+k))}catch(e){return null}};' +
+      'const h=g("hourly")||{};const st=g("stats")||{};' +
+      'return JSON.stringify({run:localStorage.getItem("c c h:wasRunning")==="true",n:h.n||0,acc:st.accepted||0,hold:g("hold"),me:g("myName")||"",tsWarn:localStorage.getItem("c c h:tsWarn")==="true"})' +
+      '}catch(e){return ""}})()'
+    );
+    if (raw) {
+      const s = JSON.parse(raw);
+      status = { ...s, hold: typeof s.hold === 'number' ? s.hold : null, ts: Date.now() };
+      updateTray();
+    }
+  } catch (e) {}
+}
+
+// ── 全域快捷鍵（AA2）────────────────────────────────────
+function registerShortcuts() {
+  try {
+    globalShortcut.unregisterAll();
+    // F4：開始／停止（等同按面板上的開始按鈕）
+    const ok1 = globalShortcut.register('F4', () => {
+      evalInPage('(()=>{const b=document.getElementById("cc-h-go"); if(b){b.click(); return "ok"} return "no"})()').then(r => log('快捷鍵 F4 →', r));
+      setTimeout(pollStatus, 800);
+    });
+    // F8：切換「只守不打目標」
+    const ok2 = globalShortcut.register('F8', () => {
+      evalInPage('(()=>{const c=document.getElementById("cc-h-defonly"); if(c){c.click(); return "ok"} return "no"})()').then(r => log('快捷鍵 F8 →', r));
+    });
+    log('全域快捷鍵 F4=' + ok1 + ' F8=' + ok2);
+  } catch (e) { log('註冊快捷鍵失敗', e.message); }
+}
+
+// ── 更新檢查（AA3 自動更新 + 手動檢查）──────────────────
 let updateBusy = false;
 // 應用版版本是 semver（11.3.0），userscript 是 11.3 → 比較前先正規化
 const normVer = v => String(v || '').replace(/\.0+$/, '');
+function initAutoUpdater() {
+  if (!autoUpdater || !app.isPackaged) return;
+  try {
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('update-downloaded', () => {
+      notify('Claim Country Helper', t('updated'));
+      dialog.showMessageBox(win, {
+        type: 'info', buttons: [t('later'), t('quit')], defaultId: 1, cancelId: 0,
+        message: t('updateReady'), detail: t('updated'),
+      }).then(r => { if (r.response === 1) { quitting = true; autoUpdater.quitAndInstall(); } }).catch(() => {});
+    });
+    autoUpdater.on('error', e => log('autoUpdater 錯誤', e && e.message));
+    autoUpdater.checkForUpdatesAndNotify().catch(e => log('autoUpdater 檢查失敗', e && e.message));
+  } catch (e) { log('autoUpdater 初始化失敗', e.message); }
+}
+
 async function checkUpdate(manual) {
   if (updateBusy) return;
   updateBusy = true;
@@ -253,21 +450,24 @@ async function checkUpdate(manual) {
       if (manual) {
         const r = await dialog.showMessageBox(win, {
           type: 'info',
-          buttons: ['開啟下載頁', '稍後'],
+          buttons: [t('openDownload'), t('later')],
           defaultId: 0,
           cancelId: 1,
-          message: '有新版本 v' + remote + '（目前 v' + APP_VER + '）',
-          detail: '下載頁：' + RELEASE_PAGE,
+          message: t('newVer') + ' v' + remote + '（' + t('nowVer') + ' v' + APP_VER + '）',
+          detail: RELEASE_PAGE,
         });
         if (r.response === 0) shell.openExternal(RELEASE_PAGE);
       } else {
-        notify('Claim Country Helper', '有新版本 v' + remote + '（目前 v' + APP_VER + '）');
+        notify('Claim Country Helper', t('newVer') + ' v' + remote + '（' + t('nowVer') + ' v' + APP_VER + '）');
+      }
+      if (autoUpdater && app.isPackaged) {
+        try { await autoUpdater.checkForUpdates(); } catch (e) {}
       }
     } else if (manual) {
-      dialog.showMessageBox(win, { type: 'info', message: '已是最新版 v' + APP_VER });
+      dialog.showMessageBox(win, { type: 'info', message: t('latest') + ' v' + APP_VER });
     }
   } catch (e) {
-    if (manual) dialog.showMessageBox(win, { type: 'warning', message: '檢查更新失敗', detail: String(e && e.message || e) });
+    if (manual) dialog.showMessageBox(win, { type: 'warning', message: t('updateFail'), detail: String(e && e.message || e) });
   } finally {
     updateBusy = false;
   }
@@ -281,6 +481,7 @@ app.whenReady().then(() => {
     // 通知權限直接給（助手會用 Notification 提示事件）
     session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'notifications' || permission === 'media' || permission === 'clipboard-read'));
   } catch (e) {}
+  try { nativeTheme.themeSource = 'dark'; } catch (e) {}
 
   autoStart = false;
   try { autoStart = !!app.getLoginItemSettings().openAtLogin; } catch (e) {}
@@ -289,6 +490,9 @@ app.whenReady().then(() => {
   buildTray();
   createWindow();
   applyPower();
+  registerShortcuts();
+  initAutoUpdater();
+  statusTimer = setInterval(pollStatus, 5000);
   setTimeout(() => checkUpdate(false), 8000);
 
   app.on('activate', () => showWin());
@@ -296,4 +500,8 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => { /* 留在系統匣 */ });
 app.on('before-quit', () => { quitting = true; });
-app.on('will-quit', () => { try { if (psbId) powerSaveBlocker.stop(psbId); } catch (e) {} });
+app.on('will-quit', () => {
+  try { globalShortcut.unregisterAll(); } catch (e) {}
+  try { if (statusTimer) clearInterval(statusTimer); } catch (e) {}
+  try { if (psbId) powerSaveBlocker.stop(psbId); } catch (e) {}
+});

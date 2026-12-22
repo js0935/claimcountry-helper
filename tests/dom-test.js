@@ -283,6 +283,44 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('X14 被攻擊（50%）會點（clicks=' + clicks50 + '）', clicks50 > 0);
   w7.close();
 
+  // ── AA16：Turnstile 偵測（Z11 紅框＋狀態）───────────────
+  {
+    const dom8 = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
+    const w8 = dom8.window;
+    w8.PointerEvent = w8.MouseEvent;
+    Object.defineProperty(w8.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w8.document.body; } });
+    w8.HTMLElement.prototype.getBoundingClientRect = function () {
+      return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+    };
+    w8.eval(src);
+    w8.document.getElementById('cc-h-go').click();
+    await sleep(700);
+    w8.__showTs(true);
+    await waitUntil(() => /Turnstile/.test(w8.document.getElementById('cc-h-status').textContent), 6000);
+    ok('AA16 Turnstile 偵測 → 狀態顯示 Turnstile', /Turnstile/.test(w8.document.getElementById('cc-h-status').textContent));
+    const bc = String(w8.document.getElementById('cc-helper-ui').style.borderColor || '');
+    ok('AA16 Z11 Turnstile 面板紅框（' + bc + '）', bc.includes('255') || bc === '#ff7b72');
+    w8.__showTs(false);
+    await waitUntil(() => !w8.document.getElementById('cc-helper-ui').style.borderColor, 8000);
+    ok('AA16 Turnstile 通過後紅框清除', !w8.document.getElementById('cc-helper-ui').style.borderColor);
+    w8.close();
+  }
+
+  // ── AA13 各國控制度清單（用 mock 的 .lrow 兩列）──────────
+  $('cc-h-tab2').click();
+  ok('AA9/AA13/AA15 按鈕存在', ['cc-h-filter', 'cc-h-nations', 'cc-h-replay'].every(id => !!$(id)));
+  $('cc-h-nations').click();
+  await waitUntil(() => !!d.getElementById('cc-h-nations-box'), 6000);
+  const nbox = d.getElementById('cc-h-nations-box');
+  const nrows = nbox ? nbox.querySelectorAll('.cc-h-nrow').length : 0;
+  ok('AA13 各國清單列出 2 國（' + nrows + '）', nrows === 2);
+  if (nbox) nbox.remove();
+  // AA15 事件回放
+  $('cc-h-replay').click();
+  ok('AA15 事件回放面板開啟', !!d.getElementById('cc-h-replay-box'));
+  d.getElementById('cc-h-replay-box').remove();
+  $('cc-h-tab1').click();
+
   const pass = R.filter(x => x.startsWith('PASS')).length;
   const total = R.length;
   R.push('---- ' + pass + '/' + total + ' PASS ----');

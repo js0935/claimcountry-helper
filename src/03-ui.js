@@ -59,12 +59,14 @@
     cb('cc-h-autodefend', S.autoDefend) + '自動回防：自己被攻擊時優先回本國（Y20）</label>' +
     cb('cc-h-keepawake', S.keepAwake) + '保持螢幕長亮（手機用，Y21）</label>' +
     cb('cc-h-callhelp', S.autoCallHelp) + '自動呼叫支援：本國被攻擊時（Z1）</label>' +
+    cb('cc-h-smartsched', S.smartSchedule) + '智慧排程：Frenzy／外星人破例（AA14）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +
     '<div style="display:flex;gap:6px;margin:6px 0"><button id="cc-h-exp" style="flex:1">匯出</button><button id="cc-h-imp" style="flex:1">匯入</button><button id="cc-h-csv" style="flex:1">CSV</button><button id="cc-h-keys" style="flex:1">鍵</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-reset" style="flex:1">重置</button><button id="cc-h-logall" style="flex:1">日誌</button><button id="cc-h-diag" style="flex:1">診斷</button><button id="cc-h-selftest" style="flex:1">自測</button><button id="cc-h-backup" style="flex:1">備份</button><button id="cc-h-hook" style="flex:1">鉤子</button></div>' +
     '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-sched" style="flex:1">排程</button><button id="cc-h-stats" style="flex:1">統計</button><button id="cc-h-report" style="flex:1">回報</button><button id="cc-h-caps" style="flex:1">上限</button><button id="cc-h-preset" style="flex:1">預設</button></div>' +
+    '<div style="display:flex;gap:6px;margin:0 0 6px"><button id="cc-h-filter" style="flex:1" title="AA9 國家白名單／黑名單">國家</button><button id="cc-h-nations" style="flex:1" title="AA13 各國控制度清單">各國</button><button id="cc-h-replay" style="flex:1" title="AA15 事件回放">回放</button></div>' +
     '</div>' +
     '<div id="cc-h-gC" style="display:none">' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
@@ -85,9 +87,37 @@
       '反偵測強化': 'Anti-detection', '投票選最低控制度': 'Vote lowest hold', '智慧防守：本國 100% 就不點': 'Smart defend (skip at 100%)',
       '自適應守／攻：本國 >60% 就轉攻': 'Adaptive defend (>60% → attack)', '只守不打目標': 'Defend only', '自動回防：自己被攻擊時優先回本國': 'Auto defend home',
       '保持螢幕長亮': 'Keep screen awake', '自動呼叫支援：本國被攻擊時': 'Auto call for help',
+      '國家': 'Nations', '各國': 'Nations', '回放': 'Replay',
+      '智慧排程：Frenzy／外星人破例': 'Smart schedule (Frenzy/alien exception)',
     },
-    ja: { '主頁': 'ホーム', '工具': 'ツール', '日誌': 'ログ', '重置': 'リセット', '統計': '統計', '速度': '速度', '時': '時', '日': '日' },
-    ko: { '主頁': '홈', '工具': '도구', '日誌': '로그', '重置': '초기화', '統計': '통계', '速度': '속도', '時': '시', '日': '일' },
+    ja: {
+      '主頁': 'ホーム', '工具': 'ツール', '日誌': 'ログ', '速度': '速度',
+      '時': '時', '日': '日',
+      '匯出': 'エクスポート', '匯入': 'インポート', '鍵': 'キー', '重置': 'リセット', '診斷': '診断', '自測': 'セルフテスト', '備份': 'バックアップ',
+      '鉤子': 'Webhook', '排程': 'スケジュール', '統計': '統計', '回報': '報告', '上限': '上限', '預設': 'プリセット',
+      '進階開關 ▾': '詳細設定 ▾',
+      '多目標輪替': '複数ターゲット切替', '進攻模式': '攻撃モード', '自動同盟投票': '同盟投票を自動', '每日聊天任務': '毎日チャット任務',
+      '自動申請同盟': '同盟申請を自動', '盟友協助': '同盟支援', '外星人模式': 'エイリアンモード', '外星人期間暫停一般點擊': 'エイリアン中は通常クリック停止',
+      '權重選國': '重み付き国選択', '低調模式': 'ステルスモード', '自主監看：自動開始': '自動監視：自動開始', '每小時 150／每日 500 上限守衛': '毎時150／毎日500 上限ガード',
+      '反偵測強化': '検出回避強化', '投票選最低控制度': '制圧度が最も低い国に投票', '智慧防守：本國 100% 就不點': 'スマート防御：自国100%なら停止',
+      '自適應守／攻：本國 >60% 就轉攻': '適応守備／攻撃：自国>60%で攻撃', '只守不打目標': '防御のみ', '自動回防：自己被攻擊時優先回本國': '自動帰還防御',
+      '保持螢幕長亮': '画面を常時点灯', '自動呼叫支援：本國被攻擊時': '自動支援要請',
+      '國家': '国', '各國': '各国', '回放': 'リプレイ', '智慧排程：Frenzy／外星人破例': 'スマートスケジュール',
+    },
+    ko: {
+      '主頁': '홈', '工具': '도구', '日誌': '로그', '速度': '속도',
+      '時': '시', '日': '일',
+      '匯出': '내보내기', '匯入': '가져오기', '鍵': '키', '重置': '초기화', '診斷': '진단', '自測': '자가 테스트', '備份': '백업',
+      '鉤子': 'Webhook', '排程': '일정', '統計': '통계', '回報': '신고', '上限': '상한', '預設': '프리셋',
+      '進階開關 ▾': '고급 설정 ▾',
+      '多目標輪替': '다중 대상 순환', '進攻模式': '공격 모드', '自動同盟投票': '자동 동맹 투표', '每日聊天任務': '일일 채팅 임무',
+      '自動申請同盟': '자동 동맹 신청', '盟友協助': '동맹 지원', '外星人模式': '에일리언 모드', '外星人期間暫停一般點擊': '에일리언 중 일반 클릭 중지',
+      '權重選國': '가중 국가 선택', '低調模式': '스텔스 모드', '自主監看：自動開始': '자동 감시: 자동 시작', '每小時 150／每日 500 上限守衛': '시간당 150／일일 500 상한 보호',
+      '反偵測強化': '감지 회피 강화', '投票選最低控制度': '최저 통제도에 투표', '智慧防守：本國 100% 就不點': '스마트 방어: 자국 100%면 중지',
+      '自適應守／攻：本國 >60% 就轉攻': '적응 방어／공격: 자국 >60%면 공격', '只守不打目標': '방어만', '自動回防：自己被攻擊時優先回本國': '자동 귀환 방어',
+      '保持螢幕長亮': '화면 항상 켜기', '自動呼叫支援：本國被攻擊時': '자동 지원 요청',
+      '國家': '국가', '各國': '국가 목록', '回放': '리플레이', '智慧排程：Frenzy／外星人破例': '스마트 일정',
+    },
   };
   function localizeUi() {
     try {

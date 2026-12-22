@@ -11,6 +11,7 @@
     "test:static": "node tests/static-check.js",
     "test:lint": "node tests/lint-ids.js",
     "test:dom": "node tests/dom-test.js",
+    "test:e2e": "node tests/e2e-live.mjs",
     "app": "electron app",
     "app:build": "node scripts/build-app.mjs",
     "test": "npm run check && npm run test:static && npm run test:lint && npm run test:dom"

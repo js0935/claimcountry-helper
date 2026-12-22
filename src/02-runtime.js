@@ -105,14 +105,28 @@
     el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polyline fill="none" stroke="#e5a13a" stroke-width="1.5" points="' + pts + '"></polyline></svg>';
   }
 
-  function log(msg) { S.log.push(new Date().toLocaleTimeString() + ' ' + msg); if (S.log.length > 60) S.log.shift(); renderLog(); saveLog(); }
+  function log(msg) {
+    S.log.push(new Date().toLocaleTimeString() + ' ' + msg);
+    if (S.log.length > 60) S.log.shift();
+    renderLog(); saveLog();
+    // AA15：事件回放（保留最近 300 筆，2 秒合併寫入）
+    try {
+      if (!Array.isArray(S.events)) S.events = [];
+      S.events.push({ t: Date.now(), m: String(msg) });
+      while (S.events.length > 300) S.events.shift();
+      store.setSoon('events', S.events);
+    } catch (e) {}
+  }
   function saveStats() { store.setSoon('stats', { sent: S.sent, accepted: S.accepted }); }
-  function notify(title, body) {
+  // AA10：通知等級（info／warn／success）
+  const LV_COLOR = { info: 0x2d6cdf, warn: 0xf0883e, success: 0x3fb950 };
+  function notify(title, body, level) {
     if (!S.notify || S.stealth) return;
+    const lv = (level === 'warn' || level === 'success') ? level : 'info';
     try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
     try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
-    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：支援 Telegram 格式；Z4：可設關鍵字過濾）
+    // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：Telegram；Z4：關鍵字過濾；AA10：Discord embed／ntfy／通用 JSON）
     if (S.webhook) {
       const text = '[' + title + '] ' + (body || '');
       const kws = String(S.webhookFilter || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean);
@@ -125,8 +139,17 @@
             try { chatId = new URL(u).searchParams.get('chat_id') || ''; } catch (e) {}
             const base = u.split('?')[0];
             fetch(base, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'chat_id=' + encodeURIComponent(chatId) + '&text=' + encodeURIComponent(text) });
+          } else if (/discord(app)?\.com\/api\/webhooks/i.test(u)) {
+            const payload = {
+              content: text,
+              embeds: [{ title: title, description: body || '', color: LV_COLOR[lv], timestamp: new Date().toISOString() }],
+            };
+            fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          } else if (/ntfy\.sh\//i.test(u)) {
+            const pri = lv === 'warn' ? '4' : lv === 'success' ? '3' : '2';
+            fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain; charset=utf-8', Title: encodeURIComponent(title), Priority: pri }, body: body || title });
           } else {
-            fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text }) });
+            fetch(u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text, title: title, body: body || '', level: lv }) });
           }
         } catch (e) {}
       }

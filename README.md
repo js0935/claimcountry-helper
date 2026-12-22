@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.5**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.6**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -385,7 +385,8 @@ tests/
   smoke-test.js          # 遊戲頁 console 貼上跑的 8 項檢查
   static-check.js        # 靜態檢查（124 項）
   lint-ids.js            # 元素 id 一致性 lint（O24）
-  dom-test.js            # jsdom 端到端測試（40 項，跑 tests/mock.html）
+  dom-test.js            # jsdom 端到端測試（51 項，跑 tests/mock.html）
+  e2e-live.mjs           # Playwright 真站煙霧測試（AA16，未安裝 playwright 會略過）
   mock.html              # 本地模擬頁（假 claim 按鈕、保護倒數、外星人面板）
 app/                     # 桌面應用版（Electron，不需要開瀏覽器）
   package.json           # electron-builder 設定（nsis + portable）
@@ -464,6 +465,7 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v11.0 | Z1 自動呼叫支援、Z3 手機文件、Z4 Webhook 事件過濾、Z5 成功率折線、Z6 目標切換紀錄、Z7 mock 頁 JOIN/SHARE、Z8 pageText 降頻、Z9 預設組 5 組、Z10 外星人倒數、Z11 Turnstile 提示、Z12 上限動態分配、Z13 歷史 168 小時、Z14 長按開始＝只守、Z15 popup 更多狀態 |
 | v11.1 | Z2 面板文字多語系（`I18N` 字典 + `localizeUi()`，en 全譯、ja/ko fallback） |
 | v11.2 | Y22 W10 新版提示改用 `GM_xmlhttpRequest`（`@grant`＋`@connect`），修正遊戲頁 CSP 擋 `fetch` 的 console 紅字 |
+| v11.6 | AA1 系統匣即時狀態、AA2 全域快捷鍵 F4／F8、AA3 桌面自動更新（electron-updater）、AA4 選單多語系、AA5 托盤圖示狀態、AA6 離線重試頁、AA7 縮放；AA8 統計折線、AA9 國家白／黑名單、AA10 通知格式（Discord embed／ntfy）、AA11 日韓介面補完、AA12 常態分佈反偵測、AA13 各國控制度清單、AA14 智慧排程、AA15 事件回放、AA16 mock Turnstile＋Playwright 真站煙霧腳本 |
 | v11.5 | 修正 `--hidden` 開機自啟參數沒被處理（原本還是會彈窗）；補靜態檢查 |
 | v11.4 | 修正 app 版本比較（`11.3.0` vs `11.3` 會被誤判為有新版）；Y23 桌面應用版上架 Release（安裝檔＋免安裝＋latest.yml） |
 | v11.3 | Y23 **桌面應用版（Electron）**：`app/`（不需要開瀏覽器）、系統匣常駐、防休眠、開機自啟、背景不節流、更新提示、單一實例；`scripts/build-app.mjs` 打包 NSIS＋portable；`.github/workflows/app.yml` 自動出包並附加到 Release |
