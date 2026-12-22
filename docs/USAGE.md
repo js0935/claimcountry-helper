@@ -1,4 +1,4 @@
-﻿# 使用教學（Claim Your Country 點擊助手 v11.3）
+﻿# 使用教學（Claim Your Country 點擊助手 v11.4）
 
 ## 一、安裝
 

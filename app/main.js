@@ -240,6 +240,8 @@ function buildTray() {
 
 // ── 更新檢查（主程序不受頁面 CSP 限制）──────────────────
 let updateBusy = false;
+// 應用版版本是 semver（11.3.0），userscript 是 11.3 → 比較前先正規化
+const normVer = v => String(v || '').replace(/\.0+$/, '');
 async function checkUpdate(manual) {
   if (updateBusy) return;
   updateBusy = true;
@@ -247,7 +249,7 @@ async function checkUpdate(manual) {
     const txt = await getJsonText(RAW_USER);
     const m = txt.match(/\/\/ @version\s+([\d.]+)/);
     const remote = m ? m[1] : '';
-    if (remote && remote !== APP_VER) {
+    if (remote && normVer(remote) !== normVer(APP_VER)) {
       if (manual) {
         const r = await dialog.showMessageBox(win, {
           type: 'info',

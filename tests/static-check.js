@@ -209,6 +209,7 @@ ok('Y23 app 遮罩 Electron UA', appMain.includes('setUserAgent'));
 ok('Y23 app 打包設定（nsis+portable）', Array.isArray(appPkg.build.win.target) && appPkg.build.win.target.includes('nsis') && appPkg.build.win.target.includes('portable'));
 ok('Y23 app icon 存在', fs.existsSync(path.join(root, 'app/icon.png')));
 ok('Y23 app 打包腳本存在', fs.existsSync(path.join(root, 'scripts/build-app.mjs')));
+ok('Y23 app 版本比較會正規化 semver', appMain.includes('normVer') && appMain.includes('normVer(remote) !== normVer(APP_VER)'));
 
 // 語法檢查
 let syntaxOk = true;
