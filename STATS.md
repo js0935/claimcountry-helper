@@ -1,17 +1,12 @@
 # 發佈統計
 
-> 由 `scripts/fetch-stats.mjs` 自動產生（GitHub Actions 每日執行），最後更新：2026-12-22 14:44:20 UTC
+> 由 `scripts/fetch-stats.mjs` 自動產生（GitHub Actions 每日執行），最後更新：2026-12-22 14:44:39 UTC
 
 ## Greasy Fork（腳本 612153）
 
 - 頁面：https://greasyfork.org/zh-TW/scripts/612153
-- 安裝總數：**1**
-- 檢查更新次數：**1**
-
-| 日期 | 安裝 | 檢查更新 |
-|---|---|---|
-| 2026-12-21 | 0 | 0 |
-| 2026-12-22 | 1 | 1 |
+- 安裝總數：**0**
+- 檢查更新次數：**0**
 
 ## GitHub Releases（附件下載次數）
 
