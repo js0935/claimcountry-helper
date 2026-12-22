@@ -56,6 +56,8 @@
     cb('cc-h-smartdef', S.smartDefend) + '智慧防守：本國 100% 就不點（X14）</label>' +
     cb('cc-h-adaptive', S.adaptiveDefend) + '自適應守／攻：本國 >60% 就轉攻（Y6）</label>' +
     cb('cc-h-defonly', S.defendOnly) + '只守不打目標（Y8）</label>' +
+    cb('cc-h-autodefend', S.autoDefend) + '自動回防：自己被攻擊時優先回本國（Y20）</label>' +
+    cb('cc-h-keepawake', S.keepAwake) + '保持螢幕長亮（手機用，Y21）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +

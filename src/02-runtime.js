@@ -206,3 +206,24 @@
     log('U4 上限已達，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
   }
 
+  // ── Y21 保持螢幕長亮（Screen Wake Lock API，手機用）──────
+  let wakeLock = null;
+  async function acquireWake() {
+    try {
+      if (!S.keepAwake || !S.running) return;
+      if (!('wakeLock' in navigator) || wakeLock) return;
+      if (document.visibilityState !== 'visible') return;
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+      log('Y21 螢幕保持長亮');
+    } catch (e) {}
+  }
+  function releaseWake() {
+    try { if (wakeLock) { wakeLock.release(); wakeLock = null; log('Y21 已釋放螢幕長亮'); } } catch (e) {}
+  }
+  try {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && S.running) acquireWake();
+    });
+  } catch (e) {}
+

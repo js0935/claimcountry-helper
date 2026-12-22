@@ -162,6 +162,8 @@ ok('Y15 popup 即時狀態', read('extension/bridge.js').includes('ccStatus') &&
 ok('Y17 Telegram webhook 格式', user.includes('api\\.telegram\\.org') && user.includes("'&text=' + encodeURIComponent(text)"));
 ok('Y18 myName 解析（N8 優先防守）', user.includes('你為網路連線所在的國家') && user.includes("store.get('myName'"));
 ok('Y19 只按求助 JOIN（不按 SHARE）', user.includes('div.invite.help button.ijoin') && user.includes("closest('.invite.claimed')"));
+ok('Y20 自動回防', user.includes('cc-h-autodefend') && user.includes('Y20 自動回防'));
+ok('Y21 螢幕長亮 Wake Lock', user.includes('cc-h-keepawake') && user.includes('wakeLock.request') && user.includes('acquireWake'));
 ok('Y13 src/ 合併與 cc-helper.user.js 一致', (function () {
   const d = path.join(root, 'src');
   if (!fs.existsSync(d)) return false;

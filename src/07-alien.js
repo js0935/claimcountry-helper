@@ -177,6 +177,7 @@
     goBtn.textContent = T.stop; goBtn.style.background = '#c0392b';
     store.set('wasRunning', true);
     bcSend({ t: 'start' });
+    acquireWake();
     log('開始（' + S.cps + '/s）');
     loop();
   }
@@ -185,6 +186,7 @@
     goBtn.textContent = T.start; goBtn.style.background = '#2d6cdf';
     store.set('wasRunning', false); saveStats();
     bcSend({ t: 'stop' });
+    releaseWake();
     status('已停止'); stat();
   }
   function toggle() {

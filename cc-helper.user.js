@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      10.8
+// @version      10.9
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -85,6 +85,7 @@
     guard: store.get('guard', true), antiDetect: store.get('antiDetect', true), lastClick: null,
     voteSmart: store.get('voteSmart', false), smartDefend: store.get('smartDefend', true),
     adaptiveDefend: store.get('adaptiveDefend', false), defendOnly: store.get('defendOnly', false),
+    autoDefend: store.get('autoDefend', true), keepAwake: store.get('keepAwake', true),
     frenzyHist: store.get('frenzyHist', []) || [], preset: store.get('preset', '預設'),
     hold: null, claimNotified: false, holdSrc: '',
     hourlyCap: store.get('hourlyCap', 150), dailyCap: store.get('dailyCap', 500),
@@ -92,7 +93,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '10.8';
+  const VERSION = '10.9';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -303,6 +304,27 @@
     log('U4 上限已達，' + Math.max(1, Math.ceil((S.capUntil - Date.now()) / 60000)) + ' 分後自動恢復');
   }
 
+  // ── Y21 保持螢幕長亮（Screen Wake Lock API，手機用）──────
+  let wakeLock = null;
+  async function acquireWake() {
+    try {
+      if (!S.keepAwake || !S.running) return;
+      if (!('wakeLock' in navigator) || wakeLock) return;
+      if (document.visibilityState !== 'visible') return;
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+      log('Y21 螢幕保持長亮');
+    } catch (e) {}
+  }
+  function releaseWake() {
+    try { if (wakeLock) { wakeLock.release(); wakeLock = null; log('Y21 已釋放螢幕長亮'); } } catch (e) {}
+  }
+  try {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && S.running) acquireWake();
+    });
+  } catch (e) {}
+
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
   stl.textContent = '#cc-helper-ui{max-width:92vw;max-height:calc(100vh - 90px);display:flex;flex-direction:column}#cc-h-body{overflow-y:auto;overflow-x:hidden;padding-right:2px}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cc-h-adv>summary{list-style:none}#cc-h-adv>summary::-webkit-details-marker{display:none}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px;max-height:calc(100vh - 60px)}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:54px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
@@ -361,6 +383,8 @@
     cb('cc-h-smartdef', S.smartDefend) + '智慧防守：本國 100% 就不點（X14）</label>' +
     cb('cc-h-adaptive', S.adaptiveDefend) + '自適應守／攻：本國 >60% 就轉攻（Y6）</label>' +
     cb('cc-h-defonly', S.defendOnly) + '只守不打目標（Y8）</label>' +
+    cb('cc-h-autodefend', S.autoDefend) + '自動回防：自己被攻擊時優先回本國（Y20）</label>' +
+    cb('cc-h-keepawake', S.keepAwake) + '保持螢幕長亮（手機用，Y21）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +
@@ -490,6 +514,12 @@
   bindToggle('cc-h-smartdef', 'smartDefend');
   bindToggle('cc-h-adaptive', 'adaptiveDefend');
   bindToggle('cc-h-defonly', 'defendOnly');
+  bindToggle('cc-h-autodefend', 'autoDefend');
+  bindToggle('cc-h-keepawake', 'keepAwake');
+  $('cc-h-keepawake').onchange = () => {
+    S.keepAwake = $('cc-h-keepawake').checked; store.set('keepAwake', S.keepAwake);
+    if (S.keepAwake && S.running) acquireWake(); else releaseWake();
+  };
   function applyStealth() { try { ui.style.opacity = S.stealth ? '0.35' : '1'; mini.style.opacity = S.stealth ? '0.5' : '1'; } catch (e) {} }
   $('cc-h-stealth').onchange = () => { S.stealth = $('cc-h-stealth').checked; store.set('stealth', S.stealth); applyStealth(); };
   applyStealth();
@@ -497,7 +527,7 @@
 
   // ── N6 設定匯出/匯入 ───────────────────────────────
   function exportSettings() {
-    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
+    const o = { cps: S.cps, autoJoin: S.autoJoin, autoSwitch: S.autoSwitch, autoNext: S.autoNext, humanRest: S.humanRest, autoVote: S.autoVote, notify: S.notify, rotate: S.rotate, attackMode: S.attackMode, autoAlly: S.autoAlly, autoChat: S.autoChat, autoAllyApply: S.autoAllyApply, allyAssist: S.allyAssist, alienMode: S.alienMode, alienPause: S.alienPause, scoreMode: S.scoreMode, stealth: S.stealth, autoRun: S.autoRun, guard: S.guard, antiDetect: S.antiDetect, voteSmart: S.voteSmart, smartDefend: S.smartDefend, adaptiveDefend: S.adaptiveDefend, defendOnly: S.defendOnly, autoDefend: S.autoDefend, keepAwake: S.keepAwake, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap, webhook: S.webhook, schedule: S.schedule };
     const s = JSON.stringify(o);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     log('N6 匯出: ' + s);
@@ -512,7 +542,7 @@
       const raw = JSON.parse(s);
       // Q4：支援 P9 備份檔（{version, settings, stats, hist}）與 N6 純設定
       const o = raw.settings || raw;
-      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
+      for (const k of ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'hourlyCap', 'dailyCap', 'webhook', 'schedule']) {
         if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
       }
       if (raw.stats) {
@@ -902,7 +932,12 @@
       const rows = await openAttackList();
       if (!rows || !rows.length) { openMyCountry(); log('N3 清單空 → 回我的國家'); return; }
       let pick = null;
-      if (S.allyAssist && S.allyNames.length) {
+      // Y20：自動回防 — 被攻擊清單裡有自己的國家就優先回防
+      if (S.autoDefend && S.myName) {
+        const mine = rows.find(r => nmOf(r) === S.myName);
+        if (mine) { pick = mine; log('Y20 自動回防 → ' + S.myName); }
+      }
+      if (!pick && S.allyAssist && S.allyNames.length) {
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
         const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
         if (hit) { pick = hit; log('M3 盟友協助 → ' + nmOf(hit)); }
@@ -1275,6 +1310,7 @@
     goBtn.textContent = T.stop; goBtn.style.background = '#c0392b';
     store.set('wasRunning', true);
     bcSend({ t: 'start' });
+    acquireWake();
     log('開始（' + S.cps + '/s）');
     loop();
   }
@@ -1283,6 +1319,7 @@
     goBtn.textContent = T.start; goBtn.style.background = '#2d6cdf';
     store.set('wasRunning', false); saveStats();
     bcSend({ t: 'stop' });
+    releaseWake();
     status('已停止'); stat();
   }
   function toggle() {

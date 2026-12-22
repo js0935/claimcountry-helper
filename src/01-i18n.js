@@ -48,6 +48,7 @@
     guard: store.get('guard', true), antiDetect: store.get('antiDetect', true), lastClick: null,
     voteSmart: store.get('voteSmart', false), smartDefend: store.get('smartDefend', true),
     adaptiveDefend: store.get('adaptiveDefend', false), defendOnly: store.get('defendOnly', false),
+    autoDefend: store.get('autoDefend', true), keepAwake: store.get('keepAwake', true),
     frenzyHist: store.get('frenzyHist', []) || [], preset: store.get('preset', '預設'),
     hold: null, claimNotified: false, holdSrc: '',
     hourlyCap: store.get('hourlyCap', 150), dailyCap: store.get('dailyCap', 500),
@@ -55,6 +56,6 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '10.8';
+  const VERSION = '10.9';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 

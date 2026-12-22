@@ -47,7 +47,12 @@
       const rows = await openAttackList();
       if (!rows || !rows.length) { openMyCountry(); log('N3 清單空 → 回我的國家'); return; }
       let pick = null;
-      if (S.allyAssist && S.allyNames.length) {
+      // Y20：自動回防 — 被攻擊清單裡有自己的國家就優先回防
+      if (S.autoDefend && S.myName) {
+        const mine = rows.find(r => nmOf(r) === S.myName);
+        if (mine) { pick = mine; log('Y20 自動回防 → ' + S.myName); }
+      }
+      if (!pick && S.allyAssist && S.allyNames.length) {
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
         const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
         if (hit) { pick = hit; log('M3 盟友協助 → ' + nmOf(hit)); }
