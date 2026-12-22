@@ -71,7 +71,49 @@
     '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:140px;overflow:hidden"></div>' +
     '</div>' +
     '</div>';
+  // Z2：面板文字多語系（en 全譯；ja/ko 缺的用 en 補）
+  const I18N = {
+    en: {
+      '主頁': 'Home', '工具': 'Tools', '日誌': 'Log', '速度': 'Speed',
+      '時': 'Hour', '日': 'Day',
+      '匯出': 'Export', '匯入': 'Import', '鍵': 'Keys', '重置': 'Reset', '診斷': 'Diag', '自測': 'Self-test', '備份': 'Backup',
+      '鉤子': 'Webhook', '排程': 'Schedule', '統計': 'Stats', '回報': 'Report', '上限': 'Caps', '預設': 'Preset',
+      '進階開關 ▾': 'Advanced ▾',
+      '多目標輪替': 'Rotate targets', '進攻模式': 'Attack mode', '自動同盟投票': 'Auto ally vote', '每日聊天任務': 'Daily chat task',
+      '自動申請同盟': 'Auto apply ally', '盟友協助': 'Ally assist', '外星人模式': 'Alien mode', '外星人期間暫停一般點擊': 'Pause normal clicks during alien event',
+      '權重選國': 'Weighted target', '低調模式': 'Stealth mode', '自主監看：自動開始': 'Auto-run (no F4)', '每小時 150／每日 500 上限守衛': 'Hourly/daily cap guard',
+      '反偵測強化': 'Anti-detection', '投票選最低控制度': 'Vote lowest hold', '智慧防守：本國 100% 就不點': 'Smart defend (skip at 100%)',
+      '自適應守／攻：本國 >60% 就轉攻': 'Adaptive defend (>60% → attack)', '只守不打目標': 'Defend only', '自動回防：自己被攻擊時優先回本國': 'Auto defend home',
+      '保持螢幕長亮': 'Keep screen awake', '自動呼叫支援：本國被攻擊時': 'Auto call for help',
+    },
+    ja: { '主頁': 'ホーム', '工具': 'ツール', '日誌': 'ログ', '重置': 'リセット', '統計': '統計', '速度': '速度', '時': '時', '日': '日' },
+    ko: { '主頁': '홈', '工具': '도구', '日誌': '로그', '重置': '초기화', '統計': '통계', '速度': '속도', '時': '시', '日': '일' },
+  };
+  function localizeUi() {
+    try {
+      if (LANG.startsWith('zh')) return;
+      const lang = LANG.startsWith('ja') ? 'ja' : LANG.startsWith('ko') ? 'ko' : 'en';
+      const d = I18N[lang] || {};
+      const en = I18N.en;
+      const tr = t => d[t] || en[t];
+      const walk = document.createTreeWalker(ui, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walk.nextNode())) {
+        const raw = n.nodeValue || '';
+        const t = raw.trim();
+        if (!t) continue;
+        const base = t.replace(/（[^）]*）$/, '').trim();
+        const hit = tr(t) || tr(base);
+        if (hit) n.nodeValue = raw.replace(t, hit);
+      }
+      for (const el of ui.querySelectorAll('[title]')) {
+        const ti = el.getAttribute('title');
+        if (ti && tr(ti)) el.setAttribute('title', tr(ti));
+      }
+    } catch (e) {}
+  }
   document.documentElement.appendChild(ui);
+  localizeUi();
   const mini = document.createElement('div');
   mini.id = 'cc-h-mini';
   mini.textContent = '🎯';

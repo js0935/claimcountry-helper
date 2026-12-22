@@ -262,6 +262,8 @@
     'Frenzy 衝刺': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false, defendOnly: false }
   };
   const PRESET_ORDER = ['預設', '保守', '激進', '只守', 'Frenzy 衝刺'];
+  const PRESET_LABEL = { '預設': 'Default', '保守': 'Safe', '激進': 'Aggressive', '只守': 'Defend only', 'Frenzy 衝刺': 'Frenzy rush' };
+  const presetLabel = n => (LANG.startsWith('zh') ? n : (PRESET_LABEL[n] || n));
   function applyPreset(name) {
     const p = PRESETS[name]; if (!p) return;
     for (const k in p) { S[k] = p[k]; store.set(k, p[k]); }
@@ -269,10 +271,10 @@
     $('cc-h-cps').value = S.cps; $('cc-h-cpsv').textContent = S.cps;
     const map = { 'cc-h-rest': 'humanRest', 'cc-h-anti': 'antiDetect', 'cc-h-guard': 'guard', 'cc-h-autorun': 'autoRun', 'cc-h-alienpause': 'alienPause', 'cc-h-defonly': 'defendOnly' };
     for (const id in map) { const el = $(id); if (el) el.checked = !!S[map[id]]; }
-    $('cc-h-preset').textContent = name;
+    $('cc-h-preset').textContent = presetLabel(name);
     log('Y10 套用預設：' + name + '（cps ' + S.cps + '）');
   }
-  $('cc-h-preset').textContent = S.preset || '預設';
+  $('cc-h-preset').textContent = presetLabel(S.preset || '預設');
   $('cc-h-preset').onclick = () => {
     const i = PRESET_ORDER.indexOf(S.preset || '預設');
     applyPreset(PRESET_ORDER[(i + 1) % PRESET_ORDER.length]);

@@ -176,6 +176,7 @@ ok('Z13 歷史 168 小時', user.includes('while (hist.length > 168)'));
 ok('Z8 pageText 2 秒＋DOM 變動失效', user.includes('now - cachedAt > 2000') && user.includes('cachedAt = 0'));
 ok('Z7 dom-test 有 JOIN/SHARE 測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('Z7 只按 help JOIN'));
 ok('Z14 長按切換只守', user.includes('longPressDefend') && user.includes('Z14 長按'));
+ok('Z2 面板文字多語系', user.includes('const I18N') && user.includes('function localizeUi') && user.includes("'Home'"));
 ok('Y13 src/ 合併與 cc-helper.user.js 一致', (function () {
   const d = path.join(root, 'src');
   if (!fs.existsSync(d)) return false;

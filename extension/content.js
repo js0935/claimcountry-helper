@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.0
+// @version      11.1
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -96,7 +96,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '11.0';
+  const VERSION = '11.1';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -403,7 +403,49 @@
     '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:140px;overflow:hidden"></div>' +
     '</div>' +
     '</div>';
+  // Z2：面板文字多語系（en 全譯；ja/ko 缺的用 en 補）
+  const I18N = {
+    en: {
+      '主頁': 'Home', '工具': 'Tools', '日誌': 'Log', '速度': 'Speed',
+      '時': 'Hour', '日': 'Day',
+      '匯出': 'Export', '匯入': 'Import', '鍵': 'Keys', '重置': 'Reset', '診斷': 'Diag', '自測': 'Self-test', '備份': 'Backup',
+      '鉤子': 'Webhook', '排程': 'Schedule', '統計': 'Stats', '回報': 'Report', '上限': 'Caps', '預設': 'Preset',
+      '進階開關 ▾': 'Advanced ▾',
+      '多目標輪替': 'Rotate targets', '進攻模式': 'Attack mode', '自動同盟投票': 'Auto ally vote', '每日聊天任務': 'Daily chat task',
+      '自動申請同盟': 'Auto apply ally', '盟友協助': 'Ally assist', '外星人模式': 'Alien mode', '外星人期間暫停一般點擊': 'Pause normal clicks during alien event',
+      '權重選國': 'Weighted target', '低調模式': 'Stealth mode', '自主監看：自動開始': 'Auto-run (no F4)', '每小時 150／每日 500 上限守衛': 'Hourly/daily cap guard',
+      '反偵測強化': 'Anti-detection', '投票選最低控制度': 'Vote lowest hold', '智慧防守：本國 100% 就不點': 'Smart defend (skip at 100%)',
+      '自適應守／攻：本國 >60% 就轉攻': 'Adaptive defend (>60% → attack)', '只守不打目標': 'Defend only', '自動回防：自己被攻擊時優先回本國': 'Auto defend home',
+      '保持螢幕長亮': 'Keep screen awake', '自動呼叫支援：本國被攻擊時': 'Auto call for help',
+    },
+    ja: { '主頁': 'ホーム', '工具': 'ツール', '日誌': 'ログ', '重置': 'リセット', '統計': '統計', '速度': '速度', '時': '時', '日': '日' },
+    ko: { '主頁': '홈', '工具': '도구', '日誌': '로그', '重置': '초기화', '統計': '통계', '速度': '속도', '時': '시', '日': '일' },
+  };
+  function localizeUi() {
+    try {
+      if (LANG.startsWith('zh')) return;
+      const lang = LANG.startsWith('ja') ? 'ja' : LANG.startsWith('ko') ? 'ko' : 'en';
+      const d = I18N[lang] || {};
+      const en = I18N.en;
+      const tr = t => d[t] || en[t];
+      const walk = document.createTreeWalker(ui, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walk.nextNode())) {
+        const raw = n.nodeValue || '';
+        const t = raw.trim();
+        if (!t) continue;
+        const base = t.replace(/（[^）]*）$/, '').trim();
+        const hit = tr(t) || tr(base);
+        if (hit) n.nodeValue = raw.replace(t, hit);
+      }
+      for (const el of ui.querySelectorAll('[title]')) {
+        const ti = el.getAttribute('title');
+        if (ti && tr(ti)) el.setAttribute('title', tr(ti));
+      }
+    } catch (e) {}
+  }
   document.documentElement.appendChild(ui);
+  localizeUi();
   const mini = document.createElement('div');
   mini.id = 'cc-h-mini';
   mini.textContent = '🎯';
@@ -768,6 +810,8 @@
     'Frenzy 衝刺': { cps: 8, humanRest: false, antiDetect: false, guard: false, autoRun: true, alienPause: false, defendOnly: false }
   };
   const PRESET_ORDER = ['預設', '保守', '激進', '只守', 'Frenzy 衝刺'];
+  const PRESET_LABEL = { '預設': 'Default', '保守': 'Safe', '激進': 'Aggressive', '只守': 'Defend only', 'Frenzy 衝刺': 'Frenzy rush' };
+  const presetLabel = n => (LANG.startsWith('zh') ? n : (PRESET_LABEL[n] || n));
   function applyPreset(name) {
     const p = PRESETS[name]; if (!p) return;
     for (const k in p) { S[k] = p[k]; store.set(k, p[k]); }
@@ -775,10 +819,10 @@
     $('cc-h-cps').value = S.cps; $('cc-h-cpsv').textContent = S.cps;
     const map = { 'cc-h-rest': 'humanRest', 'cc-h-anti': 'antiDetect', 'cc-h-guard': 'guard', 'cc-h-autorun': 'autoRun', 'cc-h-alienpause': 'alienPause', 'cc-h-defonly': 'defendOnly' };
     for (const id in map) { const el = $(id); if (el) el.checked = !!S[map[id]]; }
-    $('cc-h-preset').textContent = name;
+    $('cc-h-preset').textContent = presetLabel(name);
     log('Y10 套用預設：' + name + '（cps ' + S.cps + '）');
   }
-  $('cc-h-preset').textContent = S.preset || '預設';
+  $('cc-h-preset').textContent = presetLabel(S.preset || '預設');
   $('cc-h-preset').onclick = () => {
     const i = PRESET_ORDER.indexOf(S.preset || '預設');
     applyPreset(PRESET_ORDER[(i + 1) % PRESET_ORDER.length]);
