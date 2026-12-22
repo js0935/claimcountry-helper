@@ -163,14 +163,18 @@
   })();
 
   // ── W10 有新版提示（比對 GitHub raw 的 @version）─────
+  // Y22：頁面 CSP 為 connect-src 'self' wss: ws:，直接用 fetch 會被擋並在 console 噴紅字。
+  //      改用 GM_xmlhttpRequest（Tampermonkey 不受頁面 CSP 限制）；沒有 GM API 就靜默跳過。
   (function checkLatest() {
     try {
-      fetch('https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js', { cache: 'no-store' })
-        .then(r => (r.ok ? r.text() : ''))
-        .then(t => {
-          const m = t.match(/\/\/ @version\s+([\d.]+)/);
-          if (m && m[1] && m[1] !== VERSION) { log('W10 有新版: v' + m[1] + '（目前 v' + VERSION + '）'); notify('Claim Your Country', '有新版 v' + m[1]); }
-        }).catch(() => {});
+      const url = 'https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js';
+      const onText = t => {
+        const m = String(t || '').match(/\/\/ @version\s+([\d.]+)/);
+        if (m && m[1] && m[1] !== VERSION) { log('W10 有新版: v' + m[1] + '（目前 v' + VERSION + '）'); notify('Claim Your Country', '有新版 v' + m[1]); }
+      };
+      if (typeof GM_xmlhttpRequest === 'function') {
+        GM_xmlhttpRequest({ method: 'GET', url, onload: r => onText(r.responseText), onerror: () => {} });
+      }
     } catch (e) {}
   })();
 

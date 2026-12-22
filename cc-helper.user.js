@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.1
+// @version      11.2
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -14,7 +14,8 @@
 // @match        https://www.claimcountry.world/*
 // @updateURL    https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @connect      raw.githubusercontent.com
 // @run-at       document-idle
 // ==/UserScript==
 (function () {
@@ -96,7 +97,7 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '11.1';
+  const VERSION = '11.2';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1628,14 +1629,18 @@
   })();
 
   // ── W10 有新版提示（比對 GitHub raw 的 @version）─────
+  // Y22：頁面 CSP 為 connect-src 'self' wss: ws:，直接用 fetch 會被擋並在 console 噴紅字。
+  //      改用 GM_xmlhttpRequest（Tampermonkey 不受頁面 CSP 限制）；沒有 GM API 就靜默跳過。
   (function checkLatest() {
     try {
-      fetch('https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js', { cache: 'no-store' })
-        .then(r => (r.ok ? r.text() : ''))
-        .then(t => {
-          const m = t.match(/\/\/ @version\s+([\d.]+)/);
-          if (m && m[1] && m[1] !== VERSION) { log('W10 有新版: v' + m[1] + '（目前 v' + VERSION + '）'); notify('Claim Your Country', '有新版 v' + m[1]); }
-        }).catch(() => {});
+      const url = 'https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js';
+      const onText = t => {
+        const m = String(t || '').match(/\/\/ @version\s+([\d.]+)/);
+        if (m && m[1] && m[1] !== VERSION) { log('W10 有新版: v' + m[1] + '（目前 v' + VERSION + '）'); notify('Claim Your Country', '有新版 v' + m[1]); }
+      };
+      if (typeof GM_xmlhttpRequest === 'function') {
+        GM_xmlhttpRequest({ method: 'GET', url, onload: r => onText(r.responseText), onerror: () => {} });
+      }
     } catch (e) {}
   })();
 

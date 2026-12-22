@@ -59,6 +59,6 @@
     frenzySoon: false, alienSoon: false, myCountries: 0, missions: [],
     claims: store.get('claims', []) || [], engage: store.get('engage', 0), holdSeen: false,
   };
-  const VERSION = '11.1';
+  const VERSION = '11.2';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 

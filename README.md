@@ -1,4 +1,4 @@
-# claimcountry-helper
+﻿# claimcountry-helper
 
 [![CI](https://github.com/js0935/claimcountry-helper/actions/workflows/ci.yml/badge.svg)](https://github.com/js0935/claimcountry-helper/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/js0935/claimcountry-helper)](https://github.com/js0935/claimcountry-helper/releases/latest)
@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** 兩用，目前版本 **v11.1**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** 兩用，目前版本 **v11.2**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
