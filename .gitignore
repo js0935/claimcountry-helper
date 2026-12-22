@@ -1,7 +1,7 @@
-node_modules/
+﻿node_modules/
 dist-app/
-main.js
-lib.js
+/main.js
+/lib.js
 *.log
 *.py
 scan*.txt
