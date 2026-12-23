@@ -123,9 +123,16 @@
   function notify(title, body, level) {
     if (!S.notify || S.stealth) return;
     const lv = (level === 'warn' || level === 'success') ? level : 'info';
-    try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
+    // AD1：Chrome 要求「使用者互動後」才允許 vibrate / AudioContext，未互動就直接略過（避免 console 紅字）
+    let activated = true;
+    try { if (navigator.userActivation && typeof navigator.userActivation.hasBeenActive === 'boolean') activated = navigator.userActivation.hasBeenActive; } catch (e) {}
+    if (activated) {
+      try { if (navigator.vibrate) navigator.vibrate([120]); } catch (e) {}
+    }
     try { if (typeof Notification === 'function') { if (Notification.permission === 'granted') new Notification(title, { body: body || '' }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } } catch (e) {}
-    try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
+    if (activated) {
+      try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { const ctx = new AC(); const o = ctx.createOscillator(); o.connect(ctx.destination); o.frequency.value = 880; o.start(); o.stop(ctx.currentTime + 0.12); } } catch (e) {}
+    }
     // Q18 / Y12 Webhook 推播（可多個 URL，用逗號或換行分隔；Y17：Telegram；Z4：關鍵字過濾；AA10：Discord embed／ntfy／通用 JSON）
     if (S.webhook) {
       const text = '[' + title + '] ' + (body || '');
