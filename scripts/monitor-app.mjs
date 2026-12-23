@@ -110,13 +110,59 @@ while (Date.now() - t0 < secs * 1000) {
       holdTxt: (document.querySelector('.sheet .hold-txt')||{}).textContent||'',
       claimBtn: (document.querySelector('button.claim')||{}).textContent||'',
       path: location.pathname,
+      settings: (()=>{try{
+        const g2=k=>{try{return JSON.parse(localStorage.getItem('c c h:'+k))}catch(e){return null}};
+        const keys=['autoVote','autoSwitch','autoNext','smartDefend','adaptiveDefend','defendOnly','autoDefend','defendFirst','autoRun','autoJoin','scoreMode','attackMode','rotate'];
+        const o={}; for(const k of keys) o[k]=g2(k);
+        return o;
+      }catch(e){return {}}})(),
+      tm: (()=>{const e=document.querySelector('.target-mark'); if(!e) return 'none'; const r=e.getBoundingClientRect(); return Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height);})(),
+      claimVisible: (()=>{const b=document.querySelector('button.claim'); return b ? (b.offsetParent!==null) : false;})(),
+      // AG4：點擊效率統計（events 是助手的事件回放，最多 300 筆）
+      eff: (()=>{try{
+        const evs = g('events')||[];
+        const since = Date.now() - 60000;
+        const rec = evs.filter(e=>e.t>=since);
+        const c = (re,arr)=>arr.filter(e=>re.test(e.m||'')).length;
+        return {
+          clicks60: c(/claim pointerdown/, rec),
+          clicksAll: c(/claim pointerdown/, evs),
+          sw60: c(/U6 自動切換/, rec),
+          x1460: c(/X14/, rec),
+          af260: c(/AF2 防守優先/, rec),
+          rest60: c(/U13 人味休息/, rec),
+          evCount: evs.length,
+        };
+      }catch(e){return {err:String(e)}}})()
     };
   }catch(e){return {err:String(e)}}})())`);
-  try { const s = JSON.parse(snap); snapshots.push(s); console.log('t+' + Math.round((Date.now() - t0) / 1000) + 's ' + (s.status || '').slice(0, 50) + ' | ' + (s.logTail || []).join(' ; ').slice(-160)); } catch (e) {}
+  try {
+    const s = JSON.parse(snap); snapshots.push(s);
+    const e = s.eff || {};
+    console.log('t+' + Math.round((Date.now() - t0) / 1000) + 's ' + (s.status || '').slice(0, 42) +
+      ' | 點擊60s=' + (e.clicks60 ?? '?') + ' 切換60s=' + (e.sw60 ?? '?') + ' X14=' + (e.x1460 ?? '?') + ' AF2=' + (e.af260 ?? '?') + ' 休息=' + (e.rest60 ?? '?') +
+      ' | tm=' + (s.tm || '?') + ' claim=' + (s.claimVisible ? 'Y' : 'N') + ' | ' + ((s.logTail || []).slice(-1)[0] || '').slice(0, 50));
+  } catch (e) {}
 }
 const last = snapshots[snapshots.length - 1] || {};
 console.log('\n=== 最後狀態 ===');
 console.log(JSON.stringify(last, null, 1));
+
+// AG4：點擊效率摘要
+{
+  const effs = snapshots.map(s => s.eff || {}).filter(e => typeof e.clicks60 === 'number');
+  if (effs.length) {
+    const lastE = effs[effs.length - 1];
+    const maxC = Math.max(...effs.map(e => e.clicks60));
+    const avgC = Math.round(effs.reduce((a, e) => a + e.clicks60, 0) / effs.length);
+    const maxSw = Math.max(...effs.map(e => e.sw60));
+    console.log('\n=== 點擊效率（60 秒滑動視窗）===');
+    console.log('點擊/分：最大 ' + maxC + '、平均 ' + avgC + '、最後 ' + lastE.clicks60 + '（總 ' + (lastE.clicksAll ?? '?') + '）');
+    console.log('U6 切換/分：最大 ' + maxSw + '、最後 ' + lastE.sw60 + ' ｜ X14 跳過 ' + lastE.x1460 + ' ｜ AF2 防守選國 ' + lastE.af260 + ' ｜ 人味休息 ' + lastE.rest60);
+    if (last.run && lastE.clicks60 === 0) console.log('⚠ 有在跑但最近 60 秒 0 次點擊');
+    if (lastE.sw60 > lastE.clicks60 && lastE.sw60 > 0) console.log('⚠ 切換次數多於點擊次數（可能一直在切國）');
+  }
+}
 
 console.log('\n=== console（' + consoleLogs.length + ' 筆）===');
 for (const c of consoleLogs.slice(-25)) console.log('[' + c.level + '] ' + c.text.slice(0, 300));

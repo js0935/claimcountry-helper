@@ -131,6 +131,18 @@
       // Y20：自動回防 — 被攻擊清單裡有自己的國家就優先回防
       // AF3：但若本國控制度已達「智慧防守」門檻（自適應開=60，否則 100），回防只會被 X14 立刻踢回目標國 → 不要選它
       const defendCutNow = S.adaptiveDefend ? 60 : 100;
+      // AF7：清單裡的己方國家全部已達門檻（不用防守）→ 不要切過去（會被 X14 踢回，變成每 8 秒來回切、0 點擊）
+      {
+        const needDefend = rows.filter(r => ctrlOf(r) < defendCutNow);
+        const bountyRow = (bountyActive() && S.bounty.name) ? rows.find(r => nmOf(r) === S.bounty.name) : null;
+        if (!needDefend.length && !bountyRow) {
+          try { closeAttackList(); } catch (e) {}
+          S.noDefendUntil = Date.now() + 60000;   // AF8：60 秒內不用再開清單
+          const okT = tryGoTarget();
+          if (okT) log('AF7 沒有需要防守的國（全部 ≥ ' + defendCutNow + '%）→ 留在目標國');
+          return;
+        }
+      }
       if (S.autoDefend && S.myName) {
         const mine = rows.find(r => nmOf(r) === S.myName);
         if (mine && ctrlOf(mine) < defendCutNow) { pick = mine; log('Y20 自動回防 → ' + S.myName + ' (' + ctrlOf(mine) + '%)'); }

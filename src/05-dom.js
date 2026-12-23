@@ -32,6 +32,48 @@
     return true;
   }
 
+  // AF9：沒有投票目標（沒有 .target-mark）時，用遊戲的「搜尋」清單找一個敵國開來打
+  let af9At = 0;
+  async function findEnemyTarget() {
+    if (Date.now() - af9At < 60000) return false;
+    af9At = Date.now();
+    try {
+      const sb = [...document.querySelectorAll('button[aria-label]')].find(b => /搜尋|search/i.test(b.getAttribute('aria-label') || ''));
+      if (!sb) { log('AF9 找不到搜尋按鈕'); return false; }
+      sb.click();
+      await sleep(700);
+      const rows = [...document.querySelectorAll('div.lrow')];
+      if (!rows.length) { log('AF9 搜尋清單空'); return false; }
+      const mine = S.myName || '';
+      const cands = rows.filter(r => {
+        const t = r.textContent || '';
+        return /claimed by|被.*佔領|被.*占领/.test(t) && !(mine && t.includes(mine));
+      });
+      if (!cands.length) { log('AF9 沒有敵國可打'); return false; }
+      for (const r of cands.slice(0, 5)) {
+        r.click();
+        await sleep(450);
+        const stt = claimState();
+        if (stt.exists && !stt.protected && !stt.notTarget) { log('AF9 找到可打的敵國 → ' + nmOf(r)); return true; }
+      }
+      log('AF9 前 5 個敵國都不可打');
+      return false;
+    } catch (e) { return false; }
+  }
+
+  // AF8：前往目標國（找不到 .target-mark = 目前沒有投票目標 → 60 秒內不再重試，避免每 8 秒空轉）
+  function tryGoTarget() {
+    try {
+      if (Date.now() < (S.noTargetUntil || 0)) return false;
+      const ok = goToTarget();
+      if (!ok) {
+        S.noTargetUntil = Date.now() + 60000;
+        log('AF8 沒有目標可打（找不到目標標記）→ 60 秒後再試');
+      }
+      return ok;
+    } catch (e) { return false; }
+  }
+
   function claimState() {
     const b = findClaimBtn();
     if (!b) return { exists: false };

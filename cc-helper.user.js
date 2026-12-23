@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.15
+// @version      11.16
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -104,7 +104,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.15';
+  const VERSION = '11.16';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1214,6 +1214,48 @@
     return true;
   }
 
+  // AF9：沒有投票目標（沒有 .target-mark）時，用遊戲的「搜尋」清單找一個敵國開來打
+  let af9At = 0;
+  async function findEnemyTarget() {
+    if (Date.now() - af9At < 60000) return false;
+    af9At = Date.now();
+    try {
+      const sb = [...document.querySelectorAll('button[aria-label]')].find(b => /搜尋|search/i.test(b.getAttribute('aria-label') || ''));
+      if (!sb) { log('AF9 找不到搜尋按鈕'); return false; }
+      sb.click();
+      await sleep(700);
+      const rows = [...document.querySelectorAll('div.lrow')];
+      if (!rows.length) { log('AF9 搜尋清單空'); return false; }
+      const mine = S.myName || '';
+      const cands = rows.filter(r => {
+        const t = r.textContent || '';
+        return /claimed by|被.*佔領|被.*占领/.test(t) && !(mine && t.includes(mine));
+      });
+      if (!cands.length) { log('AF9 沒有敵國可打'); return false; }
+      for (const r of cands.slice(0, 5)) {
+        r.click();
+        await sleep(450);
+        const stt = claimState();
+        if (stt.exists && !stt.protected && !stt.notTarget) { log('AF9 找到可打的敵國 → ' + nmOf(r)); return true; }
+      }
+      log('AF9 前 5 個敵國都不可打');
+      return false;
+    } catch (e) { return false; }
+  }
+
+  // AF8：前往目標國（找不到 .target-mark = 目前沒有投票目標 → 60 秒內不再重試，避免每 8 秒空轉）
+  function tryGoTarget() {
+    try {
+      if (Date.now() < (S.noTargetUntil || 0)) return false;
+      const ok = goToTarget();
+      if (!ok) {
+        S.noTargetUntil = Date.now() + 60000;
+        log('AF8 沒有目標可打（找不到目標標記）→ 60 秒後再試');
+      }
+      return ok;
+    } catch (e) { return false; }
+  }
+
   function claimState() {
     const b = findClaimBtn();
     if (!b) return { exists: false };
@@ -1362,6 +1404,18 @@
       // Y20：自動回防 — 被攻擊清單裡有自己的國家就優先回防
       // AF3：但若本國控制度已達「智慧防守」門檻（自適應開=60，否則 100），回防只會被 X14 立刻踢回目標國 → 不要選它
       const defendCutNow = S.adaptiveDefend ? 60 : 100;
+      // AF7：清單裡的己方國家全部已達門檻（不用防守）→ 不要切過去（會被 X14 踢回，變成每 8 秒來回切、0 點擊）
+      {
+        const needDefend = rows.filter(r => ctrlOf(r) < defendCutNow);
+        const bountyRow = (bountyActive() && S.bounty.name) ? rows.find(r => nmOf(r) === S.bounty.name) : null;
+        if (!needDefend.length && !bountyRow) {
+          try { closeAttackList(); } catch (e) {}
+          S.noDefendUntil = Date.now() + 60000;   // AF8：60 秒內不用再開清單
+          const okT = tryGoTarget();
+          if (okT) log('AF7 沒有需要防守的國（全部 ≥ ' + defendCutNow + '%）→ 留在目標國');
+          return;
+        }
+      }
       if (S.autoDefend && S.myName) {
         const mine = rows.find(r => nmOf(r) === S.myName);
         if (mine && ctrlOf(mine) < defendCutNow) { pick = mine; log('Y20 自動回防 → ' + S.myName + ' (' + ctrlOf(mine) + '%)'); }
@@ -1708,7 +1762,7 @@
     if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
     if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut, 'warn'); log('點擊用完'); return; }
     if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
-    if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
+    if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000 && Date.now() > (S.noDefendUntil || 0)) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
     const stt = claimState();
     if (!stt.exists) {
       if (!S.noBtnSince) S.noBtnSince = Date.now();
@@ -1755,13 +1809,17 @@
       let ok2 = true;
       if (Date.now() - S.targetAt > 8000) {
         S.targetAt = Date.now();
-        ok2 = goToTarget();
-        log('X14 本國控制度 ' + hNow + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
-        // AF6：找不到目標標記 → 改從「被攻擊中」清單找別的國家，不要一直重開本國面板
-        if (!ok2 && S.autoSwitch && !switching) { try { autoSwitchToAttacked(); } catch (e) {} }
+        ok2 = tryGoTarget();
+        log('X14 本國控制度 ' + hNow + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（目前沒有投票目標）'));
+      }
+      // AF8／AF9：找不到目標（沒有投票目標）→ 先試著從搜尋清單找敵國，找不到就進 60 秒冷卻
+      if (!ok2) {
+        status('沒有目標可打 → 找敵國…'); stat();
+        findEnemyTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 600 : 15000); });
+        return;
       }
       status('X14 本國 ' + hNow + '% ≥ ' + defendCut + '%' + (S.adaptiveDefend ? '（自適應 Y6 開）' : '') + ' → 改打目標國'); stat();
-      S.timer = WT.later(loop, ok2 ? 2000 : 6000); return;
+      S.timer = WT.later(loop, 2000); return;
     }
     // Y8：只守模式 — 目前不是防守按鈕就回本國，不打目標
     if (S.defendOnly && !/防守|守住|Defend|keep it/i.test(stt.text)) {

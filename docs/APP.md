@@ -116,6 +116,8 @@ node scripts/probe-app.mjs             # 探針：停助手 → 開「被攻擊�
 ```
 
 - `monitor-app.mjs` 會忽略遊戲頁自己的 CSP 訊息（Cloudflare beacon），只把我們的錯誤算進去
+- 每 5 秒輸出：狀態、`點擊60s`、`切換60s`、`X14`、`AF2`、`休息`、`tm`（target-mark 座標）、`claim`（按鈕可見）、設定摘要（autoVote／smartDefend／adaptiveDefend／defendFirst／autoRun）
+- 結束時給「點擊效率」摘要，並在「有在跑但 60 秒 0 次點擊」或「切換多於點擊」時加 ⚠
 - 兩支腳本都會自動關掉行程（`process.on('exit')` 殺 child）
 
 ## 常見問題

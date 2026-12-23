@@ -92,7 +92,7 @@
     if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
     if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut, 'warn'); log('點擊用完'); return; }
     if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
-    if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
+    if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000 && Date.now() > (S.noDefendUntil || 0)) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
     const stt = claimState();
     if (!stt.exists) {
       if (!S.noBtnSince) S.noBtnSince = Date.now();
@@ -139,13 +139,17 @@
       let ok2 = true;
       if (Date.now() - S.targetAt > 8000) {
         S.targetAt = Date.now();
-        ok2 = goToTarget();
-        log('X14 本國控制度 ' + hNow + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
-        // AF6：找不到目標標記 → 改從「被攻擊中」清單找別的國家，不要一直重開本國面板
-        if (!ok2 && S.autoSwitch && !switching) { try { autoSwitchToAttacked(); } catch (e) {} }
+        ok2 = tryGoTarget();
+        log('X14 本國控制度 ' + hNow + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（目前沒有投票目標）'));
+      }
+      // AF8／AF9：找不到目標（沒有投票目標）→ 先試著從搜尋清單找敵國，找不到就進 60 秒冷卻
+      if (!ok2) {
+        status('沒有目標可打 → 找敵國…'); stat();
+        findEnemyTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 600 : 15000); });
+        return;
       }
       status('X14 本國 ' + hNow + '% ≥ ' + defendCut + '%' + (S.adaptiveDefend ? '（自適應 Y6 開）' : '') + ' → 改打目標國'); stat();
-      S.timer = WT.later(loop, ok2 ? 2000 : 6000); return;
+      S.timer = WT.later(loop, 2000); return;
     }
     // Y8：只守模式 — 目前不是防守按鈕就回本國，不打目標
     if (S.defendOnly && !/防守|守住|Defend|keep it/i.test(stt.text)) {
