@@ -251,6 +251,7 @@ ok('AD4 配額列顯示懸賞倒數', user.includes(' · 懸賞 ') && user.inclu
 ok('AD5 懸賞紀錄與到期處理', user.includes('S.bountyLog') && user.includes('AD5 懸賞結束'));
 ok('AD6 小工具可調大小並記憶', appMain.includes('resizable: true') && appMain.includes("on('resized'") && appMain.includes('width: b.width'));
 ok('AD7 每日彙總折線圖', user.includes('function renderDaily') && user.includes('cc-h-dhist'));
+ok('AD8 release 支援 --app 同時打包桌面版', read('scripts/release.mjs').includes("args.includes('--app')") && read('scripts/release.mjs').includes('build-app.mjs'));
 
 // 語法檢查
 let syntaxOk = true;

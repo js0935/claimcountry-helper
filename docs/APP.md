@@ -73,6 +73,7 @@ npm i                      # 安裝 electron / electron-builder（devDependencie
 npm run app                # 開發模式直接跑（等同 electron app）
 npm run app:build          # 打包 → dist-app/（NSIS 安裝檔 + portable 免安裝）
 node scripts/build-app.mjs --dir   # 只產出 win-unpacked 目錄（快）
+node scripts/release.mjs 11.12 "notes.md" --app   # 發版時同時本機打包桌面版並上傳到 Release
 ```
 
 產出（`dist-app/`）：

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Y14 Release 自動化：bump 版本（三處）→ build → zip → commit → tag → push → gh release
+// Y14 Release 自動化：bump 版本（三處）→ build → zip →（可選）打包桌面版 → commit → tag → push → gh release
 // 用法：
-//   node scripts/release.mjs 9.8 "release notes 檔路徑"      # 真的發佈
-//   node scripts/release.mjs 9.8 "notes.md" --dry            # 只印出將做的事
+//   node scripts/release.mjs 9.8 "release notes 檔路徑"            # 真的發佈（userscript＋擴充）
+//   node scripts/release.mjs 9.8 "notes.md" --app                 # 同時本機打包 Electron 桌面版並上傳
+//   node scripts/release.mjs 9.8 "notes.md" --dry                 # 只印出將做的事
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -11,9 +12,10 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
+const withApp = args.includes('--app');
 const ver = args.find(a => /^\d+\.\d+$/.test(a));
 const notes = args.find(a => a.endsWith('.md'));
-if (!ver) { console.error('用法：node scripts/release.mjs <版本，如 9.8> [notes.md] [--dry]'); process.exit(1); }
+if (!ver) { console.error('用法：node scripts/release.mjs <版本，如 9.8> [notes.md] [--app] [--dry]'); process.exit(1); }
 
 const p = f => path.join(root, f);
 const read = f => fs.readFileSync(p(f), 'utf8');
@@ -45,6 +47,26 @@ console.log('✅ 版本 ' + old + ' → ' + ver);
 // 2) build（會同步 content.js 並跑全部測試）
 run(process.execPath, ['scripts/build.mjs']);
 
+// 2b) --app：本機打包 Electron 桌面版（NSIS + portable）到 dist-app/
+const appFiles = [];
+if (withApp) {
+  console.log('▶ 打包桌面版（electron-builder）…');
+  if (!dry) {
+    execFileSync(process.execPath, ['scripts/build-app.mjs'], {
+      cwd: root,
+      stdio: 'inherit',
+      env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false' },
+    });
+    const appVer = ver.split('.').length === 2 ? ver + '.0' : ver;
+    for (const f of ['Claim Country Helper Setup ' + appVer + '.exe', 'Claim Country Helper ' + appVer + '.exe', 'latest.yml', 'Claim Country Helper Setup ' + appVer + '.exe.blockmap']) {
+      const full = p(path.join('dist-app', f));
+      if (fs.existsSync(full)) appFiles.push(full);
+      else console.warn('⚠ 找不到 ' + full);
+    }
+    console.log('📦 桌面版：' + appFiles.map(f => path.basename(f)).join('、'));
+  }
+}
+
 // 3) zip
 const zip = path.join(process.env.TEMP || '/tmp', 'claimcountry-helper-extension-v' + ver + '.zip');
 if (!dry) {
@@ -62,8 +84,8 @@ run('git', ['push']);
 run('git', ['push', '--tags']);
 
 // 5) gh release
-const relArgs = ['release', 'create', 'v' + ver, zip, 'cc-helper.user.js', '--title', 'v' + ver];
+const relArgs = ['release', 'create', 'v' + ver, zip, 'cc-helper.user.js', ...appFiles, '--title', 'v' + ver];
 if (notes) relArgs.push('--notes-file', notes); else relArgs.push('--notes', 'v' + ver);
 run('gh', relArgs);
 
-console.log(dry ? '\n(dry-run 結束，沒有實際改動)' : '\n🚀 已發佈 v' + ver);
+console.log(dry ? '\n(dry-run 結束，沒有實際改動)' : '\n🚀 已發佈 v' + ver + (withApp ? '（含桌面版）' : ''));
