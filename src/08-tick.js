@@ -131,7 +131,7 @@
     } catch (e) {}
     if (location.href !== S.lastHref) { S.lastHref = location.href; log('P16 路由 → ' + location.pathname + location.search); }
     if (tickN % 2 === 0) { try { joinTick(); } catch (e) {} }
-    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} try { callHelpTick(); } catch (e) {} }
+    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} try { callHelpTick(); } catch (e) {} try { bountyTick(); } catch (e) {} }
     if (tickN % 15 === 0) { try { chatTask(); } catch (e) {} try { allyTask(); } catch (e) {} }
   }
   // O6：DOM 變動（按鈕文字／事件 chip 變化）時提早跑 tick，最多 400ms 一次

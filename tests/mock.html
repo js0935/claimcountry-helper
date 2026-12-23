@@ -125,6 +125,20 @@
     };
     // AA16：Frenzy 模擬（AA14 智慧排程用）
     window.__frenzy = on => window.__setFrenzy(on);
+    // AD2：懸賞任務模擬
+    window.__bounty = [];
+    window.__showBounty = on => {
+      let e = document.getElementById('bountyCard');
+      if (on) {
+        if (!e) {
+          e = document.createElement('div');
+          e.id = 'bountyCard';
+          e.innerHTML = '<div>懸賞!拿下希臘: 你這一方在線的每位玩家都能獲得2,000-3,000次獎勵點擊。 13m 48s</div><button id="bountyJoin">加入懸賞任務</button>';
+          document.body.appendChild(e);
+          e.querySelector('#bountyJoin').onclick = () => { window.__bounty.push('join'); add('bounty joined'); };
+        }
+      } else if (e) e.remove();
+    };
   </script>
 </body>
 </html>

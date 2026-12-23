@@ -1,3 +1,28 @@
+  // AD2：懸賞任務（bounty）— 看到「加入懸賞任務」就自動按（15 秒最多一次）
+  function bountyTick() {
+    if (!S.autoBounty || !S.running) return;
+    const now = Date.now();
+    if (now - S.bountyAt < 15000) return;
+    let b = null;
+    try {
+      b = [...document.querySelectorAll('button')].find(x => x.offsetParent !== null && /加入懸賞|Join bounty/i.test((x.textContent || '').trim()));
+    } catch (e) {}
+    if (!b) return;
+    S.bountyAt = now;
+    let ctx = '';
+    try { ctx = (b.closest('div,section,li,article') || b.parentElement || document.body).textContent || ''; } catch (e) {}
+    const cm = ctx.match(/拿下\s*([^\s:：!！。]+)/) || ctx.match(/take\s+([A-Za-z\u00C0-\u024F\u4e00-\u9fff]+)/i);
+    const tm = ctx.match(/(\d+m\s*\d+s|\d{1,2}:\d{2})/);
+    try { b.click(); } catch (e) {}
+    log('AD2 加入懸賞' + (cm ? ' → ' + cm[1] : '') + (tm ? '（剩 ' + tm[1] + '）' : ''));
+    try { notify('Claim Your Country', '已加入懸賞' + (cm ? '：' + cm[1] : '') + (tm ? '（剩 ' + tm[1] + '）' : ''), 'success'); } catch (e) {}
+    try {
+      S.switchLog.push({ t: Date.now(), name: cm ? cm[1] : '懸賞', why: 'AD2' });
+      while (S.switchLog.length > 30) S.switchLog.shift();
+      store.set('switchLog', S.switchLog);
+    } catch (e) {}
+  }
+
   // Z1：自己被攻擊時自動按「呼叫支援」（CALL FOR HELP）
   function callHelpTick() {
     if (!S.autoCallHelp || !S.running) return;
