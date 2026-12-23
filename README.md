@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.17**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.18**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -465,6 +465,7 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v11.0 | Z1 自動呼叫支援、Z3 手機文件、Z4 Webhook 事件過濾、Z5 成功率折線、Z6 目標切換紀錄、Z7 mock 頁 JOIN/SHARE、Z8 pageText 降頻、Z9 預設組 5 組、Z10 外星人倒數、Z11 Turnstile 提示、Z12 上限動態分配、Z13 歷史 168 小時、Z14 長按開始＝只守、Z15 popup 更多狀態 |
 | v11.1 | Z2 面板文字多語系（`I18N` 字典 + `localizeUi()`，en 全譯、ja/ko fallback） |
 | v11.2 | Y22 W10 新版提示改用 `GM_xmlhttpRequest`（`@grant`＋`@connect`），修正遊戲頁 CSP 擋 `fetch` 的 console 紅字 |
+| v11.18 | AF11 巡邏防守：用遊戲「搜尋」清單列出己方佔領國，控制度 < 100% 就切過去守（30 秒內門檻固定 100%，不受自適應 Y6 影響）；AG6 打包前清掉 dist-app 舊版與中間檔 |
 | v11.17 | AF10 自適應 Y6 開啟時每 5 分鐘提示「門檻 60%、要守到 100% 請關閉」；AG4 監測新增母艦點擊數（`母艦60s`） |
 | v11.16 | AF7 沒有需要防守的國就不切國、AF8 沒有投票目標時 60 秒冷卻（不再每 8 秒空轉）、AF9 沒有投票目標時用「搜尋」清單找敵國來打；AG4 監測加入點擊效率統計（點擊／切換／X14／AF2／休息） |
 | v11.15 | AF3–AF6 修正「防守↔目標」來回切換（達門檻不回防、U7 不選已達門檻本國、切國 2 秒緩衝、找不到目標標記改走清單）；AG1／AG2 桌面版自動監測與探針腳本（CDP） |
