@@ -236,6 +236,14 @@ ok('AB5 通知等級接上', user.includes("'你幫助佔領了一個國家！',
 ok('AB6 記住視窗位置大小', appMain.includes('loadBounds') && appMain.includes('saveBounds') && appMain.includes('window.json'));
 ok('AB7 統計顯示每日彙總與事件數', user.includes('事件回放保留') && user.includes('S.dailyStats'));
 ok('AB8 CSV 含事件回放', user.includes('AB8：CSV 也匯出事件回放'));
+// AC 系列
+ok('AC1 系統匣設定檔切換', appMain.includes('function buildTrayMenu') && appMain.includes('__ccLoadProfile') && user.includes('window.__ccLoadProfile'));
+ok('AC2 小工具視窗位置記憶', appMain.includes('widget.json') && appMain.includes('saveWidgetBounds') && appMain.includes('loadWidgetBounds'));
+ok('AC3 小工具雙擊開主視窗（IPC）', appMain.includes('widget-preload.js') && appMain.includes("ipcMain.on('widget:show-main'") && fs.existsSync(path.join(root, 'app/widget-preload.js')));
+ok('AC4 緊急停止鉤子', user.includes('window.__ccPanic') && appMain.includes("t('panic')"));
+ok('AC5 日誌／診斷附環境資訊', user.includes('function envLine') && user.includes('env: envLine()'));
+ok('AC6 多語系 README 同步版本', read('README.en.md').includes('v11.8') && read('README.ja.md').includes('v11.8') && read('README.ko.md').includes('v11.8'));
+ok('AC7 app 打包清單含小工具 preload 與托盤圖示', ['widget-preload.js', 'tray-run.png', 'tray-stop.png', 'tray-ts.png'].every(f => appPkg.build.files.includes(f)));
 
 // 語法檢查
 let syntaxOk = true;

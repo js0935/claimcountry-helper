@@ -1,6 +1,6 @@
 # claimcountry-helper
 
-Auto-click helper for the browser game **Claim Your Country** (`https://claimcountry.world/`): works as a **Tampermonkey userscript** and as a **Chrome MV3 extension**. Current version **v8.2**.
+Auto-click helper for the browser game **Claim Your Country** (`https://claimcountry.world/`): works as a **Tampermonkey userscript** and as a **Chrome MV3 extension**. Current version **v11.8**.
 
 ## Features
 
@@ -16,6 +16,35 @@ Auto-click helper for the browser game **Claim Your Country** (`https://claimcou
 | Engineering | Tab instance lock (P5), Worker timer to avoid background throttling (P6), single ticker (P7), persistent log (P8), route watch (P16), version check (P10), multi-tab sync via BroadcastChannel (Q5), quota prediction (Q7), failure reason (Q8), event notifications (Q9), webhook push (Q18) |
 
 > It only **observes** socket `c` packets (`S.gameSent`). It never forges `seq`/`VP` and never runs multiple accounts in parallel.
+
+## Desktop app (Windows, no browser needed)
+
+From **v11.3** there is an Electron desktop build (`app/`): download `Claim Country Helper Setup x.y.z.exe` from the [latest release](https://github.com/js0935/claimcountry-helper/releases/latest). It embeds the game page and injects the very same `cc-helper.user.js`, so every helper feature works.
+
+| Feature | Notes |
+|---|---|
+| No browser needed | The window is the game page; the helper is injected automatically |
+| Tray resident | Closing the window only hides it; tray menu: show / start-stop (F4) / defend-only (F8) / profiles / mini widget / emergency stop / quit |
+| Live status | Tray tooltip + menu show running state, hourly count, hold %, your country (updated every 5 s) |
+| Global hotkeys | `F4` start/stop, `F8` toggle defend-only (works while hidden) |
+| Mini widget | 230×72 always-on-top frameless window showing status; double-click opens the main window |
+| Auto update | `electron-updater` with the release `latest.yml` |
+| Others | Start with Windows (`--hidden`), keep screen awake (`powerSaveBlocker`), no background throttling, offline retry page, zoom, 4-language menus, remembers window bounds |
+
+See [`docs/APP.md`](docs/APP.md) (Traditional Chinese) for details.
+
+## Recent additions (v10.7 – v11.8)
+
+- **v10.7** Y18 `myName` parsing so "defend own country first" (N8) really works
+- **v10.8** Y19 auto-join help only clicks the help JOIN button, not the SHARE button
+- **v10.9** Y20 auto defend home, Y21 keep screen awake (Screen Wake Lock)
+- **v11.0** Z1–Z15: auto call for help, webhook keyword filter, success-rate sparkline, target switch log, 5 presets, alien countdown, Turnstile banner, dynamic cap pacing, 168 h history, long-press defend-only, richer popup
+- **v11.1** Z2 panel UI localization (en / ja / ko)
+- **v11.2** Y22 version check via `GM_xmlhttpRequest` (fixes CSP console errors)
+- **v11.3–v11.5** Y23 Electron desktop app (installer + portable, tray, power, auto-start, auto update)
+- **v11.6** AA1–AA16: tray live status, global hotkeys, auto update, localized menus, tray icons, offline page, zoom, history line chart, country allow/deny lists, Discord embed / ntfy notifications, ja/ko UI, Gaussian anti-detection, nation list panel, smart schedule, event replay, mock + Playwright smoke test
+- **v11.7** AB1–AB8: tray start/stop + defend toggle, mini widget, multi profiles, daily totals, notification levels, window bounds memory, stats additions, CSV events
+- **v11.8** AC1–AC6: tray profile switcher, mini widget position memory + double-click to show window, emergency stop, env info in logs/diagnostics, synced translations
 
 > 📖 **Full manual (Traditional Chinese)**: [`README.md`](README.md) — feature matrix, panel reference, game rules (quota / capture / Frenzy / why codes), strategy, FAQ, project layout, dev & tests, changelog.
 

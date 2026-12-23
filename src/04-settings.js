@@ -101,6 +101,25 @@
     log('AB3 已儲存設定檔 ' + name);
   }
   $('cc-h-profiles').onclick = showProfiles;
+  // AC1／AC4：桌面版系統匣呼叫的鉤子
+  try {
+    window.__ccLoadProfile = n => {
+      const p = (S.profiles || {})[n];
+      if (!p) return false;
+      applySnapshot(p);
+      log('AC1 載入設定檔 ' + n);
+      return true;
+    };
+    window.__ccPanic = () => {
+      try { stop(); } catch (e) {}
+      S.manualStop = true; S.autoRun = false; S.defendOnly = true;
+      store.set('autoRun', false); store.set('defendOnly', true);
+      try { const a = $('cc-h-autorun'); if (a) a.checked = false; const d = $('cc-h-defonly'); if (d) d.checked = true; } catch (e) {}
+      log('AC4 緊急停止：已停止＋關閉自動開始＋開啟只守');
+      try { status('緊急停止'); } catch (e) {}
+      return true;
+    };
+  } catch (e) {}
 
   // ── M10 CSV 匯出 ──────────────────────────────────
   function exportCSV() {
@@ -143,9 +162,14 @@
   }
   $('cc-h-reset').onclick = resetCounters;
 
-  // ── P8 查看全部日誌 ────────────────────────────────
+  // ── P8 查看全部日誌（AC5：附環境資訊）───────────────
+  function envLine() {
+    try {
+      return '# v' + VERSION + ' | ' + navigator.platform + ' | ' + (navigator.userAgent || '').slice(0, 120) + ' | events=' + (S.events || []).length + ' | profiles=' + Object.keys(S.profiles || {}).join(',');
+    } catch (e) { return '# v' + VERSION; }
+  }
   function showLogAll() {
-    const s = S.log.join('\n');
+    const s = envLine() + '\n' + S.log.join('\n');
     try { navigator.clipboard.writeText(s); } catch (e) {}
     try { prompt('完整日誌（已複製）', s); } catch (e) {}
   }
@@ -153,7 +177,7 @@
 
   // ── P14 診斷模式 ───────────────────────────────────
   function diag() {
-    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, myName: S.myName, hold: S.hold, holdSrc: S.holdSrc, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent, mode: S.alienMode, pause: S.alienPause }, log: S.log.slice(-10) };
+    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, myName: S.myName, hold: S.hold, holdSrc: S.holdSrc, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent, mode: S.alienMode, pause: S.alienPause }, env: envLine(), profiles: Object.keys(S.profiles || {}), preset: S.preset, events: (S.events || []).length, log: S.log.slice(-10) };
     const s = JSON.stringify(d, null, 1);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     try { prompt('診斷資訊（已複製）', s); } catch (e) {}

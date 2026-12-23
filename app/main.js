@@ -2,7 +2,7 @@
 // 把 cc-helper.user.js 注入內嵌頁面；提供系統匣常駐、即時狀態、全域快捷鍵、防休眠、開機自啟、自動更新。
 const {
   app, BrowserWindow, Tray, Menu, nativeImage, shell, dialog,
-  powerSaveBlocker, Notification, session, clipboard, globalShortcut, nativeTheme,
+  powerSaveBlocker, Notification, session, clipboard, globalShortcut, nativeTheme, ipcMain,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -31,7 +31,8 @@ let trayMenu = null;
 let trayIconState = '';
 let widgetWin = null;
 let widgetOn = false;
-let status = { run: false, n: 0, acc: 0, hold: null, me: '', ts: 0, tsWarn: false };
+let traySig = '';
+let status = { run: false, n: 0, acc: 0, hold: null, me: '', ts: 0, tsWarn: false, profiles: [], preset: '' };
 let autoUpdater = null;
 try { autoUpdater = require('electron-updater').autoUpdater; } catch (e) { autoUpdater = null; }
 
@@ -58,6 +59,7 @@ const STR = {
   zh: {
     file: '檔案', reload: '重新載入', reloadHard: '強制重新載入', hideTray: '縮小到系統匣', quit: '結束',
     toggleRun: '開始／停止（F4）', toggleDefend: '只守切換（F8）', widget: '小工具視窗',
+    profiles: '設定檔', panic: '緊急停止（停止＋關閉自動開始＋只守）',
     settings: '設定', autoStart: '開機自動啟動', keepAwake: '保持螢幕長亮（防休眠）', zoomIn: '放大', zoomOut: '縮小', zoomReset: '重設縮放',
     copyUrl: '複製說明頁網址',
     help: '說明', checkUpdate: '檢查更新…', openRepo: '開啟專案網頁', about: '關於', aboutTitle: '關於',
@@ -72,6 +74,7 @@ const STR = {
   en: {
     file: 'File', reload: 'Reload', reloadHard: 'Force reload', hideTray: 'Minimize to tray', quit: 'Quit',
     toggleRun: 'Start / Stop (F4)', toggleDefend: 'Toggle defend-only (F8)', widget: 'Mini widget',
+    profiles: 'Profiles', panic: 'Emergency stop (stop + disable auto-run + defend only)',
     settings: 'Settings', autoStart: 'Start with Windows', keepAwake: 'Keep screen awake', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomReset: 'Reset zoom',
     copyUrl: 'Copy download page URL',
     help: 'Help', checkUpdate: 'Check for updates…', openRepo: 'Open project page', about: 'About', aboutTitle: 'About',
@@ -86,6 +89,7 @@ const STR = {
   ja: {
     file: 'ファイル', reload: '再読み込み', reloadHard: '強制再読み込み', hideTray: 'トレイに最小化', quit: '終了',
     toggleRun: '開始／停止 (F4)', toggleDefend: '防御のみ切替 (F8)', widget: 'ミニウィジェット',
+    profiles: 'プロファイル', panic: '緊急停止（停止＋自動開始オフ＋防御のみ）',
     settings: '設定', autoStart: 'Windows 起動時に開始', keepAwake: '画面を常時点灯', zoomIn: '拡大', zoomOut: '縮小', zoomReset: 'ズームをリセット',
     copyUrl: 'ダウンロードページの URL をコピー',
     help: 'ヘルプ', checkUpdate: '更新を確認…', openRepo: 'プロジェクトページを開く', about: 'このアプリについて', aboutTitle: 'このアプリについて',
@@ -100,6 +104,7 @@ const STR = {
   ko: {
     file: '파일', reload: '새로고침', reloadHard: '강제 새로고침', hideTray: '트레이로 최소화', quit: '종료',
     toggleRun: '시작／정지 (F4)', toggleDefend: '방어만 전환 (F8)', widget: '미니 위젯',
+    profiles: '프로필', panic: '긴급 정지 (정지 + 자동 시작 끄기 + 방어만)',
     settings: '설정', autoStart: 'Windows 시작 시 실행', keepAwake: '화면 항상 켜기', zoomIn: '확대', zoomOut: '축소', zoomReset: '배율 초기화',
     copyUrl: '다운로드 페이지 URL 복사',
     help: '도움말', checkUpdate: '업데이트 확인…', openRepo: '프로젝트 페이지 열기', about: '정보', aboutTitle: '정보',
@@ -367,15 +372,32 @@ function updateTray() {
     try { tray.setImage(trayImage(state)); } catch (e) {}
   }
   try { tray.setToolTip('Claim Country Helper v' + APP_VER + '\n' + statusText()); } catch (e) {}
-  if (trayMenu) {
-    trayMenu.items[0].label = t('statusLabel') + '：' + statusText();
+  // AC1：設定檔清單或目前預設組變動 → 重建系統匣選單
+  const sig = JSON.stringify([status.profiles || [], status.preset || '']);
+  if (sig !== traySig) {
+    traySig = sig;
+    try {
+      trayMenu = buildTrayMenu();
+      tray.setContextMenu(trayMenu);
+    } catch (e) {}
+  }
+  if (trayMenu && trayMenu.items[0]) {
+    try { trayMenu.items[0].label = t('statusLabel') + '：' + statusText(); } catch (e) {}
   }
 }
 
-function buildTray() {
-  tray = new Tray(trayImage('stop'));
-  trayIconState = 'stop';
-  trayMenu = Menu.buildFromTemplate([
+function buildTrayMenu() {
+  const profs = status.profiles || [];
+  const submenu = profs.length
+    ? profs.map(n => ({
+      label: (n === status.preset ? '✓ ' : '') + n,
+      click: () => {
+        evalInPage('(()=>{try{return window.__ccLoadProfile(' + JSON.stringify(n) + ')?\"ok\":\"no\"}catch(e){return \"err\"}})()')
+          .then(r => { log('AC1 載入設定檔', n, '→', r); setTimeout(pollStatus, 600); });
+      },
+    }))
+    : [{ label: '—', enabled: false }];
+  return Menu.buildFromTemplate([
     { label: t('statusLabel') + '：—', enabled: false },
     { type: 'separator' },
     { label: t('show'), click: () => showWin() },
@@ -383,13 +405,27 @@ function buildTray() {
     { label: t('toggleDefend'), click: () => toggleDefend() },
     { label: t('reload'), click: () => win && win.reload() },
     { type: 'separator' },
+    { label: t('profiles') + '（' + (status.preset || '—') + '）', submenu },
     { label: t('widget'), type: 'checkbox', checked: widgetOn, click: () => toggleWidget() },
     { label: t('autoStart'), type: 'checkbox', checked: autoStart, click: m => { autoStart = m.checked; applyAutoStart(); } },
     { label: t('keepAwake'), type: 'checkbox', checked: keepAwake, click: m => { keepAwake = m.checked; applyPower(); } },
     { type: 'separator' },
+    { label: t('panic'), click: () => {
+      evalInPage('(()=>{try{window.__ccPanic();return \"ok\"}catch(e){return \"err\"}})()').then(r => {
+        log('AC4 緊急停止 →', r);
+        notify('Claim Country Helper', t('panic'));
+        setTimeout(pollStatus, 600);
+      });
+    } },
     { label: t('checkUpdate'), click: () => checkUpdate(true) },
     { label: t('quit'), click: () => { quitting = true; app.quit(); } },
   ]);
+}
+
+function buildTray() {
+  tray = new Tray(trayImage('stop'));
+  trayIconState = 'stop';
+  trayMenu = buildTrayMenu();
   tray.setContextMenu(trayMenu);
   tray.setToolTip('Claim Country Helper v' + APP_VER);
   tray.on('click', () => {
@@ -406,7 +442,7 @@ async function pollStatus() {
       '(()=>{try{' +
       'const g=k=>{try{return JSON.parse(localStorage.getItem("c c h:"+k))}catch(e){return null}};' +
       'const h=g("hourly")||{};const st=g("stats")||{};' +
-      'return JSON.stringify({run:localStorage.getItem("c c h:wasRunning")==="true",n:h.n||0,acc:st.accepted||0,hold:g("hold"),me:g("myName")||"",tsWarn:localStorage.getItem("c c h:tsWarn")==="true"})' +
+      'return JSON.stringify({run:localStorage.getItem("c c h:wasRunning")==="true",n:h.n||0,acc:st.accepted||0,hold:g("hold"),me:g("myName")||"",tsWarn:localStorage.getItem("c c h:tsWarn")==="true",profiles:Object.keys(g("profiles")||{}),preset:g("preset")||""})' +
       '}catch(e){return ""}})()'
     );
     if (raw) {
@@ -444,7 +480,10 @@ const WIDGET_HTML = '<!doctype html><meta charset="utf-8">' +
   '<style>html,body{margin:0;height:100%;background:rgba(14,16,22,.92);color:#e8e8e8;font:12px/1.4 system-ui,"Microsoft JhengHei",sans-serif;overflow:hidden}' +
   '#w{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;box-sizing:border-box;white-space:pre-line}' +
   'body{-webkit-app-region:drag}</style>' +
-  '<div id="w">Claim Country Helper</div>';
+  '<div id="w">Claim Country Helper</div>' +
+  '<script>document.addEventListener("dblclick",()=>{try{window.ccWidget.showMain()}catch(e){}});' +
+  'document.addEventListener("contextmenu",e=>{e.preventDefault();try{window.ccWidget.toggleRun()}catch(e){}});' +
+  'document.addEventListener("auxclick",e=>{if(e.button===2)return;});</script>';
 
 function widgetText() {
   const s = status;
@@ -461,22 +500,43 @@ function updateWidget() {
 
 function createWidget() {
   if (widgetWin && !widgetWin.isDestroyed()) return widgetWin;
+  const wb = loadWidgetBounds();
   widgetWin = new BrowserWindow({
     width: 230,
     height: 72,
+    x: wb ? wb.x : undefined,
+    y: wb ? wb.y : undefined,
     frame: false,
     resizable: false,
     alwaysOnTop: true,
     skipTaskbar: true,
-    focusable: false,
+    focusable: true,
     backgroundColor: '#0e1016',
-    webPreferences: { sandbox: true },
+    webPreferences: { sandbox: true, preload: path.join(__dirname, 'widget-preload.js'), contextIsolation: true },
   });
   widgetWin.setAlwaysOnTop(true, 'floating');
   widgetWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(WIDGET_HTML));
   widgetWin.webContents.once('did-finish-load', () => updateWidget());
+  widgetWin.on('moved', saveWidgetBounds);
   widgetWin.on('closed', () => { widgetWin = null; widgetOn = false; });
   return widgetWin;
+}
+
+// ── AC2 小工具視窗位置記憶 ─────────────────────────────
+function widgetBoundsFile() { return path.join(app.getPath('userData'), 'widget.json'); }
+function loadWidgetBounds() {
+  try {
+    const b = JSON.parse(fs.readFileSync(widgetBoundsFile(), 'utf8'));
+    if (b && typeof b.x === 'number' && typeof b.y === 'number') return b;
+  } catch (e) {}
+  return null;
+}
+function saveWidgetBounds() {
+  try {
+    if (!widgetWin || widgetWin.isDestroyed()) return;
+    const b = widgetWin.getBounds();
+    fs.writeFileSync(widgetBoundsFile(), JSON.stringify({ x: b.x, y: b.y }), 'utf8');
+  } catch (e) {}
 }
 
 function toggleWidget() {
@@ -577,6 +637,12 @@ app.whenReady().then(() => {
   applyPower();
   registerShortcuts();
   initAutoUpdater();
+  // AC3：小工具視窗 IPC
+  try {
+    ipcMain.on('widget:show-main', () => showWin());
+    ipcMain.on('widget:toggle-run', () => toggleRun());
+    ipcMain.on('widget:hide', () => { if (widgetWin && !widgetWin.isDestroyed()) widgetWin.close(); });
+  } catch (e) {}
   statusTimer = setInterval(pollStatus, 5000);
   setTimeout(() => checkUpdate(false), 8000);
 

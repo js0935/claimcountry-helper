@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.7
+// @version      11.8
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -101,7 +101,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.7';
+  const VERSION = '11.8';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -715,6 +715,25 @@
     log('AB3 已儲存設定檔 ' + name);
   }
   $('cc-h-profiles').onclick = showProfiles;
+  // AC1／AC4：桌面版系統匣呼叫的鉤子
+  try {
+    window.__ccLoadProfile = n => {
+      const p = (S.profiles || {})[n];
+      if (!p) return false;
+      applySnapshot(p);
+      log('AC1 載入設定檔 ' + n);
+      return true;
+    };
+    window.__ccPanic = () => {
+      try { stop(); } catch (e) {}
+      S.manualStop = true; S.autoRun = false; S.defendOnly = true;
+      store.set('autoRun', false); store.set('defendOnly', true);
+      try { const a = $('cc-h-autorun'); if (a) a.checked = false; const d = $('cc-h-defonly'); if (d) d.checked = true; } catch (e) {}
+      log('AC4 緊急停止：已停止＋關閉自動開始＋開啟只守');
+      try { status('緊急停止'); } catch (e) {}
+      return true;
+    };
+  } catch (e) {}
 
   // ── M10 CSV 匯出 ──────────────────────────────────
   function exportCSV() {
@@ -757,9 +776,14 @@
   }
   $('cc-h-reset').onclick = resetCounters;
 
-  // ── P8 查看全部日誌 ────────────────────────────────
+  // ── P8 查看全部日誌（AC5：附環境資訊）───────────────
+  function envLine() {
+    try {
+      return '# v' + VERSION + ' | ' + navigator.platform + ' | ' + (navigator.userAgent || '').slice(0, 120) + ' | events=' + (S.events || []).length + ' | profiles=' + Object.keys(S.profiles || {}).join(',');
+    } catch (e) { return '# v' + VERSION; }
+  }
   function showLogAll() {
-    const s = S.log.join('\n');
+    const s = envLine() + '\n' + S.log.join('\n');
     try { navigator.clipboard.writeText(s); } catch (e) {}
     try { prompt('完整日誌（已複製）', s); } catch (e) {}
   }
@@ -767,7 +791,7 @@
 
   // ── P14 診斷模式 ───────────────────────────────────
   function diag() {
-    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, myName: S.myName, hold: S.hold, holdSrc: S.holdSrc, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent, mode: S.alienMode, pause: S.alienPause }, log: S.log.slice(-10) };
+    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, myName: S.myName, hold: S.hold, holdSrc: S.holdSrc, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent, mode: S.alienMode, pause: S.alienPause }, env: envLine(), profiles: Object.keys(S.profiles || {}), preset: S.preset, events: (S.events || []).length, log: S.log.slice(-10) };
     const s = JSON.stringify(d, null, 1);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     try { prompt('診斷資訊（已複製）', s); } catch (e) {}

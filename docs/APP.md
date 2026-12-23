@@ -28,6 +28,10 @@ Claim Country Helper 除了 Tampermonkey 腳本與 Chrome 擴充外，另提供�
 | **系統匣開始／停止（AB1）** | 系統匣右鍵直接「開始／停止（F4）」「只守切換（F8）」，不必開視窗 |
 | **小工具視窗（AB2）** | 常駐最上層小視窗（230×72，不佔工作列），顯示執行狀態／小時計數／控制度；系統匣或選單可開關 |
 | **記住視窗位置（AB6）** | 關閉前的位置與大小存在 userData 的 `window.json`，下次開啟還原 |
+| **系統匣設定檔切換（AC1）** | 系統匣「設定檔（目前預設組）」子選單列出所有設定檔，點一下即載入（呼叫頁面 `window.__ccLoadProfile`） |
+| **小工具位置記憶（AC2）** | 小工具視窗位置存在 `userData/widget.json` |
+| **小工具雙擊開主視窗（AC3）** | 小工具 preload 透過 IPC：雙擊開主視窗、右鍵切換開始／停止 |
+| **緊急停止（AC4）** | 系統匣「緊急停止」＝停止 ＋ 關閉自主監看 ＋ 開啟只守，並跳系統通知 |
 | 防休眠 | `powerSaveBlocker`（`prevent-display-sleep`），比瀏覽器的 Screen Wake Lock 更穩 |
 | 背景不節流 | `backgroundThrottling: false` ＋ 關閉 Windows 遮擋節流，視窗最小化或隱藏仍照常點擊 |
 | 開機自啟 | 選單「設定 → 開機自動啟動」或系統匣右鍵切換（帶 `--hidden` 啟動不彈窗） |
