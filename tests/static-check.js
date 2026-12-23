@@ -245,6 +245,7 @@ ok('AC5 日誌／診斷附環境資訊', user.includes('function envLine') && us
 ok('AC6 多語系 README 同步版本', read('README.en.md').includes('v11.8') && read('README.ja.md').includes('v11.8') && read('README.ko.md').includes('v11.8'));
 ok('AC7 app 打包清單含小工具 preload 與托盤圖示', ['widget-preload.js', 'tray-run.png', 'tray-stop.png', 'tray-ts.png'].every(f => appPkg.build.files.includes(f)));
 ok('AD1 vibrate／AudioContext 先檢查 userActivation', user.includes('navigator.userActivation') && user.includes('hasBeenActive') && user.includes('if (activated) {'));
+ok('AD2 自動加入懸賞任務', user.includes('function bountyTick') && user.includes('cc-h-bounty') && user.includes('加入懸賞'));
 
 // 語法檢查
 let syntaxOk = true;

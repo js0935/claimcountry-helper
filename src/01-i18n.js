@@ -50,6 +50,7 @@
     adaptiveDefend: store.get('adaptiveDefend', false), defendOnly: store.get('defendOnly', false),
     autoDefend: store.get('autoDefend', true), keepAwake: store.get('keepAwake', true),
     autoCallHelp: store.get('autoCallHelp', true), callHelpAt: 0, tsWarned: false,
+    autoBounty: store.get('autoBounty', true), bountyAt: 0,
     webhookFilter: store.get('webhookFilter', ''), rateHist: store.get('rateHist', []) || [],
     switchLog: store.get('switchLog', []) || [],
     frenzyHist: store.get('frenzyHist', []) || [], preset: store.get('preset', '預設'),
@@ -63,6 +64,6 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.9';
+  const VERSION = '11.10';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 

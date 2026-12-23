@@ -70,6 +70,11 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   await waitUntil(() => (logText().match(/claim pointerdown/g) || []).length >= 3, 9000);
   const clickedClaim = (logText().match(/claim pointerdown/g) || []).length;
   ok('開始後有送出 claim pointerdown（' + clickedClaim + ' 次）', clickedClaim > 0);
+  // AD2：懸賞任務自動加入
+  w.__showBounty(true);
+  await waitUntil(() => (w.__bounty || []).includes('join'), 12000);
+  ok('AD2 自動加入懸賞（bounty=' + JSON.stringify(w.__bounty || []) + '）', (w.__bounty || []).includes('join'));
+  w.__showBounty(false);
   goBtn().click();
   await sleep(300);
   ok('停止後按鈕文字回到開始', /^(開始|Start)$/.test(goBtn().textContent.trim()));
