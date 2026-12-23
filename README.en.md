@@ -1,6 +1,6 @@
 # claimcountry-helper
 
-Auto-click helper for the browser game **Claim Your Country** (`https://claimcountry.world/`): works as a **Tampermonkey userscript** and as a **Chrome MV3 extension**. Current version **v11.16**.
+Auto-click helper for the browser game **Claim Your Country** (`https://claimcountry.world/`): works as a **Tampermonkey userscript** and as a **Chrome MV3 extension**. Current version **v11.17**.
 
 ## Features
 

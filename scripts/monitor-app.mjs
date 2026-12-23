@@ -126,6 +126,7 @@ while (Date.now() - t0 < secs * 1000) {
         const c = (re,arr)=>arr.filter(e=>re.test(e.m||'')).length;
         return {
           clicks60: c(/claim pointerdown/, rec),
+          ship60: c(/ship pointerdown/, rec),
           clicksAll: c(/claim pointerdown/, evs),
           sw60: c(/U6 自動切換/, rec),
           x1460: c(/X14/, rec),
@@ -140,7 +141,7 @@ while (Date.now() - t0 < secs * 1000) {
     const s = JSON.parse(snap); snapshots.push(s);
     const e = s.eff || {};
     console.log('t+' + Math.round((Date.now() - t0) / 1000) + 's ' + (s.status || '').slice(0, 42) +
-      ' | 點擊60s=' + (e.clicks60 ?? '?') + ' 切換60s=' + (e.sw60 ?? '?') + ' X14=' + (e.x1460 ?? '?') + ' AF2=' + (e.af260 ?? '?') + ' 休息=' + (e.rest60 ?? '?') +
+      ' | 點擊60s=' + (e.clicks60 ?? '?') + ' 母艦60s=' + (e.ship60 ?? '?') + ' 切換60s=' + (e.sw60 ?? '?') + ' X14=' + (e.x1460 ?? '?') + ' AF2=' + (e.af260 ?? '?') + ' 休息=' + (e.rest60 ?? '?') +
       ' | tm=' + (s.tm || '?') + ' claim=' + (s.claimVisible ? 'Y' : 'N') + ' | ' + ((s.logTail || []).slice(-1)[0] || '').slice(0, 50));
   } catch (e) {}
 }

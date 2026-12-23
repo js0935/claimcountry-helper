@@ -27,6 +27,20 @@ if (!fs.existsSync(path.join(appDir, 'icon.png'))) {
   await import('./make-icon.mjs');
 }
 
+// AG6：打包前先清掉 dist-app 裡舊版本的 exe／blockmap（只留目前版本）
+try {
+  const outDir = path.join(root, 'dist-app');
+  if (fs.existsSync(outDir)) {
+    for (const f of fs.readdirSync(outDir)) {
+      const m = f.match(/(\d+\.\d+\.\d+)/);
+      if (m && semver && m[1] !== semver) {
+        fs.rmSync(path.join(outDir, f), { force: true });
+        console.log('🧹 清掉舊版：' + f);
+      }
+    }
+  }
+} catch (e) {}
+
 const dirOnly = process.argv.includes('--dir');
 const { build, Platform } = await import('electron-builder');
 
@@ -46,4 +60,12 @@ await build({
     nsis: pkg.build.nsis,
   },
 });
+// AG6：清掉 electron-builder 的中間檔（*.nsis.7z）
+try {
+  const outDir = path.join(root, 'dist-app');
+  for (const f of fs.readdirSync(outDir)) {
+    if (/\.nsis\.7z$/.test(f)) fs.rmSync(path.join(outDir, f), { force: true });
+  }
+} catch (e) {}
+
 console.log('\n✅ 桌面版打包完成 → ' + path.join(root, 'dist-app'));

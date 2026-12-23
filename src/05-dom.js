@@ -32,6 +32,42 @@
     return true;
   }
 
+  // AF11：巡邏防守 — 用遊戲的「搜尋」清單列出己方佔領國，控制度 < 100% 就切過去守
+  let patrolAt = 0;
+  async function patrolOwned() {
+    if (S.patrol === false) return false;
+    if (Date.now() - patrolAt < 120000) return false;
+    patrolAt = Date.now();
+    try {
+      const sb = [...document.querySelectorAll('button[aria-label]')].find(b => /搜尋|search/i.test(b.getAttribute('aria-label') || ''));
+      if (!sb) { log('AF11 找不到搜尋按鈕'); return false; }
+      sb.click();
+      await sleep(700);
+      const rows = [...document.querySelectorAll('div.lrow')];
+      const mine = S.myName || '';
+      const owned = rows.filter(r => {
+        const t = r.textContent || '';
+        return mine && /claimed by|被.*佔領|被.*占领|被.*佔/.test(t) && t.includes(mine);
+      });
+      log('AF11 巡邏：搜尋清單 ' + rows.length + ' 列，己方 ' + owned.length + ' 國');
+      if (!owned.length) return false;
+      for (const r of owned.slice(0, 8)) {
+        r.click();
+        await sleep(500);
+        const stt = claimState();
+        let h = null;
+        try { const rh = readHold(); h = rh && typeof rh.v === 'number' ? rh.v : null; } catch (e) {}
+        if (stt.exists && /防守|守住|Defend|keep it/i.test(stt.text) && typeof h === 'number' && h < 100) {
+          log('AF11 發現需防守 → ' + nmOf(r) + ' (' + h + '%)');
+          S.patrolHold = Date.now() + 30000;   // 30 秒內門檻用 100%
+          return true;
+        }
+      }
+      log('AF11 己方佔領國都 100%（不用守）');
+      return false;
+    } catch (e) { return false; }
+  }
+
   // AF9：沒有投票目標（沒有 .target-mark）時，用遊戲的「搜尋」清單找一個敵國開來打
   let af9At = 0;
   async function findEnemyTarget() {

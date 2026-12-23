@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.16
+// @version      11.17
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -104,7 +104,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.16';
+  const VERSION = '11.17';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1806,6 +1806,14 @@
     let hNow = S.hold;
     try { const rh = readHold(); if (rh && typeof rh.v === 'number') hNow = rh.v; } catch (e) {}
     if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof hNow === 'number' && hNow >= defendCut) {
+      // AF10：自適應 Y6 開啟時，本國 60–99% 會被視為「守好了」→ 每 5 分鐘提示一次，避免以為壞了
+      if (S.adaptiveDefend) {
+        const t0 = Date.now();
+        if (t0 - (S.adaptHintAt || 0) > 300000) {
+          S.adaptHintAt = t0;
+          log('AF10 自適應 Y6 開啟：本國 ' + hNow + '% ≥ 60% 就不守（要守到 100% 請關閉「自適應守／攻」）');
+        }
+      }
       let ok2 = true;
       if (Date.now() - S.targetAt > 8000) {
         S.targetAt = Date.now();
