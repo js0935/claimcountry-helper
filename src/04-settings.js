@@ -354,6 +354,16 @@
     } catch (e) {}
     // AB7 事件筆數
     try { lines.push('事件回放保留 ' + (S.events || []).length + ' 筆'); } catch (e) {}
+    // AD5 懸賞紀錄
+    try {
+      if (S.bounty && bountyActive()) lines.push('懸賞進行中：' + (S.bounty.name || '?') + '（剩 ' + bountyLeft() + '）');
+      const bl = (S.bountyLog || []).slice(-8);
+      if (bl.length) {
+        lines.push('');
+        lines.push('懸賞紀錄（最近 ' + bl.length + ' 筆）');
+        for (const b of bl) lines.push('  ' + new Date(b.t).toLocaleString() + '  ' + b.name + '  ' + (b.result === 'joined' ? '已加入' : '已結束'));
+      }
+    } catch (e) {}
     // W3 外星人週期統計
     const ah = S.alienHist || [];
     if (ah.length >= 2) {
@@ -493,6 +503,23 @@
       hist.map((x, i) => { const p = pt(x, i); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.5" fill="#6f9"><title>' + x.h + '  ' + x.n + '</title></circle>'; }).join('') +
       '</svg>' +
       '<div style="font-size:10px;opacity:.75;margin-top:2px">最近 ' + hist.length + ' 小時合計 ' + sum + ' · 峰值 ' + peak.n + '（' + peak.h + '）</div>';
+    try { renderDaily(); } catch (e) {}
+  }
+
+  // AD7：每日彙總折線（最近 14 天）
+  function renderDaily() {
+    const el = $('cc-h-dhist'); if (!el) return;
+    const ds = (S.dailyStats || []).slice(-14);
+    if (ds.length < 2) { el.innerHTML = ''; return; }
+    const max = Math.max(1, ...ds.map(x => x.n));
+    const w = 200, h = 22;
+    const px = i => ((i / (ds.length - 1)) * w).toFixed(1);
+    const py = x => (h - (x.n / max) * (h - 3) - 1.5).toFixed(1);
+    const pts = ds.map((x, i) => px(i) + ',' + py(x)).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+      '<polyline fill="none" stroke="#2d6cdf" stroke-width="1.4" points="' + pts + '"></polyline>' +
+      ds.map((x, i) => '<circle cx="' + px(i) + '" cy="' + py(x) + '" r="1.4" fill="#6cf"><title>' + x.d + '  ' + x.n + '</title></circle>').join('') +
+      '</svg>';
   }
 
   // ── P11 主題跟隨（亮/暗）───────────────────────────

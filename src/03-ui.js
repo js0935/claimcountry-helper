@@ -25,6 +25,7 @@
     '<div style="height:4px;background:#222;border-radius:2px;margin:2px 0"><div id="cc-h-df" style="height:4px;background:#2d6cdf;border-radius:2px;width:0%"></div></div>' +
     '</div>' +
     '<div id="cc-h-hist" style="height:28px;margin-bottom:6px;display:flex;align-items:flex-end;gap:2px"></div>' +
+    '<div id="cc-h-dhist" title="每日彙總（最近 14 天）" style="height:22px;margin-bottom:6px"></div>' +
     '<div id="cc-h-hold" style="height:20px;margin-bottom:6px"></div>' +
     '<div id="cc-h-rate" title="佔領成功率" style="height:6px;margin-bottom:6px;background:#222;border-radius:2px;overflow:hidden"><div id="cc-h-ratef" style="height:6px;width:0%;background:#e5a13a"></div></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px">' +
@@ -231,6 +232,8 @@
     if (S.why) s += ' · 原因:' + (WHY_TEXT[S.why] || S.why);
     // W22 佔領進度（控制度 %）
     if (typeof S.hold === 'number') s += ' · 控制度 ' + S.hold + '%';
+    // AD4：懸賞倒數
+    try { if (typeof bountyActive === 'function' && bountyActive()) s += ' · 懸賞 ' + (S.bounty.name || '?') + ' ' + bountyLeft(); } catch (e) {}
     quotaEl.textContent = s; quotaEl.style.color = m.canClick === false ? '#e5a13a' : '#8a94a6';
     try { mini.innerHTML = '🎯<span style="font-size:10px;display:block;line-height:1;margin-top:-2px">' + (total ?? hourly ?? '') + '</span>'; } catch (e) {}
   }

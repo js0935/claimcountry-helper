@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.10
+// @version      11.11
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -89,6 +89,7 @@
     autoDefend: store.get('autoDefend', true), keepAwake: store.get('keepAwake', true),
     autoCallHelp: store.get('autoCallHelp', true), callHelpAt: 0, tsWarned: false,
     autoBounty: store.get('autoBounty', true), bountyAt: 0,
+    bounty: store.get('bounty', null), bountyLog: store.get('bountyLog', []) || [],
     webhookFilter: store.get('webhookFilter', ''), rateHist: store.get('rateHist', []) || [],
     switchLog: store.get('switchLog', []) || [],
     frenzyHist: store.get('frenzyHist', []) || [], preset: store.get('preset', '預設'),
@@ -102,7 +103,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.10';
+  const VERSION = '11.11';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -401,6 +402,7 @@
     '<div style="height:4px;background:#222;border-radius:2px;margin:2px 0"><div id="cc-h-df" style="height:4px;background:#2d6cdf;border-radius:2px;width:0%"></div></div>' +
     '</div>' +
     '<div id="cc-h-hist" style="height:28px;margin-bottom:6px;display:flex;align-items:flex-end;gap:2px"></div>' +
+    '<div id="cc-h-dhist" title="每日彙總（最近 14 天）" style="height:22px;margin-bottom:6px"></div>' +
     '<div id="cc-h-hold" style="height:20px;margin-bottom:6px"></div>' +
     '<div id="cc-h-rate" title="佔領成功率" style="height:6px;margin-bottom:6px;background:#222;border-radius:2px;overflow:hidden"><div id="cc-h-ratef" style="height:6px;width:0%;background:#e5a13a"></div></div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px">' +
@@ -607,6 +609,8 @@
     if (S.why) s += ' · 原因:' + (WHY_TEXT[S.why] || S.why);
     // W22 佔領進度（控制度 %）
     if (typeof S.hold === 'number') s += ' · 控制度 ' + S.hold + '%';
+    // AD4：懸賞倒數
+    try { if (typeof bountyActive === 'function' && bountyActive()) s += ' · 懸賞 ' + (S.bounty.name || '?') + ' ' + bountyLeft(); } catch (e) {}
     quotaEl.textContent = s; quotaEl.style.color = m.canClick === false ? '#e5a13a' : '#8a94a6';
     try { mini.innerHTML = '🎯<span style="font-size:10px;display:block;line-height:1;margin-top:-2px">' + (total ?? hourly ?? '') + '</span>'; } catch (e) {}
   }
@@ -978,6 +982,16 @@
     } catch (e) {}
     // AB7 事件筆數
     try { lines.push('事件回放保留 ' + (S.events || []).length + ' 筆'); } catch (e) {}
+    // AD5 懸賞紀錄
+    try {
+      if (S.bounty && bountyActive()) lines.push('懸賞進行中：' + (S.bounty.name || '?') + '（剩 ' + bountyLeft() + '）');
+      const bl = (S.bountyLog || []).slice(-8);
+      if (bl.length) {
+        lines.push('');
+        lines.push('懸賞紀錄（最近 ' + bl.length + ' 筆）');
+        for (const b of bl) lines.push('  ' + new Date(b.t).toLocaleString() + '  ' + b.name + '  ' + (b.result === 'joined' ? '已加入' : '已結束'));
+      }
+    } catch (e) {}
     // W3 外星人週期統計
     const ah = S.alienHist || [];
     if (ah.length >= 2) {
@@ -1117,6 +1131,23 @@
       hist.map((x, i) => { const p = pt(x, i); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.5" fill="#6f9"><title>' + x.h + '  ' + x.n + '</title></circle>'; }).join('') +
       '</svg>' +
       '<div style="font-size:10px;opacity:.75;margin-top:2px">最近 ' + hist.length + ' 小時合計 ' + sum + ' · 峰值 ' + peak.n + '（' + peak.h + '）</div>';
+    try { renderDaily(); } catch (e) {}
+  }
+
+  // AD7：每日彙總折線（最近 14 天）
+  function renderDaily() {
+    const el = $('cc-h-dhist'); if (!el) return;
+    const ds = (S.dailyStats || []).slice(-14);
+    if (ds.length < 2) { el.innerHTML = ''; return; }
+    const max = Math.max(1, ...ds.map(x => x.n));
+    const w = 200, h = 22;
+    const px = i => ((i / (ds.length - 1)) * w).toFixed(1);
+    const py = x => (h - (x.n / max) * (h - 3) - 1.5).toFixed(1);
+    const pts = ds.map((x, i) => px(i) + ',' + py(x)).join(' ');
+    el.innerHTML = '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+      '<polyline fill="none" stroke="#2d6cdf" stroke-width="1.4" points="' + pts + '"></polyline>' +
+      ds.map((x, i) => '<circle cx="' + px(i) + '" cy="' + py(x) + '" r="1.4" fill="#6cf"><title>' + x.d + '  ' + x.n + '</title></circle>').join('') +
+      '</svg>';
   }
 
   // ── P11 主題跟隨（亮/暗）───────────────────────────
@@ -1194,8 +1225,27 @@
     return { exists: true, btn: b, locked, notTarget, protected: prot, text, waitMs };
   }
 
+  // AD3：懸賞進行中？（bountyTick 加入時記下 name／until）
+  function bountyActive() { return !!(S.bounty && S.bounty.until && Date.now() < S.bounty.until); }
+  function bountyLeft() {
+    if (!bountyActive()) return '';
+    const ms = Math.max(0, S.bounty.until - Date.now());
+    const mm = Math.floor(ms / 60000), ss = Math.floor((ms % 60000) / 1000);
+    return mm + ':' + String(ss).padStart(2, '0');
+  }
+
   // AD2：懸賞任務（bounty）— 看到「加入懸賞任務」就自動按（15 秒最多一次）
   function bountyTick() {
+    // AD5：到期就記錄並清除
+    if (S.bounty && S.bounty.until && Date.now() >= S.bounty.until) {
+      log('AD5 懸賞結束（' + (S.bounty.name || '?') + '）');
+      try {
+        S.bountyLog.push({ t: Date.now(), name: S.bounty.name || '?', result: 'expired' });
+        while (S.bountyLog.length > 50) S.bountyLog.shift();
+        store.set('bountyLog', S.bountyLog);
+      } catch (e) {}
+      S.bounty = null; store.set('bounty', null);
+    }
     if (!S.autoBounty || !S.running) return;
     const now = Date.now();
     if (now - S.bountyAt < 15000) return;
@@ -1208,14 +1258,21 @@
     let ctx = '';
     try { ctx = (b.closest('div,section,li,article') || b.parentElement || document.body).textContent || ''; } catch (e) {}
     const cm = ctx.match(/拿下\s*([^\s:：!！。]+)/) || ctx.match(/take\s+([A-Za-z\u00C0-\u024F\u4e00-\u9fff]+)/i);
-    const tm = ctx.match(/(\d+m\s*\d+s|\d{1,2}:\d{2})/);
+    const tm = ctx.match(/(\d+)m\s*(\d+)s/) || ctx.match(/(\d{1,2}):(\d{2})/);
+    const ms = tm ? (+tm[1] * 60 + +tm[2]) * 1000 : 15 * 60000;
+    const name = cm ? cm[1] : '';
+    S.bounty = { name: name, until: now + ms, at: now };
+    try { store.set('bounty', S.bounty); } catch (e) {}
     try { b.click(); } catch (e) {}
-    log('AD2 加入懸賞' + (cm ? ' → ' + cm[1] : '') + (tm ? '（剩 ' + tm[1] + '）' : ''));
-    try { notify('Claim Your Country', '已加入懸賞' + (cm ? '：' + cm[1] : '') + (tm ? '（剩 ' + tm[1] + '）' : ''), 'success'); } catch (e) {}
+    log('AD2 加入懸賞' + (name ? ' → ' + name : '') + (tm ? '（剩 ' + tm[1] + 'm ' + tm[2] + 's）' : ''));
+    try { notify('Claim Your Country', '已加入懸賞' + (name ? '：' + name : '') + (tm ? '（剩 ' + tm[1] + 'm ' + tm[2] + 's）' : ''), 'success'); } catch (e) {}
     try {
-      S.switchLog.push({ t: Date.now(), name: cm ? cm[1] : '懸賞', why: 'AD2' });
+      S.switchLog.push({ t: Date.now(), name: name || '懸賞', why: 'AD2' });
       while (S.switchLog.length > 30) S.switchLog.shift();
       store.set('switchLog', S.switchLog);
+      S.bountyLog.push({ t: now, name: name || '?', result: 'joined' });
+      while (S.bountyLog.length > 50) S.bountyLog.shift();
+      store.set('bountyLog', S.bountyLog);
     } catch (e) {}
   }
 
@@ -1303,6 +1360,11 @@
         const mine = rows.find(r => nmOf(r) === S.myName);
         if (mine) { pick = mine; log('Y20 自動回防 → ' + S.myName); }
       }
+      // AD3：懸賞進行中 → 優先打懸賞指定國
+      if (!pick && bountyActive() && S.bounty.name) {
+        const hit = rows.find(r => nmOf(r) === S.bounty.name);
+        if (hit) { pick = hit; log('AD3 懸賞目標優先 → ' + S.bounty.name + '（剩 ' + bountyLeft() + '）'); }
+      }
       if (!pick && S.allyAssist && S.allyNames.length) {
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
         const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
@@ -1355,7 +1417,9 @@
       const rows0 = await openAttackList();
       if (!rows0) { openMyCountry(); return false; }
       const rows = filterRows(rows0);   // AA9：白／黑名單過濾
-      for (const r of rows.slice(0, 8)) {
+      // AD3：懸賞進行中 → 把懸賞國排到最前面
+      const ordered = (bountyActive() && S.bounty.name) ? [...rows].sort((a, b) => (nmOf(b) === S.bounty.name ? 1 : 0) - (nmOf(a) === S.bounty.name ? 1 : 0)) : rows;
+      for (const r of ordered.slice(0, 8)) {
         r.click(); await sleep(250); await waitForEl('.claim', 800); await sleep(120);
         const stt = claimState();
         if (stt.exists && !stt.protected && !stt.notTarget) { log('U7 選下一國 → ' + nmOf(r)); return true; }

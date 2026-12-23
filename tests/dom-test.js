@@ -74,6 +74,10 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   w.__showBounty(true);
   await waitUntil(() => (w.__bounty || []).includes('join'), 12000);
   ok('AD2 自動加入懸賞（bounty=' + JSON.stringify(w.__bounty || []) + '）', (w.__bounty || []).includes('join'));
+  {
+    const bq = JSON.parse(w.localStorage.getItem('c c h:bounty') || 'null');
+    ok('AD3 懸賞目標與倒數已記錄（' + (bq && bq.name) + '）', !!(bq && bq.name === '希臘' && bq.until > Date.now()));
+  }
   w.__showBounty(false);
   goBtn().click();
   await sleep(300);

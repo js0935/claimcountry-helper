@@ -246,6 +246,11 @@ ok('AC6 多語系 README 同步版本', read('README.en.md').includes('v11.8') &
 ok('AC7 app 打包清單含小工具 preload 與托盤圖示', ['widget-preload.js', 'tray-run.png', 'tray-stop.png', 'tray-ts.png'].every(f => appPkg.build.files.includes(f)));
 ok('AD1 vibrate／AudioContext 先檢查 userActivation', user.includes('navigator.userActivation') && user.includes('hasBeenActive') && user.includes('if (activated) {'));
 ok('AD2 自動加入懸賞任務', user.includes('function bountyTick') && user.includes('cc-h-bounty') && user.includes('加入懸賞'));
+ok('AD3 懸賞目標優先（U6／U7）', user.includes('AD3 懸賞目標優先') && user.includes('AD3：懸賞進行中 → 把懸賞國排到最前面'));
+ok('AD4 配額列顯示懸賞倒數', user.includes(' · 懸賞 ') && user.includes('bountyLeft()'));
+ok('AD5 懸賞紀錄與到期處理', user.includes('S.bountyLog') && user.includes('AD5 懸賞結束'));
+ok('AD6 小工具可調大小並記憶', appMain.includes('resizable: true') && appMain.includes("on('resized'") && appMain.includes('width: b.width'));
+ok('AD7 每日彙總折線圖', user.includes('function renderDaily') && user.includes('cc-h-dhist'));
 
 // 語法檢查
 let syntaxOk = true;

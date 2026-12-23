@@ -1,5 +1,24 @@
+  // AD3：懸賞進行中？（bountyTick 加入時記下 name／until）
+  function bountyActive() { return !!(S.bounty && S.bounty.until && Date.now() < S.bounty.until); }
+  function bountyLeft() {
+    if (!bountyActive()) return '';
+    const ms = Math.max(0, S.bounty.until - Date.now());
+    const mm = Math.floor(ms / 60000), ss = Math.floor((ms % 60000) / 1000);
+    return mm + ':' + String(ss).padStart(2, '0');
+  }
+
   // AD2：懸賞任務（bounty）— 看到「加入懸賞任務」就自動按（15 秒最多一次）
   function bountyTick() {
+    // AD5：到期就記錄並清除
+    if (S.bounty && S.bounty.until && Date.now() >= S.bounty.until) {
+      log('AD5 懸賞結束（' + (S.bounty.name || '?') + '）');
+      try {
+        S.bountyLog.push({ t: Date.now(), name: S.bounty.name || '?', result: 'expired' });
+        while (S.bountyLog.length > 50) S.bountyLog.shift();
+        store.set('bountyLog', S.bountyLog);
+      } catch (e) {}
+      S.bounty = null; store.set('bounty', null);
+    }
     if (!S.autoBounty || !S.running) return;
     const now = Date.now();
     if (now - S.bountyAt < 15000) return;
@@ -12,14 +31,21 @@
     let ctx = '';
     try { ctx = (b.closest('div,section,li,article') || b.parentElement || document.body).textContent || ''; } catch (e) {}
     const cm = ctx.match(/拿下\s*([^\s:：!！。]+)/) || ctx.match(/take\s+([A-Za-z\u00C0-\u024F\u4e00-\u9fff]+)/i);
-    const tm = ctx.match(/(\d+m\s*\d+s|\d{1,2}:\d{2})/);
+    const tm = ctx.match(/(\d+)m\s*(\d+)s/) || ctx.match(/(\d{1,2}):(\d{2})/);
+    const ms = tm ? (+tm[1] * 60 + +tm[2]) * 1000 : 15 * 60000;
+    const name = cm ? cm[1] : '';
+    S.bounty = { name: name, until: now + ms, at: now };
+    try { store.set('bounty', S.bounty); } catch (e) {}
     try { b.click(); } catch (e) {}
-    log('AD2 加入懸賞' + (cm ? ' → ' + cm[1] : '') + (tm ? '（剩 ' + tm[1] + '）' : ''));
-    try { notify('Claim Your Country', '已加入懸賞' + (cm ? '：' + cm[1] : '') + (tm ? '（剩 ' + tm[1] + '）' : ''), 'success'); } catch (e) {}
+    log('AD2 加入懸賞' + (name ? ' → ' + name : '') + (tm ? '（剩 ' + tm[1] + 'm ' + tm[2] + 's）' : ''));
+    try { notify('Claim Your Country', '已加入懸賞' + (name ? '：' + name : '') + (tm ? '（剩 ' + tm[1] + 'm ' + tm[2] + 's）' : ''), 'success'); } catch (e) {}
     try {
-      S.switchLog.push({ t: Date.now(), name: cm ? cm[1] : '懸賞', why: 'AD2' });
+      S.switchLog.push({ t: Date.now(), name: name || '懸賞', why: 'AD2' });
       while (S.switchLog.length > 30) S.switchLog.shift();
       store.set('switchLog', S.switchLog);
+      S.bountyLog.push({ t: now, name: name || '?', result: 'joined' });
+      while (S.bountyLog.length > 50) S.bountyLog.shift();
+      store.set('bountyLog', S.bountyLog);
     } catch (e) {}
   }
 
@@ -107,6 +133,11 @@
         const mine = rows.find(r => nmOf(r) === S.myName);
         if (mine) { pick = mine; log('Y20 自動回防 → ' + S.myName); }
       }
+      // AD3：懸賞進行中 → 優先打懸賞指定國
+      if (!pick && bountyActive() && S.bounty.name) {
+        const hit = rows.find(r => nmOf(r) === S.bounty.name);
+        if (hit) { pick = hit; log('AD3 懸賞目標優先 → ' + S.bounty.name + '（剩 ' + bountyLeft() + '）'); }
+      }
       if (!pick && S.allyAssist && S.allyNames.length) {
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
         const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
@@ -159,7 +190,9 @@
       const rows0 = await openAttackList();
       if (!rows0) { openMyCountry(); return false; }
       const rows = filterRows(rows0);   // AA9：白／黑名單過濾
-      for (const r of rows.slice(0, 8)) {
+      // AD3：懸賞進行中 → 把懸賞國排到最前面
+      const ordered = (bountyActive() && S.bounty.name) ? [...rows].sort((a, b) => (nmOf(b) === S.bounty.name ? 1 : 0) - (nmOf(a) === S.bounty.name ? 1 : 0)) : rows;
+      for (const r of ordered.slice(0, 8)) {
         r.click(); await sleep(250); await waitForEl('.claim', 800); await sleep(120);
         const stt = claimState();
         if (stt.exists && !stt.protected && !stt.notTarget) { log('U7 選下一國 → ' + nmOf(r)); return true; }

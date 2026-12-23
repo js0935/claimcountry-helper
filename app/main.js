@@ -361,6 +361,7 @@ function statusText() {
   bits.push('小時 ' + s.n + '/150');
   if (typeof s.hold === 'number') bits.push('控制度 ' + s.hold + '%');
   if (s.me) bits.push(s.me);
+  if (s.bounty) bits.push('懸賞 ' + s.bounty);
   return bits.join(' · ');
 }
 
@@ -442,7 +443,7 @@ async function pollStatus() {
       '(()=>{try{' +
       'const g=k=>{try{return JSON.parse(localStorage.getItem("c c h:"+k))}catch(e){return null}};' +
       'const h=g("hourly")||{};const st=g("stats")||{};' +
-      'return JSON.stringify({run:localStorage.getItem("c c h:wasRunning")==="true",n:h.n||0,acc:st.accepted||0,hold:g("hold"),me:g("myName")||"",tsWarn:localStorage.getItem("c c h:tsWarn")==="true",profiles:Object.keys(g("profiles")||{}),preset:g("preset")||""})' +
+      'return JSON.stringify({run:localStorage.getItem("c c h:wasRunning")==="true",n:h.n||0,acc:st.accepted||0,hold:g("hold"),me:g("myName")||"",tsWarn:localStorage.getItem("c c h:tsWarn")==="true",profiles:Object.keys(g("profiles")||{}),preset:g("preset")||"",bounty:(function(){const b=g("bounty");return (b&&b.until&&b.until>Date.now())?(b.name||"?"):""})()})' +
       '}catch(e){return ""}})()'
     );
     if (raw) {
@@ -489,7 +490,8 @@ function widgetText() {
   const s = status;
   const line1 = (s.run ? '▶ ' + t('statusRunning') : '■ ' + t('statusStopped')) + (s.me ? ' · ' + s.me : '');
   const line2 = '小時 ' + s.n + '/150' + (typeof s.hold === 'number' ? ' · 控制度 ' + s.hold + '%' : '');
-  return line1 + '\n' + line2;
+  const line3 = s.bounty ? '懸賞 ' + s.bounty : '';
+  return line1 + '\n' + line2 + (line3 ? '\n' + line3 : '');
 }
 
 function updateWidget() {
@@ -502,12 +504,14 @@ function createWidget() {
   if (widgetWin && !widgetWin.isDestroyed()) return widgetWin;
   const wb = loadWidgetBounds();
   widgetWin = new BrowserWindow({
-    width: 230,
-    height: 72,
+    width: (wb && wb.width) || 230,
+    height: (wb && wb.height) || 72,
     x: wb ? wb.x : undefined,
     y: wb ? wb.y : undefined,
     frame: false,
-    resizable: false,
+    resizable: true,
+    minWidth: 180,
+    minHeight: 56,
     alwaysOnTop: true,
     skipTaskbar: true,
     focusable: true,
@@ -518,11 +522,12 @@ function createWidget() {
   widgetWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(WIDGET_HTML));
   widgetWin.webContents.once('did-finish-load', () => updateWidget());
   widgetWin.on('moved', saveWidgetBounds);
+  widgetWin.on('resized', saveWidgetBounds);
   widgetWin.on('closed', () => { widgetWin = null; widgetOn = false; });
   return widgetWin;
 }
 
-// ── AC2 小工具視窗位置記憶 ─────────────────────────────
+// ── AC2 小工具視窗位置記憶（AD6：含大小）───────────────
 function widgetBoundsFile() { return path.join(app.getPath('userData'), 'widget.json'); }
 function loadWidgetBounds() {
   try {
@@ -535,7 +540,7 @@ function saveWidgetBounds() {
   try {
     if (!widgetWin || widgetWin.isDestroyed()) return;
     const b = widgetWin.getBounds();
-    fs.writeFileSync(widgetBoundsFile(), JSON.stringify({ x: b.x, y: b.y }), 'utf8');
+    fs.writeFileSync(widgetBoundsFile(), JSON.stringify({ x: b.x, y: b.y, width: b.width, height: b.height }), 'utf8');
   } catch (e) {}
 }
 
