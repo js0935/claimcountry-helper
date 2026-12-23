@@ -252,6 +252,13 @@ ok('AD5 懸賞紀錄與到期處理', user.includes('S.bountyLog') && user.inclu
 ok('AD6 小工具可調大小並記憶', appMain.includes('resizable: true') && appMain.includes("on('resized'") && appMain.includes('width: b.width'));
 ok('AD7 每日彙總折線圖', user.includes('function renderDaily') && user.includes('cc-h-dhist'));
 ok('AD8 release 支援 --app 同時打包桌面版', read('scripts/release.mjs').includes("args.includes('--app')") && read('scripts/release.mjs').includes('build-app.mjs'));
+// AE 系列（閃退防護）
+ok('AE1 崩潰日誌（app.log）', appMain.includes('uncaughtException') && appMain.includes('function fileLog') && appMain.includes("'logs'"));
+ok('AE2 第二實例提示', appMain.includes('alreadyRunning') && appMain.includes('second-instance'));
+ok('AE3 視窗邊界驗證（不在螢幕內就回預設）', appMain.includes('function onAnyDisplay') && appMain.includes('screen.getAllDisplays'));
+ok('AE4 app.getLocale 延後到 ready 後', appMain.includes('function detectLocale') && appMain.includes("let LANG = 'en'") && appMain.includes('LANG = detectLocale()'));
+ok('AE5 選單可開啟日誌資料夾', appMain.includes("t('openLog')") && appMain.includes('shell.openPath'));
+ok('AE6 渲染程序當掉自動重載', appMain.includes('render-process-gone') && appMain.includes('crashReloads'));
 
 // 語法檢查
 let syntaxOk = true;

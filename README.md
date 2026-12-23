@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.12**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.13**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -465,6 +465,7 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v11.0 | Z1 自動呼叫支援、Z3 手機文件、Z4 Webhook 事件過濾、Z5 成功率折線、Z6 目標切換紀錄、Z7 mock 頁 JOIN/SHARE、Z8 pageText 降頻、Z9 預設組 5 組、Z10 外星人倒數、Z11 Turnstile 提示、Z12 上限動態分配、Z13 歷史 168 小時、Z14 長按開始＝只守、Z15 popup 更多狀態 |
 | v11.1 | Z2 面板文字多語系（`I18N` 字典 + `localizeUi()`，en 全譯、ja/ko fallback） |
 | v11.2 | Y22 W10 新版提示改用 `GM_xmlhttpRequest`（`@grant`＋`@connect`），修正遊戲頁 CSP 擋 `fetch` 的 console 紅字 |
+| v11.13 | AE1–AE6 閃退防護：崩潰日誌 `userData/logs/app.log`、`uncaughtException`／`unhandledRejection` 記錄、第二實例提示、視窗邊界驗證、`app.getLocale()` 延後到 ready、渲染程序當掉自動重載、選單「開啟日誌資料夾」 |
 | v11.12 | AD8 `release.mjs` 加 `--app`：發版時同時本機打包 Electron（NSIS＋portable）並上傳到 Release，`dist-app` 不再落後 |
 | v11.11 | AD3 懸賞目標優先（U6／U7 選國時優先選懸賞國）、AD4 配額列與系統匣／小工具顯示懸賞倒數、AD5 懸賞紀錄與到期處理、AD6 小工具視窗可調大小並記憶、AD7 每日彙總折線圖 |
 | v11.10 | AD2 自動加入懸賞任務（bounty）：看到「加入懸賞任務／Join bounty」按鈕就自動按，log 記下目標國與剩餘時間（15 秒最多一次） |

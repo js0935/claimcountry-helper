@@ -95,6 +95,17 @@ win-unpacked/                           未封裝目錄
 
 `on:true` 代表 `window.__CC_HELPER_ON` 已設（助手腳本跑起來了）、`ui:true` 代表面板 `#cc-helper-ui` 已建立，然後自動結束。
 
+## 閃退／異常排查（AE1–AE6）
+
+| 機制 | 說明 |
+|---|---|
+| 日誌檔 | `%APPDATA%\Claim Country Helper\logs\app.log`（選單「說明 → 開啟日誌資料夾」可打開） |
+| 全域例外 | `uncaughtException`／`unhandledRejection` 都會寫進日誌並跳錯誤框 |
+| 第二實例 | 程式已在執行中時，再次啟動的那一個會立即退出（看起來像閃退）→ 日誌會寫一行，並喚出既有視窗＋跳通知 |
+| 視窗位置 | 記住的座標若不在任何螢幕內（拔掉副螢幕、換解析度）→ 自動改用預設位置，不會開在畫面外 |
+| 語言 | `app.getLocale()` 延到 ready 後才呼叫（避免啟動時例外） |
+| 頁面當掉 | `render-process-gone` 會自動重新載入（1 分鐘最多 3 次），超過就跳通知請你按 F5 |
+
 ## 常見問題
 
 **Q：視窗關掉後程式還在？**

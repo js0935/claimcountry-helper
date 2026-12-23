@@ -38,9 +38,15 @@ try { autoUpdater = require('electron-updater').autoUpdater; } catch (e) { autoU
 
 // ── 單一實例 ──────────────────────────────────────────────
 if (!app.requestSingleInstanceLock()) {
+  // AE2：已有實例在跑 → 這一個直接退出（看起來像「閃退」，所以寫一行日誌）
+  console.log('[app] 已有另一個 Claim Country Helper 在執行，本次啟動結束');
   app.quit();
 } else {
-  app.on('second-instance', () => showWin());
+  app.on('second-instance', () => {
+    showWin();
+    try { notify('Claim Country Helper', t('alreadyRunning')); } catch (e) {}
+    fileLog('second-instance → 已喚出既有視窗');
+  });
 }
 
 app.setAppUserModelId('com.js0935.claimcountryhelper');
@@ -48,18 +54,23 @@ app.setAppUserModelId('com.js0935.claimcountryhelper');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 // ── 多語系（AA4）────────────────────────────────────────
-const L = (() => {
-  const l = String(app.getLocale() || 'zh').toLowerCase();
-  if (l.startsWith('zh')) return 'zh';
-  if (l.startsWith('ja')) return 'ja';
-  if (l.startsWith('ko')) return 'ko';
-  return 'en';
-})();
+// AE4：app.getLocale() 依文件只能等 ready 之後呼叫，先給預設值，whenReady 再更新
+let LANG = 'en';
+function detectLocale() {
+  try {
+    const l = String(app.getLocale() || 'zh').toLowerCase();
+    if (l.startsWith('zh')) return 'zh';
+    if (l.startsWith('ja')) return 'ja';
+    if (l.startsWith('ko')) return 'ko';
+    return 'en';
+  } catch (e) { return 'en'; }
+}
 const STR = {
   zh: {
     file: '檔案', reload: '重新載入', reloadHard: '強制重新載入', hideTray: '縮小到系統匣', quit: '結束',
     toggleRun: '開始／停止（F4）', toggleDefend: '只守切換（F8）', widget: '小工具視窗',
     profiles: '設定檔', panic: '緊急停止（停止＋關閉自動開始＋只守）',
+    alreadyRunning: '程式已在執行中，已為你顯示視窗', openLog: '開啟日誌資料夾',
     settings: '設定', autoStart: '開機自動啟動', keepAwake: '保持螢幕長亮（防休眠）', zoomIn: '放大', zoomOut: '縮小', zoomReset: '重設縮放',
     copyUrl: '複製說明頁網址',
     help: '說明', checkUpdate: '檢查更新…', openRepo: '開啟專案網頁', about: '關於', aboutTitle: '關於',
@@ -75,6 +86,7 @@ const STR = {
     file: 'File', reload: 'Reload', reloadHard: 'Force reload', hideTray: 'Minimize to tray', quit: 'Quit',
     toggleRun: 'Start / Stop (F4)', toggleDefend: 'Toggle defend-only (F8)', widget: 'Mini widget',
     profiles: 'Profiles', panic: 'Emergency stop (stop + disable auto-run + defend only)',
+    alreadyRunning: 'Already running — window restored', openLog: 'Open log folder',
     settings: 'Settings', autoStart: 'Start with Windows', keepAwake: 'Keep screen awake', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomReset: 'Reset zoom',
     copyUrl: 'Copy download page URL',
     help: 'Help', checkUpdate: 'Check for updates…', openRepo: 'Open project page', about: 'About', aboutTitle: 'About',
@@ -90,6 +102,7 @@ const STR = {
     file: 'ファイル', reload: '再読み込み', reloadHard: '強制再読み込み', hideTray: 'トレイに最小化', quit: '終了',
     toggleRun: '開始／停止 (F4)', toggleDefend: '防御のみ切替 (F8)', widget: 'ミニウィジェット',
     profiles: 'プロファイル', panic: '緊急停止（停止＋自動開始オフ＋防御のみ）',
+    alreadyRunning: 'すでに実行中です。ウィンドウを表示しました', openLog: 'ログフォルダーを開く',
     settings: '設定', autoStart: 'Windows 起動時に開始', keepAwake: '画面を常時点灯', zoomIn: '拡大', zoomOut: '縮小', zoomReset: 'ズームをリセット',
     copyUrl: 'ダウンロードページの URL をコピー',
     help: 'ヘルプ', checkUpdate: '更新を確認…', openRepo: 'プロジェクトページを開く', about: 'このアプリについて', aboutTitle: 'このアプリについて',
@@ -105,6 +118,7 @@ const STR = {
     file: '파일', reload: '새로고침', reloadHard: '강제 새로고침', hideTray: '트레이로 최소화', quit: '종료',
     toggleRun: '시작／정지 (F4)', toggleDefend: '방어만 전환 (F8)', widget: '미니 위젯',
     profiles: '프로필', panic: '긴급 정지 (정지 + 자동 시작 끄기 + 방어만)',
+    alreadyRunning: '이미 실행 중입니다. 창을 복원했습니다', openLog: '로그 폴더 열기',
     settings: '설정', autoStart: 'Windows 시작 시 실행', keepAwake: '화면 항상 켜기', zoomIn: '확대', zoomOut: '축소', zoomReset: '배율 초기화',
     copyUrl: '다운로드 페이지 URL 복사',
     help: '도움말', checkUpdate: '업데이트 확인…', openRepo: '프로젝트 페이지 열기', about: '정보', aboutTitle: '정보',
@@ -117,10 +131,30 @@ const STR = {
     updated: '업데이트를 받았습니다. 재시작하면 적용됩니다', updateReady: '업데이트 준비됨',
   },
 };
-const t = k => (STR[L] && STR[L][k]) || STR.en[k] || k;
+const t = k => (STR[LANG] && STR[LANG][k]) || STR.en[k] || k;
 
 // ── 工具 ────────────────────────────────────────────────
 function log(...a) { try { console.log('[app]', ...a); } catch (e) {} }
+
+// AE1：崩潰／異常都寫檔（userData/logs/app.log），方便查「閃退」
+function logDir() { try { return path.join(app.getPath('userData'), 'logs'); } catch (e) { return ''; } }
+function fileLog(...a) {
+  try {
+    const d = logDir(); if (!d) return;
+    fs.mkdirSync(d, { recursive: true });
+    fs.appendFileSync(path.join(d, 'app.log'), new Date().toISOString() + ' ' + a.map(x => (x && x.stack) ? x.stack : (typeof x === 'string' ? x : JSON.stringify(x))).join(' ') + '\n', 'utf8');
+  } catch (e) {}
+}
+
+process.on('uncaughtException', err => {
+  fileLog('uncaughtException', err);
+  log('uncaughtException', err && err.stack || err);
+  try { dialog.showErrorBox('Claim Country Helper', String(err && err.message || err)); } catch (e) {}
+});
+process.on('unhandledRejection', err => {
+  fileLog('unhandledRejection', err);
+  log('unhandledRejection', err && err.stack || err);
+});
 
 function getJsonText(url, timeout = 15000) {
   return new Promise((resolve, reject) => {
@@ -221,6 +255,21 @@ function createWindow() {
     if (!isMainFrame || code === -3) return;
     log('載入失敗', code, desc, url);
     win.loadURL(offlinePage(code, desc)).catch(() => {});
+  });
+
+  // AE6：渲染程序當掉 → 自動重新載入（1 分鐘最多 3 次）
+  let crashReloads = [];
+  win.webContents.on('render-process-gone', (ev, details) => {
+    fileLog('render-process-gone', details);
+    log('render-process-gone', details && details.reason);
+    try {
+      if (details && details.reason === 'clean-exit') return;
+      const now = Date.now();
+      crashReloads = crashReloads.filter(t => now - t < 60000);
+      crashReloads.push(now);
+      if (crashReloads.length <= 3) setTimeout(() => { try { win.reload(); } catch (e) {} }, 800);
+      else notify('Claim Country Helper', '頁面多次當掉，請按 F5 重新載入');
+    } catch (e) {}
   });
 
   win.on('resize', saveBounds);
@@ -327,6 +376,7 @@ function buildMenu() {
       label: t('help'),
       submenu: [
         { label: t('checkUpdate'), click: () => checkUpdate(true) },
+        { label: t('openLog'), click: () => { const d = logDir(); if (d) shell.openPath(d); } },
         { label: t('openRepo'), click: () => shell.openExternal('https://github.com/' + REPO) },
         { label: t('about'), click: () => dialog.showMessageBox(win, {
           type: 'info',
@@ -424,7 +474,9 @@ function buildTrayMenu() {
 }
 
 function buildTray() {
-  tray = new Tray(trayImage('stop'));
+  const img = trayImage('stop');
+  if (!img || img.isEmpty()) { fileLog('系統匣圖示為空，略過建立'); return; }
+  tray = new Tray(img);
   trayIconState = 'stop';
   trayMenu = buildTrayMenu();
   tray.setContextMenu(trayMenu);
@@ -551,12 +603,27 @@ function toggleWidget() {
   buildTray();
 }
 
-// ── AB6 記住視窗位置與大小 ──────────────────────────────
+// ── AB6 記住視窗位置與大小（AE3：驗證是否還在螢幕內）─────
 function boundsFile() { return path.join(app.getPath('userData'), 'window.json'); }
+function onAnyDisplay(b) {
+  try {
+    const { screen } = require('electron');
+    return screen.getAllDisplays().some(d => {
+      const a = d.workArea;
+      return b.x + 120 > a.x && b.x < a.x + a.width - 60 && b.y + 80 > a.y && b.y < a.y + a.height - 40;
+    });
+  } catch (e) { return true; }
+}
 function loadBounds() {
   try {
     const b = JSON.parse(fs.readFileSync(boundsFile(), 'utf8'));
-    if (b && typeof b.width === 'number' && b.width >= 380 && typeof b.height === 'number' && b.height >= 480) return b;
+    if (b && typeof b.width === 'number' && b.width >= 380 && typeof b.height === 'number' && b.height >= 480) {
+      if (typeof b.x === 'number' && typeof b.y === 'number' && !onAnyDisplay(b)) {
+        fileLog('window.json 位置不在任何螢幕內，改用預設位置', b);
+        delete b.x; delete b.y;
+      }
+      return b;
+    }
   } catch (e) {}
   return null;
 }
@@ -625,6 +692,8 @@ async function checkUpdate(manual) {
 
 // ── 啟動 ────────────────────────────────────────────────
 app.whenReady().then(() => {
+  LANG = detectLocale();
+  fileLog('start v' + APP_VER, process.platform, process.arch, process.argv.slice(1).join(' '));
   loadHelper();
   try { session.defaultSession.setUserAgent(UA); } catch (e) {}
   try {
@@ -655,8 +724,10 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => { /* 留在系統匣 */ });
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; fileLog('before-quit'); });
+app.on('child-process-gone', (e, d) => { fileLog('child-process-gone', d); });
 app.on('will-quit', () => {
+  fileLog('will-quit');
   try { globalShortcut.unregisterAll(); } catch (e) {}
   try { if (statusTimer) clearInterval(statusTimer); } catch (e) {}
   try { if (psbId) powerSaveBlocker.stop(psbId); } catch (e) {}
