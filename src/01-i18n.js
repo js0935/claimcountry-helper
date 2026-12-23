@@ -51,6 +51,7 @@
     autoDefend: store.get('autoDefend', true), keepAwake: store.get('keepAwake', true),
     autoCallHelp: store.get('autoCallHelp', true), callHelpAt: 0, tsWarned: false,
     autoBounty: store.get('autoBounty', true), bountyAt: 0,
+    defendFirst: store.get('defendFirst', true),
     bounty: store.get('bounty', null), bountyLog: store.get('bountyLog', []) || [],
     webhookFilter: store.get('webhookFilter', ''), rateHist: store.get('rateHist', []) || [],
     switchLog: store.get('switchLog', []) || [],
@@ -65,6 +66,6 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.13';
+  const VERSION = '11.14';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 

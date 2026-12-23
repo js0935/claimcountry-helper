@@ -259,6 +259,9 @@ ok('AE3 視窗邊界驗證（不在螢幕內就回預設）', appMain.includes('
 ok('AE4 app.getLocale 延後到 ready 後', appMain.includes('function detectLocale') && appMain.includes("let LANG = 'en'") && appMain.includes('LANG = detectLocale()'));
 ok('AE5 選單可開啟日誌資料夾', appMain.includes("t('openLog')") && appMain.includes('shell.openPath'));
 ok('AE6 渲染程序當掉自動重載', appMain.includes('render-process-gone') && appMain.includes('crashReloads'));
+// AF 系列（己方佔領國防守）
+ok('AF1 X14 用當下讀到的控制度（避免切國殘值）', user.includes('const rh = readHold()') && user.includes('let hNow = S.hold'));
+ok('AF2 防守優先（控制度最低先守）', user.includes('cc-h-defendfirst') && user.includes('AF2 防守優先') && user.includes('S.defendFirst'));
 
 // 語法檢查
 let syntaxOk = true;

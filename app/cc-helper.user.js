@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.13
+// @version      11.14
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -89,6 +89,7 @@
     autoDefend: store.get('autoDefend', true), keepAwake: store.get('keepAwake', true),
     autoCallHelp: store.get('autoCallHelp', true), callHelpAt: 0, tsWarned: false,
     autoBounty: store.get('autoBounty', true), bountyAt: 0,
+    defendFirst: store.get('defendFirst', true),
     bounty: store.get('bounty', null), bountyLog: store.get('bountyLog', []) || [],
     webhookFilter: store.get('webhookFilter', ''), rateHist: store.get('rateHist', []) || [],
     switchLog: store.get('switchLog', []) || [],
@@ -103,7 +104,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.13';
+  const VERSION = '11.14';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -438,6 +439,7 @@
     cb('cc-h-keepawake', S.keepAwake) + '保持螢幕長亮（手機用，Y21）</label>' +
     cb('cc-h-callhelp', S.autoCallHelp) + '自動呼叫支援：本國被攻擊時（Z1）</label>' +
     cb('cc-h-bounty', S.autoBounty) + '自動加入懸賞任務（AD2）</label>' +
+    cb('cc-h-defendfirst', S.defendFirst) + '防守優先：被攻擊國控制度最低的先守（AF2）</label>' +
     cb('cc-h-smartsched', S.smartSchedule) + '智慧排程：Frenzy／外星人破例（AA14）</label>' +
     '</div></details>' +
     '</div>' +
@@ -469,6 +471,7 @@
       '國家': 'Nations', '各國': 'Nations', '回放': 'Replay', '設定檔': 'Profiles',
       '智慧排程：Frenzy／外星人破例': 'Smart schedule (Frenzy/alien exception)',
       '自動加入懸賞任務': 'Auto join bounty',
+      '防守優先：被攻擊國控制度最低的先守': 'Defend first (lowest hold first)',
     },
     ja: {
       '主頁': 'ホーム', '工具': 'ツール', '日誌': 'ログ', '速度': '速度',
@@ -482,7 +485,7 @@
       '反偵測強化': '検出回避強化', '投票選最低控制度': '制圧度が最も低い国に投票', '智慧防守：本國 100% 就不點': 'スマート防御：自国100%なら停止',
       '自適應守／攻：本國 >60% 就轉攻': '適応守備／攻撃：自国>60%で攻撃', '只守不打目標': '防御のみ', '自動回防：自己被攻擊時優先回本國': '自動帰還防御',
       '保持螢幕長亮': '画面を常時点灯', '自動呼叫支援：本國被攻擊時': '自動支援要請',
-      '國家': '国', '各國': '各国', '回放': 'リプレイ', '智慧排程：Frenzy／外星人破例': 'スマートスケジュール', '設定檔': 'プロファイル', '自動加入懸賞任務': '賞金ミッションに自動参加',
+      '國家': '国', '各國': '各国', '回放': 'リプレイ', '智慧排程：Frenzy／外星人破例': 'スマートスケジュール', '設定檔': 'プロファイル', '自動加入懸賞任務': '賞金ミッションに自動参加', '防守優先：被攻擊國控制度最低的先守': '防御優先（制圧度が最も低い国を先に）',
     },
     ko: {
       '主頁': '홈', '工具': '도구', '日誌': '로그', '速度': '속도',
@@ -496,7 +499,7 @@
       '反偵測強化': '감지 회피 강화', '投票選最低控制度': '최저 통제도에 투표', '智慧防守：本國 100% 就不點': '스마트 방어: 자국 100%면 중지',
       '自適應守／攻：本國 >60% 就轉攻': '적응 방어／공격: 자국 >60%면 공격', '只守不打目標': '방어만', '自動回防：自己被攻擊時優先回本國': '자동 귀환 방어',
       '保持螢幕長亮': '화면 항상 켜기', '自動呼叫支援：本國被攻擊時': '자동 지원 요청',
-      '國家': '국가', '各國': '국가 목록', '回放': '리플레이', '智慧排程：Frenzy／外星人破例': '스마트 일정', '設定檔': '프로필', '自動加入懸賞任務': '현상금 임무 자동 참가',
+      '國家': '국가', '各國': '국가 목록', '回放': '리플레이', '智慧排程：Frenzy／外星人破例': '스마트 일정', '設定檔': '프로필', '自動加入懸賞任務': '현상금 임무 자동 참가', '防守優先：被攻擊國控制度最低的先守': '방어 우선 (통제도 최저 우선)',
     },
   };
   function localizeUi() {
@@ -649,6 +652,7 @@
   bindToggle('cc-h-keepawake', 'keepAwake');
   bindToggle('cc-h-callhelp', 'autoCallHelp');
   bindToggle('cc-h-bounty', 'autoBounty');
+  bindToggle('cc-h-defendfirst', 'defendFirst');
   bindToggle('cc-h-smartsched', 'smartSchedule');
   $('cc-h-keepawake').onchange = () => {
     S.keepAwake = $('cc-h-keepawake').checked; store.set('keepAwake', S.keepAwake);
@@ -698,8 +702,8 @@
   $('cc-h-imp').onclick = importSettings;
 
   // ── AB3 多設定檔（存／讀整組設定，含國家名單、排程）────
-  const PROFILE_KEYS = ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'autoBounty', 'smartSchedule', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule'];
-  const PROFILE_UI = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause', 'cc-h-score': 'scoreMode', 'cc-h-stealth': 'stealth', 'cc-h-autorun': 'autoRun', 'cc-h-guard': 'guard', 'cc-h-anti': 'antiDetect', 'cc-h-votesmart': 'voteSmart', 'cc-h-smartdef': 'smartDefend', 'cc-h-adaptive': 'adaptiveDefend', 'cc-h-defonly': 'defendOnly', 'cc-h-autodefend': 'autoDefend', 'cc-h-keepawake': 'keepAwake', 'cc-h-callhelp': 'autoCallHelp', 'cc-h-bounty': 'autoBounty', 'cc-h-smartsched': 'smartSchedule' };
+  const PROFILE_KEYS = ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'autoBounty', 'defendFirst', 'smartSchedule', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule'];
+  const PROFILE_UI = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause', 'cc-h-score': 'scoreMode', 'cc-h-stealth': 'stealth', 'cc-h-autorun': 'autoRun', 'cc-h-guard': 'guard', 'cc-h-anti': 'antiDetect', 'cc-h-votesmart': 'voteSmart', 'cc-h-smartdef': 'smartDefend', 'cc-h-adaptive': 'adaptiveDefend', 'cc-h-defonly': 'defendOnly', 'cc-h-autodefend': 'autoDefend', 'cc-h-keepawake': 'keepAwake', 'cc-h-callhelp': 'autoCallHelp', 'cc-h-bounty': 'autoBounty', 'cc-h-defendfirst': 'defendFirst', 'cc-h-smartsched': 'smartSchedule' };
   function snapshotSettings() { const o = {}; for (const k of PROFILE_KEYS) o[k] = S[k]; return o; }
   function applySnapshot(o) {
     for (const k of PROFILE_KEYS) if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
@@ -1365,6 +1369,12 @@
         const hit = rows.find(r => nmOf(r) === S.bounty.name);
         if (hit) { pick = hit; log('AD3 懸賞目標優先 → ' + S.bounty.name + '（剩 ' + bountyLeft() + '）'); }
       }
+      // AF2：防守優先 — 被攻擊清單中控制度最低（最危急）的先守
+      if (!pick && S.defendFirst) {
+        let bestC = 101, cand = null;
+        for (const r of rows) { const c = ctrlOf(r); if (c < bestC) { bestC = c; cand = r; } }
+        if (cand && bestC < 100) { pick = cand; log('AF2 防守優先 → ' + nmOf(cand) + ' (' + bestC + '%)'); }
+      }
       if (!pick && S.allyAssist && S.allyNames.length) {
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
         const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
@@ -1718,14 +1728,17 @@
     }
     // X14 / Y6：智慧防守 — 正在守自己國家且控制度已達門檻（預設 100，自適應開=60）→ 改去打目標國
     const defendCut = S.adaptiveDefend ? 60 : 100;
-    if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof S.hold === 'number' && S.hold >= defendCut) {
+    // AF1：改用「當下」讀到的控制度（S.hold 是每秒 tick 更新，切國後可能還是上一國的 100%）
+    let hNow = S.hold;
+    try { const rh = readHold(); if (rh && typeof rh.v === 'number') hNow = rh.v; } catch (e) {}
+    if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof hNow === 'number' && hNow >= defendCut) {
       if (Date.now() - S.targetAt > 8000) {
         S.targetAt = Date.now();
         const ok2 = goToTarget();
-        log('X14 本國控制度 ' + S.hold + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
+        log('X14 本國控制度 ' + hNow + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
         if (!ok2) openMyCountry();
       }
-      status('X14 本國 ' + S.hold + '% → 改打目標國'); stat();
+      status('X14 本國 ' + hNow + '% → 改打目標國'); stat();
       S.timer = WT.later(loop, 2000); return;
     }
     // Y8：只守模式 — 目前不是防守按鈕就回本國，不打目標

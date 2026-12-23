@@ -130,14 +130,17 @@
     }
     // X14 / Y6：智慧防守 — 正在守自己國家且控制度已達門檻（預設 100，自適應開=60）→ 改去打目標國
     const defendCut = S.adaptiveDefend ? 60 : 100;
-    if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof S.hold === 'number' && S.hold >= defendCut) {
+    // AF1：改用「當下」讀到的控制度（S.hold 是每秒 tick 更新，切國後可能還是上一國的 100%）
+    let hNow = S.hold;
+    try { const rh = readHold(); if (rh && typeof rh.v === 'number') hNow = rh.v; } catch (e) {}
+    if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof hNow === 'number' && hNow >= defendCut) {
       if (Date.now() - S.targetAt > 8000) {
         S.targetAt = Date.now();
         const ok2 = goToTarget();
-        log('X14 本國控制度 ' + S.hold + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
+        log('X14 本國控制度 ' + hNow + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
         if (!ok2) openMyCountry();
       }
-      status('X14 本國 ' + S.hold + '% → 改打目標國'); stat();
+      status('X14 本國 ' + hNow + '% → 改打目標國'); stat();
       S.timer = WT.later(loop, 2000); return;
     }
     // Y8：只守模式 — 目前不是防守按鈕就回本國，不打目標

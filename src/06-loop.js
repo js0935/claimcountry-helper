@@ -138,6 +138,12 @@
         const hit = rows.find(r => nmOf(r) === S.bounty.name);
         if (hit) { pick = hit; log('AD3 懸賞目標優先 → ' + S.bounty.name + '（剩 ' + bountyLeft() + '）'); }
       }
+      // AF2：防守優先 — 被攻擊清單中控制度最低（最危急）的先守
+      if (!pick && S.defendFirst) {
+        let bestC = 101, cand = null;
+        for (const r of rows) { const c = ctrlOf(r); if (c < bestC) { bestC = c; cand = r; } }
+        if (cand && bestC < 100) { pick = cand; log('AF2 防守優先 → ' + nmOf(cand) + ' (' + bestC + '%)'); }
+      }
       if (!pick && S.allyAssist && S.allyNames.length) {
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
         const hit = rows.find(r => S.allyNames.includes(nmOf(r)));
