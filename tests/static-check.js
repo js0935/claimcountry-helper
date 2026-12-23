@@ -277,6 +277,8 @@ ok('AF8 沒有目標時 60 秒冷卻（不再每 8 秒空轉）', user.includes(
 ok('AF9 沒有投票目標時用搜尋清單找敵國', user.includes('function findEnemyTarget') && user.includes('AF9 找到可打的敵國'));
 ok('AF10 自適應 Y6 開啟時提示門檻 60%', user.includes('AF10 自適應 Y6 開啟'));
 ok('AF11 巡邏防守己方佔領國 <100%', user.includes('function patrolOwned') && user.includes('cc-h-patrol') && user.includes('S.patrolHold'));
+ok('AF12 巡邏時等清單出現＋主迴圈讓開', user.includes('S.patrolling = true') && user.includes('if (S.patrolling) { S.timer'));
+ok('AF13 巡邏分批開（游標輪流）', user.includes('S.patrolCursor') && user.includes('AF13 巡邏'));
 
 // 語法檢查
 let syntaxOk = true;

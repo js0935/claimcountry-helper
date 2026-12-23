@@ -1,6 +1,6 @@
 # claimcountry-helper
 
-브라우저 게임 **Claim Your Country**(`https://claimcountry.world/`)용 자동 클릭 도우미입니다. **Tampermonkey 유저스크립트**와 **Chrome MV3 확장**으로 모두 사용할 수 있습니다. 현재 버전 **v11.18**.
+브라우저 게임 **Claim Your Country**(`https://claimcountry.world/`)용 자동 클릭 도우미입니다. **Tampermonkey 유저스크립트**와 **Chrome MV3 확장**으로 모두 사용할 수 있습니다. 현재 버전 **v11.19**.
 
 ## 데스크톱 앱 (Windows, 브라우저 불필요)
 

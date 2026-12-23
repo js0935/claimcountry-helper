@@ -37,19 +37,50 @@
   async function patrolOwned() {
     if (S.patrol === false) return false;
     if (Date.now() - patrolAt < 120000) return false;
+    if (S.patrolling) return false;
     patrolAt = Date.now();
+    S.patrolling = true;   // AF12：巡邏期間主迴圈先不要點（避免把搜尋面板關掉）
     try {
       const sb = [...document.querySelectorAll('button[aria-label]')].find(b => /搜尋|search/i.test(b.getAttribute('aria-label') || ''));
       if (!sb) { log('AF11 找不到搜尋按鈕'); return false; }
       sb.click();
-      await sleep(700);
-      const rows = [...document.querySelectorAll('div.lrow')];
+      // AF12：等清單出現（最多 3 秒，每 200ms 查一次），不要固定 sleep
+      let rows = [];
+      for (let i = 0; i < 15; i++) {
+        await sleep(200);
+        rows = [...document.querySelectorAll('div.lrow')];
+        if (rows.length) break;
+      }
       const mine = S.myName || '';
       const owned = rows.filter(r => {
         const t = r.textContent || '';
         return mine && /claimed by|被.*佔領|被.*占领|被.*佔/.test(t) && t.includes(mine);
       });
       log('AF11 巡邏：搜尋清單 ' + rows.length + ' 列，己方 ' + owned.length + ' 國');
+      // AF13：搜尋清單的「被佔領」列只有國旗（沒有國名文字）→ 改成分批打開（每次 8 國、游標輪流），
+      //       打開後看按鈕是不是「防守」且控制度 < 100%，是就留下來守
+      if (!owned.length && rows.length) {
+        const cur = (S.patrolCursor || 0) % rows.length;
+        const batch = [];
+        for (let i = 0; i < Math.min(8, rows.length); i++) batch.push(rows[(cur + i) % rows.length]);
+        S.patrolCursor = (cur + batch.length) % rows.length;
+        for (const r of batch) {
+          const name0 = nmOf(r);
+          if (mine && name0 === mine) continue;   // 本國交給 X14
+          r.click();
+          await sleep(450);
+          const stt = claimState();
+          let h = null;
+          try { const rh = readHold(); h = rh && typeof rh.v === 'number' ? rh.v : null; } catch (e) {}
+          if (stt.exists && /防守|守住|Defend|keep it/i.test(stt.text) && typeof h === 'number' && h < 100) {
+            log('AF13 巡邏發現需防守 → ' + name0 + ' (' + h + '%)');
+            S.patrolHold = Date.now() + 30000;
+            return true;
+          }
+        }
+        log('AF13 巡邏本輪 ' + batch.length + ' 國都正常（游標 ' + S.patrolCursor + '/' + rows.length + '）');
+        return false;
+      }
       if (!owned.length) return false;
       for (const r of owned.slice(0, 8)) {
         r.click();
@@ -66,6 +97,7 @@
       log('AF11 己方佔領國都 100%（不用守）');
       return false;
     } catch (e) { return false; }
+    finally { S.patrolling = false; }
   }
 
   // AF9：沒有投票目標（沒有 .target-mark）時，用遊戲的「搜尋」清單找一個敵國開來打

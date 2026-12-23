@@ -42,6 +42,8 @@
 
   function loop() {
     if (!S.running) return;
+    // AF12：巡邏防守進行中（在讀搜尋清單）→ 主迴圈先讓開，避免把面板關掉
+    if (S.patrolling) { S.timer = WT.later(loop, 500); return; }
     // W19：已在封鎖期／已達上限就不要繼續點（可用「上限守衛」開關關閉）
     if (S.guard && S.hourly.n >= S.hourlyCap) { setCapUntil('hourly'); stop(); status('達每小時上限 ' + S.hourlyCap + '，已停止', true); return; }
     if (S.guard && S.daily.n >= S.dailyCap) { setCapUntil('daily'); stop(); status('達每日上限 ' + S.dailyCap + '，已停止', true); return; }
