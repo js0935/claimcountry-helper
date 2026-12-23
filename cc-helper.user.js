@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.14
+// @version      11.15
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -104,7 +104,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.14';
+  const VERSION = '11.15';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1360,20 +1360,23 @@
       const rows = filterRows(allRows);   // AA9：白／黑名單過濾
       let pick = null;
       // Y20：自動回防 — 被攻擊清單裡有自己的國家就優先回防
+      // AF3：但若本國控制度已達「智慧防守」門檻（自適應開=60，否則 100），回防只會被 X14 立刻踢回目標國 → 不要選它
+      const defendCutNow = S.adaptiveDefend ? 60 : 100;
       if (S.autoDefend && S.myName) {
         const mine = rows.find(r => nmOf(r) === S.myName);
-        if (mine) { pick = mine; log('Y20 自動回防 → ' + S.myName); }
+        if (mine && ctrlOf(mine) < defendCutNow) { pick = mine; log('Y20 自動回防 → ' + S.myName + ' (' + ctrlOf(mine) + '%)'); }
+        else if (mine) log('AF3 本國 ' + ctrlOf(mine) + '% ≥ ' + defendCutNow + '% → 不回防（避免來回切換）');
       }
       // AD3：懸賞進行中 → 優先打懸賞指定國
       if (!pick && bountyActive() && S.bounty.name) {
         const hit = rows.find(r => nmOf(r) === S.bounty.name);
         if (hit) { pick = hit; log('AD3 懸賞目標優先 → ' + S.bounty.name + '（剩 ' + bountyLeft() + '）'); }
       }
-      // AF2：防守優先 — 被攻擊清單中控制度最低（最危急）的先守
+      // AF2：防守優先 — 被攻擊清單中控制度最低（最危急）的先守（AF3：只挑低於智慧防守門檻的）
       if (!pick && S.defendFirst) {
         let bestC = 101, cand = null;
         for (const r of rows) { const c = ctrlOf(r); if (c < bestC) { bestC = c; cand = r; } }
-        if (cand && bestC < 100) { pick = cand; log('AF2 防守優先 → ' + nmOf(cand) + ' (' + bestC + '%)'); }
+        if (cand && bestC < defendCutNow) { pick = cand; log('AF2 防守優先 → ' + nmOf(cand) + ' (' + bestC + '%)'); }
       }
       if (!pick && S.allyAssist && S.allyNames.length) {
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
@@ -1407,6 +1410,18 @@
         let bestN = -1; for (const r of rows) { const n = hotOf(r); if (n > bestN) { bestN = n; pick = r; } }
       }
       if (!pick) pick = rows[0];
+      // AF3：最終若還是選到「已達門檻的本國」，改選清單中控制度最低的其他國家（避免每 20 秒來回切）
+      try {
+        if (pick && S.myName && nmOf(pick) === S.myName && ctrlOf(pick) >= defendCutNow) {
+          const others = rows.filter(r => nmOf(r) !== S.myName && ctrlOf(r) < defendCutNow);
+          if (others.length) {
+            let bc = 101, b = others[0];
+            for (const r of others) { const c = ctrlOf(r); if (c < bc) { bc = c; b = r; } }
+            log('AF3 本國已達門檻 → 改選 ' + nmOf(b) + ' (' + bc + '%)');
+            pick = b;
+          }
+        }
+      } catch (e) {}
       pick.click(); await sleep(250); await waitForEl('.claim', 1200);
       closeAttackList();
       log('U6 自動切換 → ' + nmOf(pick));
@@ -1427,8 +1442,11 @@
       const rows0 = await openAttackList();
       if (!rows0) { openMyCountry(); return false; }
       const rows = filterRows(rows0);   // AA9：白／黑名單過濾
+      // AF4：排除「本國且已達智慧防守門檻」的列（否則 U7 會選回本國，X14 又立刻踢回目標國，形成 20 秒來回切）
+      const cutNow = S.adaptiveDefend ? 60 : 100;
+      const rows2 = rows.filter(r => !(S.myName && nmOf(r) === S.myName && ctrlOf(r) >= cutNow));
       // AD3：懸賞進行中 → 把懸賞國排到最前面
-      const ordered = (bountyActive() && S.bounty.name) ? [...rows].sort((a, b) => (nmOf(b) === S.bounty.name ? 1 : 0) - (nmOf(a) === S.bounty.name ? 1 : 0)) : rows;
+      const ordered = (bountyActive() && S.bounty.name) ? [...rows2].sort((a, b) => (nmOf(b) === S.bounty.name ? 1 : 0) - (nmOf(a) === S.bounty.name ? 1 : 0)) : rows2;
       for (const r of ordered.slice(0, 8)) {
         r.click(); await sleep(250); await waitForEl('.claim', 800); await sleep(120);
         const stt = claimState();
@@ -1723,23 +1741,27 @@
         status('保護中，' + Math.ceil(stt.waitMs / 1000) + 's 後自動續點'); stat();
         S.timer = WT.later(loop, Math.max(800, Math.min(30000, stt.waitMs + 600))); return;
       }
-      if (S.autoNext) { status(T.protected); autoNextTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 300 : 1500); }); return; }
+      if (S.autoNext) { status(T.protected); autoNextTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 300 : 5000); }); return; }
       S.paused = true; status(T.protected); S.timer = WT.later(loop, 1500); return;
     }
     // X14 / Y6：智慧防守 — 正在守自己國家且控制度已達門檻（預設 100，自適應開=60）→ 改去打目標國
     const defendCut = S.adaptiveDefend ? 60 : 100;
+    // AF6：剛切國（<2 秒）DOM 可能還是上一國 → 先等一下再判斷，避免用舊頁面的 100% 誤觸 X14
+    if (Date.now() - (S.switchAt || 0) < 2000) { status('切換中…'); stat(); S.timer = WT.later(loop, 500); return; }
     // AF1：改用「當下」讀到的控制度（S.hold 是每秒 tick 更新，切國後可能還是上一國的 100%）
     let hNow = S.hold;
     try { const rh = readHold(); if (rh && typeof rh.v === 'number') hNow = rh.v; } catch (e) {}
     if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof hNow === 'number' && hNow >= defendCut) {
+      let ok2 = true;
       if (Date.now() - S.targetAt > 8000) {
         S.targetAt = Date.now();
-        const ok2 = goToTarget();
+        ok2 = goToTarget();
         log('X14 本國控制度 ' + hNow + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
-        if (!ok2) openMyCountry();
+        // AF6：找不到目標標記 → 改從「被攻擊中」清單找別的國家，不要一直重開本國面板
+        if (!ok2 && S.autoSwitch && !switching) { try { autoSwitchToAttacked(); } catch (e) {} }
       }
-      status('X14 本國 ' + hNow + '% → 改打目標國'); stat();
-      S.timer = WT.later(loop, 2000); return;
+      status('X14 本國 ' + hNow + '% ≥ ' + defendCut + '%' + (S.adaptiveDefend ? '（自適應 Y6 開）' : '') + ' → 改打目標國'); stat();
+      S.timer = WT.later(loop, ok2 ? 2000 : 6000); return;
     }
     // Y8：只守模式 — 目前不是防守按鈕就回本國，不打目標
     if (S.defendOnly && !/防守|守住|Defend|keep it/i.test(stt.text)) {

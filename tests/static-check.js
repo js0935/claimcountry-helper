@@ -262,6 +262,12 @@ ok('AE6 渲染程序當掉自動重載', appMain.includes('render-process-gone')
 // AF 系列（己方佔領國防守）
 ok('AF1 X14 用當下讀到的控制度（避免切國殘值）', user.includes('const rh = readHold()') && user.includes('let hNow = S.hold'));
 ok('AF2 防守優先（控制度最低先守）', user.includes('cc-h-defendfirst') && user.includes('AF2 防守優先') && user.includes('S.defendFirst'));
+ok('AF3 已達門檻就不回防（避免來回切）', user.includes('AF3 本國') && user.includes('defendCutNow') && user.includes('AF3 本國已達門檻'));
+ok('AG1 桌面版自動監測腳本', fs.existsSync(path.join(root, 'scripts/monitor-app.mjs')));
+ok('AG2 桌面版探針腳本', fs.existsSync(path.join(root, 'scripts/probe-app.mjs')));
+ok('AF4 U7 不選已達門檻的本國（避免來回切）', user.includes('AF4：排除') && user.includes('rows2'));
+ok('AF5 沒有可切目標時等 5 秒再試', user.includes('ok ? 300 : 5000'));
+ok('AF6 切國後 2 秒緩衝＋找不到目標標記改走清單', user.includes('AF6：剛切國') && user.includes('AF6：找不到目標標記'));
 
 // 語法檢查
 let syntaxOk = true;

@@ -106,6 +106,18 @@ win-unpacked/                           未封裝目錄
 | 語言 | `app.getLocale()` 延到 ready 後才呼叫（避免啟動時例外） |
 | 頁面當掉 | `render-process-gone` 會自動重新載入（1 分鐘最多 3 次），超過就跳通知請你按 F5 |
 
+## 自動監測（AG1／AG2）
+
+用 Chrome DevTools Protocol 連進桌面版，讀 console／例外／助手狀態，適合「改 → 打包 → 跑 → 看」的循環。
+
+```bash
+node scripts/monitor-app.mjs 60        # 啟動 dist-app 的 exe，監測 60 秒，印出狀態／console／例外
+node scripts/probe-app.mjs             # 探針：停助手 → 開「被攻擊中」清單 → 點一列 → 看 sheet 有沒有換
+```
+
+- `monitor-app.mjs` 會忽略遊戲頁自己的 CSP 訊息（Cloudflare beacon），只把我們的錯誤算進去
+- 兩支腳本都會自動關掉行程（`process.on('exit')` 殺 child）
+
 ## 常見問題
 
 **Q：視窗關掉後程式還在？**

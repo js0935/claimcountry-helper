@@ -125,23 +125,27 @@
         status('保護中，' + Math.ceil(stt.waitMs / 1000) + 's 後自動續點'); stat();
         S.timer = WT.later(loop, Math.max(800, Math.min(30000, stt.waitMs + 600))); return;
       }
-      if (S.autoNext) { status(T.protected); autoNextTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 300 : 1500); }); return; }
+      if (S.autoNext) { status(T.protected); autoNextTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 300 : 5000); }); return; }
       S.paused = true; status(T.protected); S.timer = WT.later(loop, 1500); return;
     }
     // X14 / Y6：智慧防守 — 正在守自己國家且控制度已達門檻（預設 100，自適應開=60）→ 改去打目標國
     const defendCut = S.adaptiveDefend ? 60 : 100;
+    // AF6：剛切國（<2 秒）DOM 可能還是上一國 → 先等一下再判斷，避免用舊頁面的 100% 誤觸 X14
+    if (Date.now() - (S.switchAt || 0) < 2000) { status('切換中…'); stat(); S.timer = WT.later(loop, 500); return; }
     // AF1：改用「當下」讀到的控制度（S.hold 是每秒 tick 更新，切國後可能還是上一國的 100%）
     let hNow = S.hold;
     try { const rh = readHold(); if (rh && typeof rh.v === 'number') hNow = rh.v; } catch (e) {}
     if (S.smartDefend && /防守|守住|Defend|keep it/i.test(stt.text) && typeof hNow === 'number' && hNow >= defendCut) {
+      let ok2 = true;
       if (Date.now() - S.targetAt > 8000) {
         S.targetAt = Date.now();
-        const ok2 = goToTarget();
+        ok2 = goToTarget();
         log('X14 本國控制度 ' + hNow + '% ≥ ' + defendCut + '% → 不浪費點擊，改打目標國' + (ok2 ? '' : '（找不到目標標記）'));
-        if (!ok2) openMyCountry();
+        // AF6：找不到目標標記 → 改從「被攻擊中」清單找別的國家，不要一直重開本國面板
+        if (!ok2 && S.autoSwitch && !switching) { try { autoSwitchToAttacked(); } catch (e) {} }
       }
-      status('X14 本國 ' + hNow + '% → 改打目標國'); stat();
-      S.timer = WT.later(loop, 2000); return;
+      status('X14 本國 ' + hNow + '% ≥ ' + defendCut + '%' + (S.adaptiveDefend ? '（自適應 Y6 開）' : '') + ' → 改打目標國'); stat();
+      S.timer = WT.later(loop, ok2 ? 2000 : 6000); return;
     }
     // Y8：只守模式 — 目前不是防守按鈕就回本國，不打目標
     if (S.defendOnly && !/防守|守住|Defend|keep it/i.test(stt.text)) {

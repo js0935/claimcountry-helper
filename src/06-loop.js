@@ -129,20 +129,23 @@
       const rows = filterRows(allRows);   // AA9：白／黑名單過濾
       let pick = null;
       // Y20：自動回防 — 被攻擊清單裡有自己的國家就優先回防
+      // AF3：但若本國控制度已達「智慧防守」門檻（自適應開=60，否則 100），回防只會被 X14 立刻踢回目標國 → 不要選它
+      const defendCutNow = S.adaptiveDefend ? 60 : 100;
       if (S.autoDefend && S.myName) {
         const mine = rows.find(r => nmOf(r) === S.myName);
-        if (mine) { pick = mine; log('Y20 自動回防 → ' + S.myName); }
+        if (mine && ctrlOf(mine) < defendCutNow) { pick = mine; log('Y20 自動回防 → ' + S.myName + ' (' + ctrlOf(mine) + '%)'); }
+        else if (mine) log('AF3 本國 ' + ctrlOf(mine) + '% ≥ ' + defendCutNow + '% → 不回防（避免來回切換）');
       }
       // AD3：懸賞進行中 → 優先打懸賞指定國
       if (!pick && bountyActive() && S.bounty.name) {
         const hit = rows.find(r => nmOf(r) === S.bounty.name);
         if (hit) { pick = hit; log('AD3 懸賞目標優先 → ' + S.bounty.name + '（剩 ' + bountyLeft() + '）'); }
       }
-      // AF2：防守優先 — 被攻擊清單中控制度最低（最危急）的先守
+      // AF2：防守優先 — 被攻擊清單中控制度最低（最危急）的先守（AF3：只挑低於智慧防守門檻的）
       if (!pick && S.defendFirst) {
         let bestC = 101, cand = null;
         for (const r of rows) { const c = ctrlOf(r); if (c < bestC) { bestC = c; cand = r; } }
-        if (cand && bestC < 100) { pick = cand; log('AF2 防守優先 → ' + nmOf(cand) + ' (' + bestC + '%)'); }
+        if (cand && bestC < defendCutNow) { pick = cand; log('AF2 防守優先 → ' + nmOf(cand) + ' (' + bestC + '%)'); }
       }
       if (!pick && S.allyAssist && S.allyNames.length) {
         // M3 盟友協助：被攻擊清單中屬於盟友的國家
@@ -176,6 +179,18 @@
         let bestN = -1; for (const r of rows) { const n = hotOf(r); if (n > bestN) { bestN = n; pick = r; } }
       }
       if (!pick) pick = rows[0];
+      // AF3：最終若還是選到「已達門檻的本國」，改選清單中控制度最低的其他國家（避免每 20 秒來回切）
+      try {
+        if (pick && S.myName && nmOf(pick) === S.myName && ctrlOf(pick) >= defendCutNow) {
+          const others = rows.filter(r => nmOf(r) !== S.myName && ctrlOf(r) < defendCutNow);
+          if (others.length) {
+            let bc = 101, b = others[0];
+            for (const r of others) { const c = ctrlOf(r); if (c < bc) { bc = c; b = r; } }
+            log('AF3 本國已達門檻 → 改選 ' + nmOf(b) + ' (' + bc + '%)');
+            pick = b;
+          }
+        }
+      } catch (e) {}
       pick.click(); await sleep(250); await waitForEl('.claim', 1200);
       closeAttackList();
       log('U6 自動切換 → ' + nmOf(pick));
@@ -196,8 +211,11 @@
       const rows0 = await openAttackList();
       if (!rows0) { openMyCountry(); return false; }
       const rows = filterRows(rows0);   // AA9：白／黑名單過濾
+      // AF4：排除「本國且已達智慧防守門檻」的列（否則 U7 會選回本國，X14 又立刻踢回目標國，形成 20 秒來回切）
+      const cutNow = S.adaptiveDefend ? 60 : 100;
+      const rows2 = rows.filter(r => !(S.myName && nmOf(r) === S.myName && ctrlOf(r) >= cutNow));
       // AD3：懸賞進行中 → 把懸賞國排到最前面
-      const ordered = (bountyActive() && S.bounty.name) ? [...rows].sort((a, b) => (nmOf(b) === S.bounty.name ? 1 : 0) - (nmOf(a) === S.bounty.name ? 1 : 0)) : rows;
+      const ordered = (bountyActive() && S.bounty.name) ? [...rows2].sort((a, b) => (nmOf(b) === S.bounty.name ? 1 : 0) - (nmOf(a) === S.bounty.name ? 1 : 0)) : rows2;
       for (const r of ordered.slice(0, 8)) {
         r.click(); await sleep(250); await waitForEl('.claim', 800); await sleep(120);
         const stt = claimState();
