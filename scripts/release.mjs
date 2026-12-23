@@ -83,9 +83,24 @@ run('git', ['pull', '--rebase']);   // 先接上遠端（例如每日統計自�
 run('git', ['push']);
 run('git', ['push', '--tags']);
 
-// 5) gh release
+// 5) gh release（AG3：若 CI 的 App workflow 已先建立同名 release → 改成上傳附件，避免 404）
 const relArgs = ['release', 'create', 'v' + ver, zip, 'cc-helper.user.js', ...appFiles, '--title', 'v' + ver];
 if (notes) relArgs.push('--notes-file', notes); else relArgs.push('--notes', 'v' + ver);
-run('gh', relArgs);
+const uploadArgs = ['release', 'upload', 'v' + ver, zip, 'cc-helper.user.js', ...appFiles, '--clobber'];
+if (!dry) {
+  let exists = false;
+  try { execFileSync('gh', ['release', 'view', 'v' + ver], { cwd: root, stdio: 'ignore' }); exists = true; } catch (e) {}
+  if (exists) {
+    console.log('▶ release v' + ver + ' 已存在（可能 CI 先建立）→ 改用 gh release upload --clobber');
+    run('gh', uploadArgs);
+  } else {
+    try {
+      run('gh', relArgs);
+    } catch (e) {
+      console.log('⚠ gh release create 失敗（' + String(e.message || '').split('\n')[0] + '）→ 改上傳附件');
+      run('gh', uploadArgs);
+    }
+  }
+}
 
 console.log(dry ? '\n(dry-run 結束，沒有實際改動)' : '\n🚀 已發佈 v' + ver + (withApp ? '（含桌面版）' : ''));
