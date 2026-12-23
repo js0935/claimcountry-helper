@@ -83,24 +83,26 @@ run('git', ['pull', '--rebase']);   // 先接上遠端（例如每日統計自�
 run('git', ['push']);
 run('git', ['push', '--tags']);
 
-// 5) gh release（AG3：若 CI 的 App workflow 已先建立同名 release → 改成上傳附件，避免 404）
-const relArgs = ['release', 'create', 'v' + ver, zip, 'cc-helper.user.js', ...appFiles, '--title', 'v' + ver];
-if (notes) relArgs.push('--notes-file', notes); else relArgs.push('--notes', 'v' + ver);
-const uploadArgs = ['release', 'upload', 'v' + ver, zip, 'cc-helper.user.js', ...appFiles, '--clobber'];
+// 5) gh release（AG3：若 CI 的 App workflow 已先建立同名 release → 改成上傳附件；AG5：先建 release 再逐一上傳，失敗會重試）
+const notesArgs = notes ? ['--notes-file', notes] : ['--notes', 'v' + ver];
+const uploadOne = (file) => {
+  for (let i = 1; i <= 3; i++) {
+    try { run('gh', ['release', 'upload', 'v' + ver, file, '--clobber']); return true; }
+    catch (e) { console.log('⚠ 上傳失敗（第 ' + i + ' 次）：' + path.basename(file) + ' → ' + String(e.message || '').split('\n')[0]); if (i < 3) { try { execFileSync('powershell', ['-NoProfile', '-Command', 'Start-Sleep -Seconds 6']); } catch (x) {} } }
+  }
+  return false;
+};
 if (!dry) {
   let exists = false;
   try { execFileSync('gh', ['release', 'view', 'v' + ver], { cwd: root, stdio: 'ignore' }); exists = true; } catch (e) {}
   if (exists) {
-    console.log('▶ release v' + ver + ' 已存在（可能 CI 先建立）→ 改用 gh release upload --clobber');
-    run('gh', uploadArgs);
+    console.log('▶ release v' + ver + ' 已存在（可能 CI 先建立）→ 只上傳附件');
   } else {
-    try {
-      run('gh', relArgs);
-    } catch (e) {
-      console.log('⚠ gh release create 失敗（' + String(e.message || '').split('\n')[0] + '）→ 改上傳附件');
-      run('gh', uploadArgs);
-    }
+    try { run('gh', ['release', 'create', 'v' + ver, '--title', 'v' + ver, ...notesArgs]); }
+    catch (e) { console.log('⚠ gh release create 失敗（' + String(e.message || '').split('\n')[0] + '）→ 直接嘗試上傳'); }
   }
+  const all = [zip, 'cc-helper.user.js', ...appFiles];
+  for (const f of all) uploadOne(f);
 }
 
 console.log(dry ? '\n(dry-run 結束，沒有實際改動)' : '\n🚀 已發佈 v' + ver + (withApp ? '（含桌面版）' : ''));

@@ -266,6 +266,7 @@ ok('AF3 已達門檻就不回防（避免來回切）', user.includes('AF3 本�
 ok('AG1 桌面版自動監測腳本', fs.existsSync(path.join(root, 'scripts/monitor-app.mjs')));
 ok('AG2 桌面版探針腳本', fs.existsSync(path.join(root, 'scripts/probe-app.mjs')));
 ok('AG3 release 遇 CI 已建 release 改 upload --clobber', read('scripts/release.mjs').includes("'release', 'upload'") && read('scripts/release.mjs').includes('--clobber'));
+ok('AG5 release 先建 release 再逐一上傳（失敗重試 3 次）', read('scripts/release.mjs').includes('const uploadOne') && read('scripts/release.mjs').includes('i <= 3'));
 ok('AF4 U7 不選已達門檻的本國（避免來回切）', user.includes('AF4：排除') && user.includes('rows2'));
 ok('AF5 沒有可切目標時等 5 秒再試', user.includes('ok ? 300 : 5000'));
 ok('AF6 切國後 2 秒緩衝', user.includes('AF6：剛切國') && user.includes('切換中…'));
