@@ -106,6 +106,20 @@ win-unpacked/                           未封裝目錄
 | 語言 | `app.getLocale()` 延到 ready 後才呼叫（避免啟動時例外） |
 | 頁面當掉 | `render-process-gone` 會自動重新載入（1 分鐘最多 3 次），超過就跳通知請你按 F5 |
 
+## 記憶體（AM1–AM4）
+
+實測（v11.19，跑 45 秒）：合計約 **840–1000 MB**，其中 **GPU 進程約 390 MB**、頁面（Tab）約 360 MB、主程序約 75 MB。
+主要來源是遊戲本身（Mapbox 地球地圖＋圖磚＋大量 DOM），助手只佔很小一部分。
+
+| 機制 | 說明 |
+|---|---|
+| AM1 記憶體監控 | 每 2 分鐘 `app.getAppMetrics()` → 寫入 `app.log`（`mem total=841MB [{type,pid,mb}…]`）；合計 > 1400 MB 自動重新載入頁面 |
+| AM2 清快取 | 每 30 分鐘 `session.clearCache()` ＋ `clearCodeCaches()` |
+| AM3 選單 | 「說明 → 記憶體資訊」（各進程 MB）、「說明 → 重新載入頁面（釋放記憶體）」 |
+| AM4 助手降頻 | `pageText` 快取 2s → 3s；DOM 變動觸發 tick 最短間隔 400ms → 800ms |
+
+手動回收：`F5` 或選單「重新載入頁面（釋放記憶體）」；不用時 `Ctrl+Q` 結束；不要同時開安裝版與免安裝版。
+
 ## 自動監測（AG1／AG2）
 
 用 Chrome DevTools Protocol 連進桌面版，讀 console／例外／助手狀態，適合「改 → 打包 → 跑 → 看」的循環。

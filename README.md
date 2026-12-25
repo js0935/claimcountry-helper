@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.19**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.20**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -465,6 +465,7 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v11.0 | Z1 自動呼叫支援、Z3 手機文件、Z4 Webhook 事件過濾、Z5 成功率折線、Z6 目標切換紀錄、Z7 mock 頁 JOIN/SHARE、Z8 pageText 降頻、Z9 預設組 5 組、Z10 外星人倒數、Z11 Turnstile 提示、Z12 上限動態分配、Z13 歷史 168 小時、Z14 長按開始＝只守、Z15 popup 更多狀態 |
 | v11.1 | Z2 面板文字多語系（`I18N` 字典 + `localizeUi()`，en 全譯、ja/ko fallback） |
 | v11.2 | Y22 W10 新版提示改用 `GM_xmlhttpRequest`（`@grant`＋`@connect`），修正遊戲頁 CSP 擋 `fetch` 的 console 紅字 |
+| v11.20 | AM1 記憶體監控（每 2 分鐘 `app.getAppMetrics()`，>1400MB 自動重載）、AM2 每 30 分鐘清快取、AM3 選單「記憶體資訊／重新載入頁面」、AM4 助手降頻（pageText 3 秒、DOM 觸發 800ms） |
 | v11.19 | AF12 巡邏改等清單出現（最多 3 秒）＋巡邏期間主迴圈讓開、AF13 巡邏改「分批打開、游標輪流」（因為搜尋清單的「被佔領」列只有國旗沒有國名文字） |
 | v11.18 | AF11 巡邏防守：用遊戲「搜尋」清單列出己方佔領國，控制度 < 100% 就切過去守（30 秒內門檻固定 100%，不受自適應 Y6 影響）；AG6 打包前清掉 dist-app 舊版與中間檔 |
 | v11.17 | AF10 自適應 Y6 開啟時每 5 分鐘提示「門檻 60%、要守到 100% 請關閉」；AG4 監測新增母艦點擊數（`母艦60s`） |
