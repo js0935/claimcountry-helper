@@ -142,7 +142,7 @@
         cachedAt = 0;   // Z8：DOM 變動就讓 pageText 快取失效
         if (!S.running && !S.autoRun) return;
         if (timer) return;
-        const wait = Math.max(0, 400 - (Date.now() - last));
+        const wait = Math.max(0, 800 - (Date.now() - last));
         timer = setTimeout(() => { timer = 0; last = Date.now(); try { tick(); } catch (e) {} }, wait);
       });
       mo.observe(document.body, { childList: true, subtree: true, characterData: true });

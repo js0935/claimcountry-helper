@@ -173,7 +173,7 @@ ok('Z10 外星人倒數', user.includes('外星人模式 · 剩餘'));
 ok('Z11 Turnstile 提示', user.includes('tsWarned') && user.includes("ui.style.borderColor = '#ff7b72'"));
 ok('Z12 上限動態分配', user.includes('Z12：上限動態分配'));
 ok('Z13 歷史 168 小時', user.includes('while (hist.length > 168)'));
-ok('Z8 pageText 2 秒＋DOM 變動失效', user.includes('now - cachedAt > 2000') && user.includes('cachedAt = 0'));
+ok('Z8 pageText 降頻＋DOM 變動失效', (user.includes('now - cachedAt > 2000') || user.includes('now - cachedAt > 3000')) && user.includes('cachedAt = 0'));
 ok('Z7 dom-test 有 JOIN/SHARE 測試', fs.readFileSync(path.join(root, 'tests/dom-test.js'), 'utf8').includes('Z7 只按 help JOIN'));
 ok('Z14 長按切換只守', user.includes('longPressDefend') && user.includes('Z14 長按'));
 ok('Z2 面板文字多語系', user.includes('const I18N') && user.includes('function localizeUi') && user.includes("'Home'"));
@@ -279,6 +279,10 @@ ok('AF10 自適應 Y6 開啟時提示門檻 60%', user.includes('AF10 自適應 
 ok('AF11 巡邏防守己方佔領國 <100%', user.includes('function patrolOwned') && user.includes('cc-h-patrol') && user.includes('S.patrolHold'));
 ok('AF12 巡邏時等清單出現＋主迴圈讓開', user.includes('S.patrolling = true') && user.includes('if (S.patrolling) { S.timer'));
 ok('AF13 巡邏分批開（游標輪流）', user.includes('S.patrolCursor') && user.includes('AF13 巡邏'));
+ok('AM1 app 記憶體監控與自動重載', appMain.includes('function memWatch') && appMain.includes('app.getAppMetrics'));
+ok('AM2 app 每 30 分鐘清快取', appMain.includes('function clearCaches') && appMain.includes('clearCodeCaches'));
+ok('AM3 選單記憶體資訊／重新載入', appMain.includes("t('memInfo')") && appMain.includes("t('memReload')"));
+ok('AM4 助手降頻（pageText 3 秒、DOM 觸發 800ms）', user.includes('now - cachedAt > 3000') && user.includes('800 - (Date.now() - last)'));
 
 // 語法檢查
 let syntaxOk = true;

@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.19
+// @version      11.20
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -104,7 +104,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.19';
+  const VERSION = '11.20';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -144,7 +144,7 @@
   function saveLog() { try { store.setSoon('log', S.log.slice(-60)); } catch (e) {} }
   let switching = false;
   let cachedText = '', cachedAt = 0;
-  function pageText() { const now = Date.now(); if (now - cachedAt > 2000) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
+  function pageText() { const now = Date.now(); if (now - cachedAt > 3000) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
 
   // O5：按鈕清單快取 500ms（避免每秒多次全頁掃描）
   let _btnCache = null, _btnAt = 0;
@@ -2160,7 +2160,7 @@
         cachedAt = 0;   // Z8：DOM 變動就讓 pageText 快取失效
         if (!S.running && !S.autoRun) return;
         if (timer) return;
-        const wait = Math.max(0, 400 - (Date.now() - last));
+        const wait = Math.max(0, 800 - (Date.now() - last));
         timer = setTimeout(() => { timer = 0; last = Date.now(); try { tick(); } catch (e) {} }, wait);
       });
       mo.observe(document.body, { childList: true, subtree: true, characterData: true });

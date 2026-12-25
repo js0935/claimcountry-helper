@@ -71,6 +71,7 @@ const STR = {
     toggleRun: '開始／停止（F4）', toggleDefend: '只守切換（F8）', widget: '小工具視窗',
     profiles: '設定檔', panic: '緊急停止（停止＋關閉自動開始＋只守）',
     alreadyRunning: '程式已在執行中，已為你顯示視窗', openLog: '開啟日誌資料夾',
+    memInfo: '記憶體資訊', memReload: '重新載入頁面（釋放記憶體）',
     settings: '設定', autoStart: '開機自動啟動', keepAwake: '保持螢幕長亮（防休眠）', zoomIn: '放大', zoomOut: '縮小', zoomReset: '重設縮放',
     copyUrl: '複製說明頁網址',
     help: '說明', checkUpdate: '檢查更新…', openRepo: '開啟專案網頁', about: '關於', aboutTitle: '關於',
@@ -87,6 +88,7 @@ const STR = {
     toggleRun: 'Start / Stop (F4)', toggleDefend: 'Toggle defend-only (F8)', widget: 'Mini widget',
     profiles: 'Profiles', panic: 'Emergency stop (stop + disable auto-run + defend only)',
     alreadyRunning: 'Already running — window restored', openLog: 'Open log folder',
+    memInfo: 'Memory usage', memReload: 'Reload page (free memory)',
     settings: 'Settings', autoStart: 'Start with Windows', keepAwake: 'Keep screen awake', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomReset: 'Reset zoom',
     copyUrl: 'Copy download page URL',
     help: 'Help', checkUpdate: 'Check for updates…', openRepo: 'Open project page', about: 'About', aboutTitle: 'About',
@@ -103,6 +105,7 @@ const STR = {
     toggleRun: '開始／停止 (F4)', toggleDefend: '防御のみ切替 (F8)', widget: 'ミニウィジェット',
     profiles: 'プロファイル', panic: '緊急停止（停止＋自動開始オフ＋防御のみ）',
     alreadyRunning: 'すでに実行中です。ウィンドウを表示しました', openLog: 'ログフォルダーを開く',
+    memInfo: 'メモリ使用量', memReload: 'ページを再読み込み（メモリ解放）',
     settings: '設定', autoStart: 'Windows 起動時に開始', keepAwake: '画面を常時点灯', zoomIn: '拡大', zoomOut: '縮小', zoomReset: 'ズームをリセット',
     copyUrl: 'ダウンロードページの URL をコピー',
     help: 'ヘルプ', checkUpdate: '更新を確認…', openRepo: 'プロジェクトページを開く', about: 'このアプリについて', aboutTitle: 'このアプリについて',
@@ -119,6 +122,7 @@ const STR = {
     toggleRun: '시작／정지 (F4)', toggleDefend: '방어만 전환 (F8)', widget: '미니 위젯',
     profiles: '프로필', panic: '긴급 정지 (정지 + 자동 시작 끄기 + 방어만)',
     alreadyRunning: '이미 실행 중입니다. 창을 복원했습니다', openLog: '로그 폴더 열기',
+    memInfo: '메모리 사용량', memReload: '페이지 새로고침 (메모리 해제)',
     settings: '설정', autoStart: 'Windows 시작 시 실행', keepAwake: '화면 항상 켜기', zoomIn: '확대', zoomOut: '축소', zoomReset: '배율 초기화',
     copyUrl: '다운로드 페이지 URL 복사',
     help: '도움말', checkUpdate: '업데이트 확인…', openRepo: '프로젝트 페이지 열기', about: '정보', aboutTitle: '정보',
@@ -377,6 +381,13 @@ function buildMenu() {
       submenu: [
         { label: t('checkUpdate'), click: () => checkUpdate(true) },
         { label: t('openLog'), click: () => { const d = logDir(); if (d) shell.openPath(d); } },
+        { type: 'separator' },
+        { label: t('memReload'), click: () => { if (win && !win.isDestroyed()) win.webContents.reload(); } },
+        { label: t('memInfo'), click: () => {
+          const { total, rows } = memStats();
+          const detail = rows.map(r => r.type + '  ' + r.mb + ' MB  (pid ' + r.pid + ')').join('\n');
+          dialog.showMessageBox(win, { type: 'info', title: t('memInfo'), message: '合計 ' + total + ' MB', detail: detail || '—' });
+        } },
         { label: t('openRepo'), click: () => shell.openExternal('https://github.com/' + REPO) },
         { label: t('about'), click: () => dialog.showMessageBox(win, {
           type: 'info',
@@ -635,6 +646,50 @@ function saveBounds() {
   } catch (e) {}
 }
 
+// ── AM1：記憶體監控與回收 ──────────────────────────────
+function memStats() {
+  try {
+    const ms = app.getAppMetrics() || [];
+    let total = 0;
+    const rows = ms.map(m => {
+      const mb = Math.round((m.memory && (m.memory.privateBytes || m.memory.workingSetSize) || 0) / 1024);
+      total += mb;
+      return { type: m.type, pid: m.pid, mb };
+    }).sort((a, b) => b.mb - a.mb);
+    return { total, rows };
+  } catch (e) { return { total: 0, rows: [] }; }
+}
+
+let lastMemLog = 0;
+function memWatch() {
+  try {
+    const { total, rows } = memStats();
+    if (Date.now() - lastMemLog > 600000) {
+      lastMemLog = Date.now();
+      fileLog('mem total=' + total + 'MB', JSON.stringify(rows.slice(0, 5)));
+    }
+    // 超過門檻就重新載入頁面（遊戲會自動重連；比放著讓它漲好）
+    if (total > 1400 && win && !win.isDestroyed()) {
+      fileLog('記憶體過高 ' + total + 'MB → 重新載入頁面');
+      log('記憶體過高 ' + total + 'MB → 重新載入');
+      win.webContents.reload();
+    }
+  } catch (e) {}
+}
+
+// ── AM2：每 30 分鐘清快取（減少 GPU／磁碟快取累積）──────
+let cacheTimer = null;
+function clearCaches() {
+  try {
+    if (win && !win.isDestroyed()) {
+      const ses = win.webContents.session;
+      if (ses && ses.clearCache) ses.clearCache().catch(() => {});
+      if (ses && ses.clearCodeCaches) ses.clearCodeCaches({}).catch(() => {});
+      fileLog('已清除 HTTP 快取');
+    }
+  } catch (e) {}
+}
+
 // ── 更新檢查（AA3 自動更新 + 手動檢查）──────────────────
 let updateBusy = false;
 // 應用版版本是 semver（11.3.0），userscript 是 11.3 → 比較前先正規化
@@ -718,6 +773,9 @@ app.whenReady().then(() => {
     ipcMain.on('widget:hide', () => { if (widgetWin && !widgetWin.isDestroyed()) widgetWin.close(); });
   } catch (e) {}
   statusTimer = setInterval(pollStatus, 5000);
+  // AM1／AM2：記憶體監控（每 2 分鐘）＋清快取（每 30 分鐘）
+  try { setInterval(memWatch, 120000); setTimeout(memWatch, 30000); } catch (e) {}
+  try { cacheTimer = setInterval(clearCaches, 1800000); } catch (e) {}
   setTimeout(() => checkUpdate(false), 8000);
 
   app.on('activate', () => showWin());

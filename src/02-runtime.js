@@ -35,7 +35,7 @@
   function saveLog() { try { store.setSoon('log', S.log.slice(-60)); } catch (e) {} }
   let switching = false;
   let cachedText = '', cachedAt = 0;
-  function pageText() { const now = Date.now(); if (now - cachedAt > 2000) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
+  function pageText() { const now = Date.now(); if (now - cachedAt > 3000) { const el = document.querySelector('#ui') || document.body; cachedText = (el && el.textContent) || ''; cachedAt = now; } return cachedText; }
 
   // O5：按鈕清單快取 500ms（避免每秒多次全頁掃描）
   let _btnCache = null, _btnAt = 0;
