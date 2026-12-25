@@ -79,7 +79,15 @@ if (!dry) {
 run('git', ['add', '-A']);
 run('git', ['commit', '-q', '-m', 'release: v' + ver]);
 run('git', ['tag', 'v' + ver]);
-run('git', ['pull', '--rebase']);   // 先接上遠端（例如每日統計自動提交的 STATS.md）
+// AG8：pull --rebase 若在 STATS.md 衝突（每日統計自動提交）→ 取遠端版本後續跑
+try {
+  run('git', ['pull', '--rebase']);
+} catch (e) {
+  console.log('⚠ git pull --rebase 衝突 → 以遠端 STATS.md 為準後 continue');
+  try { run('git', ['checkout', '--ours', 'STATS.md']); } catch (x) {}
+  try { run('git', ['add', 'STATS.md']); } catch (x) {}
+  try { execFileSync('git', ['rebase', '--continue'], { cwd: root, env: { ...process.env, GIT_EDITOR: 'true' }, stdio: 'ignore' }); } catch (x) {}
+}
 run('git', ['push']);
 run('git', ['push', '--tags']);
 
