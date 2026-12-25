@@ -100,4 +100,26 @@ async function getJson(url, headers) {
 
   fs.writeFileSync(path.join(ROOT, 'STATS.md'), lines.join('\n'), 'utf8');
   console.log('✅ STATS.md 已更新：Greasy Fork 安裝 ' + installs + '、檢查更新 ' + checks + '、GitHub 附件下載 ' + totalDl + '（' + relRows.length + ' 個 release）');
+
+  // 4) 同步更新 README 的下載次數區塊（<!-- STATS:START --> … <!-- STATS:END -->）
+  try {
+    const readmePath = path.join(ROOT, 'README.md');
+    let rd = fs.readFileSync(readmePath, 'utf8');
+    const block = [
+      '<!-- STATS:START -->',
+      '> 📊 **下載次數**（每日自動更新，最後更新 ' + now + '）',
+      '>',
+      '> - **GitHub Releases 附件下載：' + totalDl + '**（' + relRows.length + ' 個 release）',
+      '> - **Greasy Fork 安裝：' + installs + '** · 檢查更新：' + checks,
+      '> - 版本明細：[`STATS.md`](STATS.md)',
+      '<!-- STATS:END -->',
+    ].join('\n');
+    if (rd.includes('<!-- STATS:START -->') && rd.includes('<!-- STATS:END -->')) {
+      rd = rd.replace(/<!-- STATS:START -->[\s\S]*?<!-- STATS:END -->/, block);
+      fs.writeFileSync(readmePath, rd, 'utf8');
+      console.log('✅ README.md 下載次數區塊已更新');
+    } else {
+      console.log('（README.md 沒有 STATS 標記，略過）');
+    }
+  } catch (e) { console.error('README 更新失敗:', e.message); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,6 +1,7 @@
 # claimcountry-helper
 
 Auto-click helper for the browser game **Claim Your Country** (`https://claimcountry.world/`): works as a **Tampermonkey userscript** and as a **Chrome MV3 extension**. Current version **v11.20**.
+[![GitHub downloads](https://img.shields.io/github/downloads/js0935/claimcountry-helper/total)](https://github.com/js0935/claimcountry-helper/releases) [![Greasy Fork installs](https://img.shields.io/greasyfork/dt/612153)](https://greasyfork.org/zh-TW/scripts/612153) [![Greasy Fork installs/day](https://img.shields.io/greasyfork/dd/612153)](https://greasyfork.org/zh-TW/scripts/612153)
 
 ## Features
 

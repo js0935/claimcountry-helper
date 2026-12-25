@@ -284,6 +284,9 @@ ok('AM2 app 每 30 分鐘清快取', appMain.includes('function clearCaches') &&
 ok('AM3 選單記憶體資訊／重新載入', appMain.includes("t('memInfo')") && appMain.includes("t('memReload')"));
 ok('AM4 助手降頻（pageText 3 秒、DOM 觸發 800ms）', user.includes('now - cachedAt > 3000') && user.includes('800 - (Date.now() - last)'));
 ok('AG8 release 遇 STATS.md rebase 衝突自動解', read('scripts/release.mjs').includes("'--ours', 'STATS.md'") && read('scripts/release.mjs').includes("'rebase', '--continue'"));
+ok('AN1 README 有下載次數 badge 與 STATS 區塊', read('README.md').includes('img.shields.io/github/downloads') && read('README.md').includes('<!-- STATS:START -->'));
+ok('AN2 fetch-stats 會更新 README STATS 區塊', read('scripts/fetch-stats.mjs').includes('<!-- STATS:START -->') && read('scripts/fetch-stats.mjs').includes('README.md 下載次數區塊已更新'));
+ok('AN3 每日統計 workflow 也提交 README.md', read('.github/workflows/stats.yml').includes('git add STATS.md README.md'));
 
 // 語法檢查
 let syntaxOk = true;

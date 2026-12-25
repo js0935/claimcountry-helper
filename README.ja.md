@@ -1,6 +1,7 @@
 # claimcountry-helper
 
 ブラウザゲーム **Claim Your Country**（`https://claimcountry.world/`）用の自動クリック支援ツールです。**Tampermonkey ユーザースクリプト** と **Chrome MV3 拡張** の両方で使えます。現在のバージョンは **v11.20**。
+[![GitHub downloads](https://img.shields.io/github/downloads/js0935/claimcountry-helper/total)](https://github.com/js0935/claimcountry-helper/releases) [![Greasy Fork installs](https://img.shields.io/greasyfork/dt/612153)](https://greasyfork.org/zh-TW/scripts/612153) [![Greasy Fork installs/day](https://img.shields.io/greasyfork/dd/612153)](https://greasyfork.org/zh-TW/scripts/612153)
 
 ## デスクトップ版（Windows・ブラウザ不要）
 

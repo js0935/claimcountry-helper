@@ -3,12 +3,23 @@
 [![CI](https://github.com/js0935/claimcountry-helper/actions/workflows/ci.yml/badge.svg)](https://github.com/js0935/claimcountry-helper/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/js0935/claimcountry-helper)](https://github.com/js0935/claimcountry-helper/releases/latest)
 [![Install on Greasy Fork](https://img.shields.io/badge/Greasy%20Fork-%E5%AE%89%E8%A3%9D-green)](https://greasyfork.org/zh-TW/scripts/612153)
+[![GitHub downloads](https://img.shields.io/github/downloads/js0935/claimcountry-helper/total)](https://github.com/js0935/claimcountry-helper/releases)
+[![Greasy Fork installs](https://img.shields.io/greasyfork/dt/612153)](https://greasyfork.org/zh-TW/scripts/612153)
+[![Greasy Fork installs/day](https://img.shields.io/greasyfork/dd/612153)](https://greasyfork.org/zh-TW/scripts/612153)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
 **Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.20**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
+
+<!-- STATS:START -->
+> 📊 **下載次數**（每日自動更新，最後更新 2026-12-25 11:45:55 UTC）
+>
+> - **GitHub Releases 附件下載：202**（51 個 release）
+> - **Greasy Fork 安裝：3** · 檢查更新：2
+> - 版本明細：[`STATS.md`](STATS.md)
+<!-- STATS:END -->
 
 - 線上手冊：https://js0935.github.io/claimcountry-helper/
 - 使用教學（詳細）：[`docs/USAGE.md`](docs/USAGE.md)
