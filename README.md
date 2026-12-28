@@ -14,9 +14,9 @@
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
 <!-- STATS:START -->
-> 📊 **下載次數**（每日自動更新，最後更新 2026-12-27 03:58:18 UTC）
+> 📊 **下載次數**（每日自動更新，最後更新 2026-12-28 04:27:07 UTC）
 >
-> - **GitHub Releases 附件下載：202**（51 個 release）
+> - **GitHub Releases 附件下載：203**（51 個 release）
 > - **Greasy Fork 安裝：3** · 檢查更新：2
 > - 版本明細：[`STATS.md`](STATS.md)
 <!-- STATS:END -->
