@@ -98,10 +98,15 @@
         // O11：持有國數（refillTiers 依國數：0–9 每3分150、10–19 每4分100、20–29 每5分75、30+ 每6分60）
         const cm = pt.match(/現在擁有\s*(\d+)\s*個國家|now holds\s+(\d+)\s+countr/);
         if (cm) S.myCountries = +(cm[1] || cm[2]);
-        // O15：任務真實進度（例：點擊 120/300）
+        // O15：任務真實進度（優先 NQ state.me.missions.list，沒有才從 DOM 文字抓）
         try {
-          const ms = [...pt.matchAll(/(?:點擊|防守|進攻|協助|Tap|Defend|Attack|Help)[^\d]{0,12}(\d+)\s*\/\s*(\d+)/g)].slice(0, 4).map(m => m[0].replace(/\s+/g, ' ').trim());
-          if (ms.length) S.missions = ms;
+          const st = NQ.ready && NQ.mt && NQ.mt.me && NQ.mt.me.missions;
+          if (st && Array.isArray(st.list)) {
+            S.missions = st.list.map(m => m.text + ' ' + m.have + '/' + m.need + (m.have >= m.need ? ' ✓' : '') + ' (+' + m.reward + ')');
+          } else {
+            const ms = [...pt.matchAll(/(?:點擊|防守|進攻|協助|Tap|Defend|Attack|Help)[^\d]{0,12}(\d+)\s*\/\s*(\d+)/g)].slice(0, 4).map(m => m[0].replace(/\s+/g, ' ').trim());
+            if (ms.length) S.missions = ms;
+          }
         } catch (e) {}
       } catch (e) {}
       // W19：上限封鎖期結束 → 解除
@@ -121,8 +126,9 @@
       }
     } catch (e) {}
     if (S.running) instBeat();
-    // NQ：大國投票（沒有投票目標就不能 claim）→ 每 tick 檢查一次
+    // NQ：大國投票（沒有投票目標就不能 claim）→ 每 tick 檢查一次；賽季/任務提醒
     try { if (S.running) nqVoteTick(); } catch (e) {}
+    try { nqTickHousekeeping(); } catch (e) {}
     // NQ：若已看到唯一 app-*.js 但還沒收到 hello，仍嘗試載入模組（補救 hello 漏收）
     try { if (!NQ.ready && !NQ.loading && NQ.urls.size === 1) nqTryLoad(); } catch (e) {}
     // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）

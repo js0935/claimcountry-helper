@@ -274,6 +274,16 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('我方反抗期 → 守征服地 id1 加權', T.nqPick(0, 100) === 1);
   NQ.resist = new Set(); NQ.shares = new Map();
 
+  // 19) 賽季結束提醒 / 任務全完成提醒（housekeeping）
+  NQ.ready = true;
+  NQ.season = { n: 3, endsAt: Date.now() + 30 * 60000 };
+  NQ.warnedSeason = false; NQ.warnedMissions = false;
+  mt.me.missions = { list: [], all: true, allBonus: 100 };
+  T.nqTickHousekeeping();
+  ok('賽季剩 <1h → warnedSeason', NQ.warnedSeason === true);
+  ok('任務全完成 → warnedMissions', NQ.warnedMissions === true);
+  NQ.season = null; mt.me.missions = null;
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

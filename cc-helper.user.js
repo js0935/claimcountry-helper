@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.34
+// @version      11.35
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.34';
+  const VERSION = '11.35';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -400,7 +400,7 @@
     seq: 0, ack: 0, pending: [], sent: 0, paid: 0,
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
-    sock: null, voteAt: 0, warnedDrift: new Set(),
+    sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -601,7 +601,7 @@
     NQ.sinceUpdate.clear();
   }
 
-  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr|events|drifts|resist|votes)"/;
+  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr|events|drifts|resist|votes|season)"/;
   function nqOnMessage(s, data) {
     if (typeof data !== 'string' || !NQ_EV.test(data)) return;   // O2：其他封包不 JSON.parse
     let arr;
@@ -619,6 +619,7 @@
       NQ.events = Array.isArray(d.events) ? d.events : [];
       NQ.drifts = new Map(Array.isArray(d.drifts) ? d.drifts : []);
       NQ.resist = new Set(Array.isArray(d.resist) ? d.resist : []);
+      NQ.season = d.season || null; NQ.warnedSeason = false; NQ.warnedMissions = false;
       NQ.lockMin = d.rules && Number.isFinite(d.rules.lockMin) ? d.rules.lockMin : 0;
       NQ.restDefendMin = d.rules && Number.isFinite(d.rules.restDefendMin) ? d.rules.restDefendMin : 0;
       NQ.cpsRule = d.rules && Number.isFinite(d.rules.clicksPerSecond) ? d.rules.clicksPerSecond : 0;
@@ -660,6 +661,7 @@
     if (ev === 'drifts') { NQ.drifts = new Map(Array.isArray(d) ? d : []); return; }
     if (ev === 'resist') { NQ.resist = new Set(Array.isArray(d) ? d : []); return; }
     if (ev === 'votes') { NQ.votes = d || null; return; }
+    if (ev === 'season') { NQ.season = d || null; return; }
     if (ev === 'me' && d) {
       if (Number.isSafeInteger(d.ack)) { NQ.ack = Math.max(NQ.ack, d.ack); nqSettle(d.ack, d.total); }
       if (Number.isFinite(d.rest)) NQ.restUntil = d.rest > 0 ? Date.now() + d.rest / NQ.timeScale : 0;
@@ -1034,6 +1036,30 @@
     return ok;
   }
 
+  // 賽季結束提醒（<1 小時）與今日任務全完成提醒（每連線一次）
+  function nqTickHousekeeping() {
+    if (!NQ.ready) return;
+    const m = NQ.mt;
+    try {
+      const se = NQ.season;
+      if (se && Number.isFinite(se.endsAt) && !NQ.warnedSeason) {
+        const left = se.endsAt - nqServerTime(Date.now());
+        if (left > 0 && left < 3600000) {
+          NQ.warnedSeason = true;
+          log('NQ 賽季 ' + (se.n || '?') + ' 剩 ' + nqFmtLeft(left) + ' 結束');
+          notify('Claim Your Country', '賽季剩 ' + nqFmtLeft(left) + ' 結束', 'warn');
+        }
+      }
+    } catch (e) {}
+    try {
+      const ms = m && m.me && m.me.missions;
+      if (ms && ms.all && !NQ.warnedMissions) {
+        NQ.warnedMissions = true;
+        log('NQ 今日任務全完成（+' + (ms.allBonus || 0) + '）');
+      }
+    } catch (e) {}
+  }
+
   // ── NQ 原生外星人：打母艦＝遊戲 la() → jr(9999)（aliens.on 期間只有母艦可打）──────────
   function nqAlienTap() {
     const m = NQ.mt;
@@ -1103,7 +1129,7 @@
       rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping };
   } catch (e) {}
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
@@ -2894,10 +2920,15 @@
         // O11：持有國數（refillTiers 依國數：0–9 每3分150、10–19 每4分100、20–29 每5分75、30+ 每6分60）
         const cm = pt.match(/現在擁有\s*(\d+)\s*個國家|now holds\s+(\d+)\s+countr/);
         if (cm) S.myCountries = +(cm[1] || cm[2]);
-        // O15：任務真實進度（例：點擊 120/300）
+        // O15：任務真實進度（優先 NQ state.me.missions.list，沒有才從 DOM 文字抓）
         try {
-          const ms = [...pt.matchAll(/(?:點擊|防守|進攻|協助|Tap|Defend|Attack|Help)[^\d]{0,12}(\d+)\s*\/\s*(\d+)/g)].slice(0, 4).map(m => m[0].replace(/\s+/g, ' ').trim());
-          if (ms.length) S.missions = ms;
+          const st = NQ.ready && NQ.mt && NQ.mt.me && NQ.mt.me.missions;
+          if (st && Array.isArray(st.list)) {
+            S.missions = st.list.map(m => m.text + ' ' + m.have + '/' + m.need + (m.have >= m.need ? ' ✓' : '') + ' (+' + m.reward + ')');
+          } else {
+            const ms = [...pt.matchAll(/(?:點擊|防守|進攻|協助|Tap|Defend|Attack|Help)[^\d]{0,12}(\d+)\s*\/\s*(\d+)/g)].slice(0, 4).map(m => m[0].replace(/\s+/g, ' ').trim());
+            if (ms.length) S.missions = ms;
+          }
         } catch (e) {}
       } catch (e) {}
       // W19：上限封鎖期結束 → 解除
@@ -2917,8 +2948,9 @@
       }
     } catch (e) {}
     if (S.running) instBeat();
-    // NQ：大國投票（沒有投票目標就不能 claim）→ 每 tick 檢查一次
+    // NQ：大國投票（沒有投票目標就不能 claim）→ 每 tick 檢查一次；賽季/任務提醒
     try { if (S.running) nqVoteTick(); } catch (e) {}
+    try { nqTickHousekeeping(); } catch (e) {}
     // NQ：若已看到唯一 app-*.js 但還沒收到 hello，仍嘗試載入模組（補救 hello 漏收）
     try { if (!NQ.ready && !NQ.loading && NQ.urls.size === 1) nqTryLoad(); } catch (e) {}
     // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）

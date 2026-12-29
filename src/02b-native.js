@@ -15,7 +15,7 @@
     seq: 0, ack: 0, pending: [], sent: 0, paid: 0,
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
-    sock: null, voteAt: 0, warnedDrift: new Set(),
+    sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -216,7 +216,7 @@
     NQ.sinceUpdate.clear();
   }
 
-  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr|events|drifts|resist|votes)"/;
+  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr|events|drifts|resist|votes|season)"/;
   function nqOnMessage(s, data) {
     if (typeof data !== 'string' || !NQ_EV.test(data)) return;   // O2：其他封包不 JSON.parse
     let arr;
@@ -234,6 +234,7 @@
       NQ.events = Array.isArray(d.events) ? d.events : [];
       NQ.drifts = new Map(Array.isArray(d.drifts) ? d.drifts : []);
       NQ.resist = new Set(Array.isArray(d.resist) ? d.resist : []);
+      NQ.season = d.season || null; NQ.warnedSeason = false; NQ.warnedMissions = false;
       NQ.lockMin = d.rules && Number.isFinite(d.rules.lockMin) ? d.rules.lockMin : 0;
       NQ.restDefendMin = d.rules && Number.isFinite(d.rules.restDefendMin) ? d.rules.restDefendMin : 0;
       NQ.cpsRule = d.rules && Number.isFinite(d.rules.clicksPerSecond) ? d.rules.clicksPerSecond : 0;
@@ -275,6 +276,7 @@
     if (ev === 'drifts') { NQ.drifts = new Map(Array.isArray(d) ? d : []); return; }
     if (ev === 'resist') { NQ.resist = new Set(Array.isArray(d) ? d : []); return; }
     if (ev === 'votes') { NQ.votes = d || null; return; }
+    if (ev === 'season') { NQ.season = d || null; return; }
     if (ev === 'me' && d) {
       if (Number.isSafeInteger(d.ack)) { NQ.ack = Math.max(NQ.ack, d.ack); nqSettle(d.ack, d.total); }
       if (Number.isFinite(d.rest)) NQ.restUntil = d.rest > 0 ? Date.now() + d.rest / NQ.timeScale : 0;
@@ -649,6 +651,30 @@
     return ok;
   }
 
+  // 賽季結束提醒（<1 小時）與今日任務全完成提醒（每連線一次）
+  function nqTickHousekeeping() {
+    if (!NQ.ready) return;
+    const m = NQ.mt;
+    try {
+      const se = NQ.season;
+      if (se && Number.isFinite(se.endsAt) && !NQ.warnedSeason) {
+        const left = se.endsAt - nqServerTime(Date.now());
+        if (left > 0 && left < 3600000) {
+          NQ.warnedSeason = true;
+          log('NQ 賽季 ' + (se.n || '?') + ' 剩 ' + nqFmtLeft(left) + ' 結束');
+          notify('Claim Your Country', '賽季剩 ' + nqFmtLeft(left) + ' 結束', 'warn');
+        }
+      }
+    } catch (e) {}
+    try {
+      const ms = m && m.me && m.me.missions;
+      if (ms && ms.all && !NQ.warnedMissions) {
+        NQ.warnedMissions = true;
+        log('NQ 今日任務全完成（+' + (ms.allBonus || 0) + '）');
+      }
+    } catch (e) {}
+  }
+
   // ── NQ 原生外星人：打母艦＝遊戲 la() → jr(9999)（aliens.on 期間只有母艦可打）──────────
   function nqAlienTap() {
     const m = NQ.mt;
@@ -718,5 +744,5 @@
       rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping };
   } catch (e) {}
