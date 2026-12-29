@@ -202,24 +202,32 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   NQ.owners = [0, 0, 1]; NQ.holds = [900, 500, 1000];
   mt.clickers = new w.Int16Array([0, 1, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); NQ.shares = new Map();
 
-  // 15) nqStep：一般先守；war_hour/weekend_war 先攻；defendOnly 只守
-  NQ.owners = [0, 0, 1]; NQ.holds = [900, 500, 1000];
-  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  // 15) nqStep：大國先守；小國先攻；war_hour 先攻；defendOnly 只守
+  mt.me.power = 1;
+  mt.rules = { empireStep: 0.15, doubleDefense: 2, atkCapBase: 30, atkCapRatio: 2 };
+  NQ.owners = [0, 0, 0, 0, 0, 1]; NQ.holds = [900, 500, 1000, 1000, 1000, 500];
+  NQ.locks = [0, 0, 0, 0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
   NQ.events = []; NQ.votes = null; NQ.drifts = new Map(); NQ.shares = new Map();
   NQ.fronts = { a: [], d: [], am: 3, dm: 3 }; NQ.pending = []; NQ.lastSnap = Date.now();
-  mt.clickers = new w.Int16Array([0, 1, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  mt.clickers = new w.Int16Array([0, 1, 0, 0, 0, 0]); mt.atk = new w.Int16Array([-1, -1, -1, -1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0, 0, 0, 0]);
+  mt.atkN = null; mt.defN = null; mt.superIdx = -1;
   T.S.defendOnly = false; T.S.attackMode = false;
   const st1 = T.nqStep();
-  ok('一般情況 → 先守（defend/clicked）', !!st1 && st1.what === 'defend' && st1.state === 'clicked');
+  ok('大國（owned 5）→ 先守（defend/clicked）', !!st1 && st1.what === 'defend' && st1.state === 'clicked');
   NQ.pending = [];
   NQ.events = [{ type: 'war_hour', start: 0, end: Date.now() + 60000 }];
   const st2 = T.nqStep();
   ok('war_hour → 先攻（attack/clicked）', !!st2 && st2.what === 'attack' && st2.state === 'clicked');
-  NQ.pending = [];
+  NQ.pending = []; NQ.events = [];
   T.S.defendOnly = true;
   const st3 = T.nqStep();
   ok('defendOnly → 只守', !!st3 && st3.what === 'defend' && st3.state === 'clicked');
-  T.S.defendOnly = false; NQ.pending = []; NQ.events = [];
+  T.S.defendOnly = false; NQ.pending = [];
+  NQ.owners = [0, 0, 1]; NQ.holds = [900, 500, 500]; NQ.shares = new Map();
+  mt.clickers = new w.Int16Array([0, 1, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  const st4 = T.nqStep();
+  ok('小國（owned 2）→ 先攻（attack/clicked）', !!st4 && st4.what === 'attack' && st4.state === 'clicked');
+  NQ.pending = [];
 
   // 16) 攻方上限（atkCapBase 30 / atkCapRatio 2）：攻方已達上限→轉目標；守方被壓→加權
   NQ.owners = [0, 1, 1]; NQ.holds = [1000, 500, 500];

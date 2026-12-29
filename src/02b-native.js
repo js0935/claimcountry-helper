@@ -648,12 +648,26 @@
     return true;
   }
 
-  // 一次 NQ 動作：防守優先；war_hour／weekend_war（進攻 1.5×）→ 先攻再守
+  // 一次 NQ 動作：防守優先；war_hour／weekend_war（進攻 1.5×）或小國（攻力未被帝國懲罰）→ 先攻
   // 回傳 { what: 'defend'|'attack', state: 'clicked'|'wait' } 或 null
   function nqStep() {
     const now = Date.now();
+    const m = NQ.mt;
     const cut = (now < (S.patrolHold || 0)) ? 100 : (S.adaptiveDefend ? 60 : 100);
     const war = nqEventOn('war_hour', now) || nqEventOn('weekend_war', now);
+    let attackFirst = war;
+    if (!attackFirst && m && m.me && Number.isFinite(m.me.power)) {
+      // 帝國懲罰 xe(owned)=1/(1+empireStep·(owned−1))：攻力隨持有國數衰減；守方不吃懲罰
+      const R = m.rules || {};
+      const my = nqTeamId();
+      let owned = 0;
+      for (let i = 0; i < NQ.owners.length; i++) if (NQ.owners[i] === my) owned++;
+      const step = Number.isFinite(R.empireStep) ? R.empireStep : 0.15;
+      const xe = 1 / (1 + step * Math.max(0, owned - 1));
+      const atkPow = m.me.power * xe;
+      const defPow = m.me.power * (nqEventOn('double_defense', now) ? (R.doubleDefense || 2) : 1);
+      attackFirst = atkPow >= defPow * 0.75;   // 小國先攻；大國（攻力衰減）先守
+    }
     const tryAtk = () => {
       if (S.defendOnly) return null;
       let r = false; try { r = nqAttackClick(); } catch (e) { r = false; }
@@ -664,7 +678,7 @@
       let r = false; try { r = nqDefendClick(cut); } catch (e) { r = false; }
       return r || null;
     };
-    const order = war ? [[tryAtk, 'attack'], [tryDef, 'defend']] : [[tryDef, 'defend'], [tryAtk, 'attack']];
+    const order = attackFirst ? [[tryAtk, 'attack'], [tryDef, 'defend']] : [[tryDef, 'defend'], [tryAtk, 'attack']];
     let wait = null;
     for (const [fn, what] of order) {
       const r = fn();
