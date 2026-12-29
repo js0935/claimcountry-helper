@@ -154,6 +154,36 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('double_defense → 本土加權優先 id0', T.nqPick(0, 100) === 0);
   NQ.events = [];
 
+  // 12) 大國投票閘門：votes.on 時只有投票目標可打
+  NQ.owners = [0, 1, 1]; NQ.holds = [1000, 400, 900];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.events = []; NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]); mt.clickers = new w.Int16Array([0, 0, 0]);
+  NQ.lastSnap = Date.now(); NQ.pending = [];
+  NQ.votes = { on: true, t: -1, need: 3, top: [], go: 0, no: [], my: -1, myNo: -1 };
+  ok('votes.on 無目標 → 都不能打', T.nqAttackPick(0, Date.now()) === -1);
+  ok('votes.on 無目標 → nqAttackClick wait', T.nqAttackClick() === 'wait');
+  NQ.votes = { on: true, t: 2, need: 3, top: [[2, 3]], go: 0, no: [], my: -1, myNo: -1 };
+  ok('votes.on 目標 id2 → 只打 id2', T.nqAttackPick(0, Date.now()) === 2 && T.nqAttackable(1, 0, Date.now()) === false);
+  NQ.votes = { on: true, t: 2, need: 3, top: [[2, 3]], go: Date.now() + 60000, no: [], my: -1, myNo: -1 };
+  ok('回應期 go 未到 → 不可打', T.nqAttackable(2, 0, Date.now()) === false);
+  NQ.votes = { on: true, t: -1, need: 3, top: [[2, 1]], go: 0, no: [], my: -1, myNo: -1 };
+  ok('nqVotePick 選最低控制度 id1', T.nqVotePick(0, Date.now()) === 1);
+  const sent = [];
+  NQ.sock = { readyState: 1, send: s => sent.push(s) };
+  T.S.autoVote = true; NQ.ready = true; NQ.voteAt = 0;
+  ok('nqVoteTick 送出 42["vote",1]', T.nqVoteTick() === true && sent[0] === '42["vote",1]');
+  NQ.sock = null; NQ.votes = null; T.S.autoVote = false;
+
+  // 13) 征服地漂回：控制度 100% 也優先補
+  NQ.owners = [0, 0, 1]; NQ.holds = [1000, 1000, 1000];
+  mt.clickers = new w.Int16Array([0, 0, 0]); mt.atk = new w.Int16Array([-1, -1, -1]);
+  NQ.fronts = { a: [], d: [], am: 3, dm: 3 }; NQ.shares = new Map();
+  NQ.drifts = new Map([[1, Date.now() + 5 * 60000]]);
+  ok('drifts 快到期 → 100% 征服地也會被選來補', T.nqPick(0, 100) === 1);
+  NQ.drifts = new Map(); NQ.shares = new Map();
+  ok('沒有 drifts → 100% 不選', T.nqPick(0, 100) === -1);
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

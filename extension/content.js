@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.26
+// @version      11.27
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.26';
+  const VERSION = '11.27';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -324,6 +324,7 @@
         }
         if (typeof data === 'string' && data.startsWith('42["c"')) S.gameSent++;
         try { nqOnSend(this, data); } catch (e) {}   // NQ：原生佇列 ack 對帳
+        try { if (!NQ.sock && this.url && /claimcountry\.world\/socket\.io/.test(this.url)) NQ.sock = this; } catch (e) {}   // NQ：投票要用的連線
       } catch (e) {}
       return origSend.apply(this, arguments);
     };
@@ -399,6 +400,7 @@
     seq: 0, ack: 0, pending: [], sent: 0, paid: 0,
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
+    sock: null, voteAt: 0,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -721,21 +723,22 @@
     const m = NQ.mt;
     if (!m || !m.connected) return -1;
     const pool = [];
+    const sNow = nqServerTime(now);
     for (let id = 0; id < NQ.holds.length; id++) {
       if (NQ.owners[id] !== teamId) continue;
       const h = NQ.holds[id];
-      if (!(h > 0) || h >= cut * 10) continue;
-      if (!nqAttacked(id, teamId)) continue;                         // 只守被攻擊的領土，避免浪費點數
+      if (!(h > 0)) continue;
+      // 征服地漂回（drifts）：不管控制度多少，快到期就要補一下（一下防守就重置）
+      const driftAt = NQ.drifts.get(id);
+      const driftLeft = driftAt ? driftAt - sNow : Infinity;
+      const driftUrgent = id !== teamId && Number.isFinite(driftLeft) && driftLeft < 30 * 60000;
+      if (h >= cut * 10 && !driftUrgent) continue;
+      if (!driftUrgent && !nqAttacked(id, teamId)) continue;         // 只守被攻擊的領土（或快漂回的征服地）
       if (!nqCanDefend(id, teamId, now)) continue;
       if (!nqFrontOk(id, teamId)) continue;
       if ((NQ.sinceUpdate.get(id) || 0) >= 8) continue;
-      let gap = cut * 10 - h;
-      // 征服地快漂回（drifts 有截止時間）：優先補一下，避免失去國家
-      const driftAt = NQ.drifts.get(id);
-      if (driftAt && id !== teamId) {
-        const left = driftAt - nqServerTime(now);
-        if (Number.isFinite(left) && left < 20 * 60000) gap += 4000;
-      }
+      let gap = Math.max(1, cut * 10 - h);
+      if (driftUrgent) gap += 4000 + Math.max(0, 30 * 60000 - driftLeft) / 1000;
       // double_defense 時段：守本土計 2×
       if (id === teamId && nqEventOn('double_defense', now)) gap += 1500;
       pool.push({ id, gap });
@@ -852,6 +855,12 @@
     if (atk >= 0 && atk !== myIdx && !nqAllyOf(atk, myIdx) && until > Date.now()) return false;
     const f = NQ.fronts;                                            // 戰線上限（zc）
     if (f && f.am > 0 && (f.a || []).length >= f.am && !(f.a || []).includes(id)) return false;
+    // 大國投票（voteFrom 10+ 國）：只有得票最多的國家（≥ voteMin）可以打
+    const v = NQ.votes;
+    if (v && v.on) {
+      if (!Number.isInteger(v.t) || v.t < 0 || v.t !== id) return false;
+      if (Number.isFinite(v.go) && v.go > 0 && v.go > nqServerTime(now)) return false;   // 回應期（rallySec）
+    }
     return true;
   }
   function nqAttackPick(myIdx, now) {
@@ -893,6 +902,7 @@
     if ((NQ.restUntil || 0) > now) { status('NQ 休整中 ' + nqFmtLeft(NQ.restUntil - now)); return 'wait'; }
     const cdNow = Number.isFinite(m.cdUntil) ? m.cdUntil : NQ.cdUntil;
     if (!nqEventOn('war_hour', now) && cdNow > now) { status('NQ 進攻冷卻 ' + nqFmtLeft(cdNow - now)); return 'wait'; }
+    if (NQ.votes && NQ.votes.on && !(NQ.votes.t >= 0)) { status('NQ 等待國家投票目標'); return 'wait'; }
     const id = nqAttackPick(myIdx, now);
     if (id < 0) return false;
     if (typeof NQ.J === 'function') {
@@ -912,6 +922,56 @@
     return 'clicked';
   }
 
+  // ── NQ 原生投票：大國（voteFrom 10+ 國）沒有投票目標就不能 claim ──────────
+  function nqVotePick(myIdx, now) {
+    const m = NQ.mt;
+    const v = NQ.votes;
+    if (!m || !v) return -1;
+    const noMap = new Map(Array.isArray(v.no) ? v.no : []);
+    const top = Array.isArray(v.top) && v.top[0] ? v.top[0][0] : -1;
+    const sNow = nqServerTime(now);
+    let best = -1, bestScore = -Infinity;
+    for (let id = 0; id < NQ.holds.length; id++) {
+      if (id === myIdx) continue;
+      const owner = NQ.owners[id];
+      if (owner === myIdx || nqAllyOf(owner, myIdx)) continue;
+      if (NQ.aliens && NQ.aliens.on) continue;
+      if (NQ.locks[id] > sNow) continue;                 // 鎖定中先別投
+      const ck = m.clickers ? m.clickers[id] : 0;
+      let score = 1000 - NQ.holds[id] + ck * 80;
+      if (id === top) score += 300;                      // 收斂到目前領先者
+      if (noMap.get(id)) score -= 400;                   // 有人投反對票
+      if (owner !== id && NQ.resist && NQ.resist.has(owner)) score += 150;  // 反抗期打大國征服地 1.5×
+      if (score > bestScore) { bestScore = score; best = id; }
+    }
+    return best;
+  }
+  function nqVoteEmit(id) {
+    try {
+      if (!NQ.sock || NQ.sock.readyState !== 1) return false;
+      NQ.sock.send('42["vote",' + id + ']');             // 同遊戲 Hc() → V.emit('vote', id)
+      return true;
+    } catch (e) { return false; }
+  }
+  function nqVoteTick() {
+    if (!S.nativeQueue || !S.autoVote || !NQ.ready) return false;
+    const v = NQ.votes;
+    if (!v || !v.on || v.t >= 0) return false;          // 沒開投票或已有目標
+    const now = Date.now();
+    if (now - (NQ.voteAt || 0) < 30000) return false;   // 30 秒一次
+    const myIdx = nqTeamId();
+    if (myIdx < 0) return false;
+    const id = nqVotePick(myIdx, now);
+    if (id < 0 || v.my === id) return false;
+    NQ.voteAt = now;
+    const ok = nqVoteEmit(id);
+    if (ok) {
+      NQ.votes = Object.assign({}, v, { my: id });
+      log('NQ 投票 → ' + (NQ.codes ? NQ.codes[id] : '#' + id));
+    }
+    return ok;
+  }
+
   // 診斷／測試用
   try {
     window.__ccNq = () => ({
@@ -921,7 +981,7 @@
       rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
     });
-    window.__ccNqTest = { NQ, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick };
   } catch (e) {}
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
@@ -2749,6 +2809,8 @@
       }
     } catch (e) {}
     if (S.running) instBeat();
+    // NQ：大國投票（沒有投票目標就不能 claim）→ 每 tick 檢查一次
+    try { if (S.running) nqVoteTick(); } catch (e) {}
     // NQ：若已看到唯一 app-*.js 但還沒收到 hello，仍嘗試載入模組（補救 hello 漏收）
     try { if (!NQ.ready && !NQ.loading && NQ.urls.size === 1) nqTryLoad(); } catch (e) {}
     // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）

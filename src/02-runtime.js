@@ -212,6 +212,7 @@
         }
         if (typeof data === 'string' && data.startsWith('42["c"')) S.gameSent++;
         try { nqOnSend(this, data); } catch (e) {}   // NQ：原生佇列 ack 對帳
+        try { if (!NQ.sock && this.url && /claimcountry\.world\/socket\.io/.test(this.url)) NQ.sock = this; } catch (e) {}   // NQ：投票要用的連線
       } catch (e) {}
       return origSend.apply(this, arguments);
     };

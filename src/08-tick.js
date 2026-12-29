@@ -121,6 +121,8 @@
       }
     } catch (e) {}
     if (S.running) instBeat();
+    // NQ：大國投票（沒有投票目標就不能 claim）→ 每 tick 檢查一次
+    try { if (S.running) nqVoteTick(); } catch (e) {}
     // NQ：若已看到唯一 app-*.js 但還沒收到 hello，仍嘗試載入模組（補救 hello 漏收）
     try { if (!NQ.ready && !NQ.loading && NQ.urls.size === 1) nqTryLoad(); } catch (e) {}
     // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）
