@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.54
+// @version      11.55
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -114,7 +114,7 @@
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.54';
+  const VERSION = '11.55';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -708,7 +708,12 @@
     if (ev === 'giftWon') { NQ.gift = null; return; }
     if (ev === 'newYear') { NQ.ruler = d || null; return; }
     if (ev === 'me' && d) {
-      if (Number.isSafeInteger(d.ack)) { NQ.ack = Math.max(NQ.ack, d.ack); nqSettle(d.ack, d.total); }
+      if (Number.isSafeInteger(d.ack)) {
+        NQ.ack = Math.max(NQ.ack, d.ack);
+        nqSettle(d.ack, d.total);
+        // 序號不同步（uncertain）但已無 pending → 視為重新同步，恢復原生點擊
+        if (NQ.uncertain && NQ.pending.length === 0) { NQ.uncertain = false; log('NQ 序號已重新同步'); }
+      }
       if (Number.isFinite(d.rest)) NQ.restUntil = d.rest > 0 ? Date.now() + d.rest / NQ.timeScale : 0;
       if (Number.isFinite(d.total)) NQ.total = d.total;
       if (Number.isFinite(d.cd)) NQ.cdUntil = Date.now() + d.cd / (NQ.timeScale || 1);
@@ -1269,7 +1274,7 @@
   } catch (e) {}
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
-  stl.textContent = '#cc-helper-ui{max-width:92vw;max-height:calc(100vh - 90px);display:flex;flex-direction:column}#cc-h-body{overflow-y:auto;overflow-x:hidden;padding-right:2px}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cc-h-adv>summary{list-style:none}#cc-h-adv>summary::-webkit-details-marker{display:none}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px;max-height:calc(100vh - 60px)}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:54px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
+  stl.textContent = '#cc-helper-ui{max-width:92vw;max-height:calc(100vh - 90px);display:flex;flex-direction:column}#cc-h-body{overflow-y:auto;overflow-x:hidden;padding-right:2px}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cc-h-adv>summary{list-style:none}#cc-h-adv>summary::-webkit-details-marker{display:none}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px;max-height:calc(100vh - 60px)}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:240px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
   document.documentElement.appendChild(stl);
 
   const ui = document.createElement('div');
@@ -1347,7 +1352,7 @@
     '</div>' +
     '<div id="cc-h-gC" style="display:none">' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
-    '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:140px;overflow:hidden"></div>' +
+    '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:340px;overflow-y:auto;line-height:1.35"></div>' +
     '</div>' +
     '</div>';
   // Z2：面板文字多語系（en 全譯；ja/ko 缺的用 en 補）
@@ -1492,7 +1497,7 @@
   // O4/O16：DOM 寫入節流（250ms），tick 每秒強制刷新一次
   let _lastStatAt = 0, _lastLogAt = 0, _lastBarsAt = 0;
   function stat(force) { const now = Date.now(); if (!force && now - _lastStatAt < 250) return; _lastStatAt = now; const rate = S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0; statEl.textContent = T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + ' (' + rate + '%) · 拒絕 ' + Math.max(0, S.sent - S.accepted) + (S.paused ? ' · ⚠' : ''); }
-  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-5).join('\n'); }
+  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-30).join('\n'); }
   function refreshQuota() {
     if (!S.me) { quotaEl.textContent = T.quotaWait; return; }
     const m = S.me;

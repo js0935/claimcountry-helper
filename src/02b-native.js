@@ -316,7 +316,12 @@
     if (ev === 'giftWon') { NQ.gift = null; return; }
     if (ev === 'newYear') { NQ.ruler = d || null; return; }
     if (ev === 'me' && d) {
-      if (Number.isSafeInteger(d.ack)) { NQ.ack = Math.max(NQ.ack, d.ack); nqSettle(d.ack, d.total); }
+      if (Number.isSafeInteger(d.ack)) {
+        NQ.ack = Math.max(NQ.ack, d.ack);
+        nqSettle(d.ack, d.total);
+        // 序號不同步（uncertain）但已無 pending → 視為重新同步，恢復原生點擊
+        if (NQ.uncertain && NQ.pending.length === 0) { NQ.uncertain = false; log('NQ 序號已重新同步'); }
+      }
       if (Number.isFinite(d.rest)) NQ.restUntil = d.rest > 0 ? Date.now() + d.rest / NQ.timeScale : 0;
       if (Number.isFinite(d.total)) NQ.total = d.total;
       if (Number.isFinite(d.cd)) NQ.cdUntil = Date.now() + d.cd / (NQ.timeScale || 1);

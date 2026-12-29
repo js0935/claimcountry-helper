@@ -431,6 +431,11 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   mt.me.canClick = true;
   NQ.aliens = { on: false, inv: [] };
 
+  // 32) uncertain 自動恢復：me.ack 到、pending 空 → 清 uncertain
+  NQ.uncertain = true; NQ.pending = [];
+  T.nqOnMessage(null, '42["me",{"ack":1,"total":100,"left":10,"canClick":true}]');
+  ok('me.ack + pending 空 → uncertain 清除', NQ.uncertain === false);
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');
