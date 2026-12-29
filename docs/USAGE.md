@@ -1,4 +1,4 @@
-﻿# 使用教學（Claim Your Country 點擊助手 v11.20）
+﻿# 使用教學（Claim Your Country 點擊助手 v11.44）
 
 ## 一、安裝
 
@@ -224,6 +224,28 @@
 4. 翻轉時頁面出現「你幫助佔領了…」→ 助手 log「W22 佔領成功！」並通知（W22）
 
 注意：同一時間只有一個進攻方（別的國家在打時要等 5 秒沒人點才能接手）；佔領後該國有保護期不能馬上再打；目標國是投票選出來的。
+
+## 五之三、原生佇列（NQ，v11.21 起）
+
+助手除了 DOM 點 `button.claim`，也會嘗試走**遊戲自己的點擊佇列**（原生佇列）：直接呼叫遊戲 `app-*.js` 匯出的入列函式 `V(id)`，由遊戲自己批次送 `c` 封包、自己管序號——不開清單、不移動地圖、不點按鈕。
+
+| 項目 | 說明 |
+|---|---|
+| 模組辨識 | 從 Resource Timing 找同源 `/assets/app-*.js` → 動態 import → 用狀態物件形狀（`connected`/`myIdx`/`owner`/`hold`）＋函式原始碼指紋（SHA-256）辨識 `V`（入列）與 `J`（待處理數）；指紋對不上時退回結構特徵（`.canClick` / `.reduce`） |
+| 失敗處理 | 任何一步失敗（找不到唯一模組、辨識失敗、`V(id)` 回傳 false）→ 自動退回原本 DOM 點擊，不影響既有流程 |
+| 開關 | 進階面板「原生佇列防守（NQ）」＋「缺口加權分配」；`S.nativeQueue` / `S.gapAlloc` |
+| 防守 | 只守**被攻擊**的己方領土（`clickers>0`／`hold<30%`／`atk>=0`／本土）＋ `drifts` 快漂回的征服地（控制度 100% 也補）；缺口加權配額分配；休整／鎖定例外、`myfr` 戰線限制（`fronts.d`/`dm`） |
+| 進攻 | 鏡射遊戲 `Qc()` 閘門：翻轉鎖定 `lock[id]`、進攻冷卻 `cdUntil`、別人正在打 `atk[id]`/`atkUntil`、戰線 `fronts.a`/`am`、外星人、休整；大國投票（`votes.on`）時只打投票目標（`votes.t`），無目標時自動投票 |
+| 選目標 | 控制度越低越高、已在進攻戰線 +400、投票目標 +700（差 1 票再 +500）、已有人點 +150、懸賞目標 +600、超級大國征服地 +200、反抗期打大國征服地 +250、對方休整中 +200、攻方飽和（`atkN >= max(30, 2×defN)`）−300、AI 顧問建議 +1000（5 分鐘有效） |
+| 順序 | `nqStep`：一般先守（大國，`empireStep` 攻力衰減）；小國（≤3 國）先攻；`war_hour`／`weekend_war` 先攻；`me.rk[0]===1`（下一 claim 就休息）→ 先守；`defendOnly` 只守、`attackMode` 只攻 |
+| 對帳 | 監聽遊戲送出的 `42["c",…]` 批次把序號綁到 pending；收到 `me.ack` 結算；pending 上限 8 筆／6 秒，不重送 |
+| 事件 | `hello`/`me`/`snap`/`t`/`rests`/`aliens`/`myfr`/`events`/`drifts`/`resist`/`votes`/`season`/`bounty`/`gift`/`newYear`；`me.rk`（帝國休息倒數）、`me.crew`（takers 進度） |
+| crew／help | 進攻時每 3 秒 emit `crew`（同遊戲）；`me.crew` 未滿 → 60 秒一次 emit `help`（CALL FOR HELP） |
+| 外星人 | `aliens.on` 時直接 `V(9999)` 打母艦（不必開 overlay）；人類落後（`hp > human`）時提醒一次 |
+| 診斷 | console 執行 `__ccNq()` 看 `ready/by/urls/nation/team/sent/paid/pending/seq/ack/uncertain/fronts/votes/...`；P14 診斷輸出也含 NQ 狀態 |
+| AI 顧問 | 進階面板「AI 顧問（OpenCode）」＋ `AI` 鈕設定 API key／模型／間隔；走 `GM_xmlhttpRequest`（避開頁面 CSP）；AI 建議的 `targetId`／`target` 會給 NQ 選目標加分；`aiManage` 開啟時 AI 可調設定（5 分鐘節流、按 `AI` 鈕可還原上次改動） |
+
+> 注意：原生佇列與 DOM 點擊共用遊戲的序號與配額；NQ 啟用時 `autoSwitchToAttacked`（開「被攻擊中」清單）會自動略過，改由 NQ 選目標。遊戲改版若讓指紋與結構都對不上，NQ 會停用並回到 DOM 流程。
 
 ## 六、常見問題
 
