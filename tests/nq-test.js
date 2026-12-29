@@ -96,6 +96,17 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('外星人入侵 → nqCanDefend false', T.nqCanDefend(0, 0, Date.now()) === false);
   NQ.aliens = { on: false };
 
+  // 9) 沒收到 hello 時從狀態物件補齊（live 實測欄位：timeScale/clockOffset/paused/me.nation）
+  NQ.nation = ''; NQ.serverStart = undefined; NQ.timeScale = 1; NQ.paused = false;
+  mt.me = { canClick: true, nation: 'TW' };
+  mt.timeScale = 2; mt.clockOffset = 5000; mt.paused = false;
+  T.nqDefendClick(100);
+  ok('無 hello → 從狀態補 nation/timeScale/serverStart', NQ.nation === 'TW' && NQ.timeScale === 2 && Number.isFinite(NQ.serverStart));
+  mt.paused = true;
+  ok('狀態 paused=true → wait', T.nqDefendClick(100) === 'wait' && NQ.paused === true);
+  mt.paused = false;
+  NQ.pending = [];
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

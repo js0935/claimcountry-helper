@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.21
+// @version      11.22
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.21';
+  const VERSION = '11.22';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -397,7 +397,7 @@
     locks: [], fronts: null, aliens: null,
     owners: [], holds: [], sinceUpdate: new Map(), lastSnap: 0,
     seq: 0, ack: 0, pending: [], sent: 0, paid: 0,
-    shares: new Map(), started: new Map(), uncertain: false, total: undefined,
+    shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -608,9 +608,10 @@
     if (ev === 'hello' && d && typeof d === 'object') {
       NQ.nation = (d.me && d.me.nation) || '';
       NQ.localStart = Date.now();
-      NQ.serverStart = Number.isFinite(d.now) ? d.now : undefined;
-      const ts = d.settings && d.settings.timeScale;
+      NQ.serverStart = Number.isFinite(d.now) ? d.now : (Number.isFinite(d.serverNow) ? d.serverNow : undefined);
+      const ts = (d.settings && d.settings.timeScale) ?? d.scale;
       NQ.timeScale = Number.isFinite(ts) && ts > 0 ? ts : 1;
+      NQ.paused = !!d.paused;
       NQ.lockMin = d.rules && Number.isFinite(d.rules.lockMin) ? d.rules.lockMin : 0;
       NQ.restDefendMin = d.rules && Number.isFinite(d.rules.restDefendMin) ? d.rules.restDefendMin : 0;
       NQ.cpsRule = d.rules && Number.isFinite(d.rules.clicksPerSecond) ? d.rules.clicksPerSecond : 0;
@@ -726,10 +727,24 @@
     return base * (S.antiDetect ? Math.max(0.8, Math.min(1.3, 1 + gauss() * 0.12)) : (0.8 + Math.random() * 0.4));
   }
 
+  // 沒收到 hello（例如腳本晚載入）時，從遊戲狀態物件補齊欄位（live 實測有 timeScale／clockOffset／paused／me.nation）
+  function nqSyncFromState() {
+    const m = NQ.mt;
+    if (!m) return;
+    if (m.me && m.me.nation && !NQ.nation) NQ.nation = m.me.nation;
+    if (!Number.isFinite(NQ.serverStart) && Number.isFinite(m.clockOffset)) {
+      NQ.serverStart = Date.now() + m.clockOffset; NQ.localStart = Date.now();
+      if (Number.isFinite(m.timeScale) && m.timeScale > 0) NQ.timeScale = m.timeScale;
+    }
+    if (typeof m.paused === 'boolean') NQ.paused = m.paused;
+  }
+
   // 回傳 'clicked'（已用原生佇列送出）｜'wait'（NQ 接管，先別用 DOM 點）｜false（交回 DOM）
   function nqDefendClick(cut) {
     const m = NQ.mt;
     if (!m || !m.connected) return false;
+    nqSyncFromState();
+    if (NQ.paused || m.paused === true) { status('NQ 遊戲暫停中'); return 'wait'; }
     if (NQ.uncertain) { status('NQ 序號不同步 → 沿用 DOM'); return false; }
     const now = Date.now();
     if (NQ.pending.length >= 8) { status('NQ 等待佇列確認 ' + NQ.pending.length + '/8'); return 'wait'; }
