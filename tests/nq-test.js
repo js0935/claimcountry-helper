@@ -145,6 +145,15 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   NQ.pending = [];
   NQ.owners = [0, 0, 1]; NQ.holds = [900, 500, 1000];
 
+  // 11) double_defense 時段：守本土加權
+  NQ.shares = new Map(); NQ.events = []; NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  mt.clickers = new w.Int16Array([0, 1, 0]); mt.atk = new w.Int16Array([-1, -1, -1]);
+  ok('一般情況守缺口最大 id1', T.nqPick(0, 100) === 1);
+  NQ.shares = new Map();
+  NQ.events = [{ type: 'double_defense', start: 0, end: Date.now() + 60000 }];
+  ok('double_defense → 本土加權優先 id0', T.nqPick(0, 100) === 0);
+  NQ.events = [];
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

@@ -352,6 +352,8 @@
         const left = driftAt - nqServerTime(now);
         if (Number.isFinite(left) && left < 20 * 60000) gap += 4000;
       }
+      // double_defense 時段：守本土計 2×
+      if (id === teamId && nqEventOn('double_defense', now)) gap += 1500;
       pool.push({ id, gap });
     }
     if (!pool.length) return -1;
@@ -459,7 +461,8 @@
     if (nqAlienInvLeft(id, now) > 0) return false;
     const war = nqEventOn('war_hour', now);
     if (!war && NQ.locks[id] > nqServerTime(now)) return false;     // 翻轉鎖定中
-    if (!war && NQ.cdUntil > Date.now()) return false;             // 自己的進攻冷卻
+    const cd = Number.isFinite(m.cdUntil) ? m.cdUntil : NQ.cdUntil; // 遊戲狀態的冷卻（較新）優先
+    if (!war && cd > Date.now()) return false;                     // 自己的進攻冷卻
     const atk = m.atk ? m.atk[id] : -1;                             // 別人正在打（Bc）
     const until = m.atkUntil ? m.atkUntil[id] : 0;
     if (atk >= 0 && atk !== myIdx && !nqAllyOf(atk, myIdx) && until > Date.now()) return false;
@@ -504,7 +507,8 @@
     if (myIdx < 0) return false;
     if (!m.me || m.me.canClick === false) return false;
     if ((NQ.restUntil || 0) > now) { status('NQ 休整中 ' + nqFmtLeft(NQ.restUntil - now)); return 'wait'; }
-    if (!nqEventOn('war_hour', now) && NQ.cdUntil > now) { status('NQ 進攻冷卻 ' + nqFmtLeft(NQ.cdUntil - now)); return 'wait'; }
+    const cdNow = Number.isFinite(m.cdUntil) ? m.cdUntil : NQ.cdUntil;
+    if (!nqEventOn('war_hour', now) && cdNow > now) { status('NQ 進攻冷卻 ' + nqFmtLeft(cdNow - now)); return 'wait'; }
     const id = nqAttackPick(myIdx, now);
     if (id < 0) return false;
     if (typeof NQ.J === 'function') {

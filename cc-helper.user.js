@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.25
+// @version      11.26
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.25';
+  const VERSION = '11.26';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -736,6 +736,8 @@
         const left = driftAt - nqServerTime(now);
         if (Number.isFinite(left) && left < 20 * 60000) gap += 4000;
       }
+      // double_defense 時段：守本土計 2×
+      if (id === teamId && nqEventOn('double_defense', now)) gap += 1500;
       pool.push({ id, gap });
     }
     if (!pool.length) return -1;
@@ -843,7 +845,8 @@
     if (nqAlienInvLeft(id, now) > 0) return false;
     const war = nqEventOn('war_hour', now);
     if (!war && NQ.locks[id] > nqServerTime(now)) return false;     // 翻轉鎖定中
-    if (!war && NQ.cdUntil > Date.now()) return false;             // 自己的進攻冷卻
+    const cd = Number.isFinite(m.cdUntil) ? m.cdUntil : NQ.cdUntil; // 遊戲狀態的冷卻（較新）優先
+    if (!war && cd > Date.now()) return false;                     // 自己的進攻冷卻
     const atk = m.atk ? m.atk[id] : -1;                             // 別人正在打（Bc）
     const until = m.atkUntil ? m.atkUntil[id] : 0;
     if (atk >= 0 && atk !== myIdx && !nqAllyOf(atk, myIdx) && until > Date.now()) return false;
@@ -888,7 +891,8 @@
     if (myIdx < 0) return false;
     if (!m.me || m.me.canClick === false) return false;
     if ((NQ.restUntil || 0) > now) { status('NQ 休整中 ' + nqFmtLeft(NQ.restUntil - now)); return 'wait'; }
-    if (!nqEventOn('war_hour', now) && NQ.cdUntil > now) { status('NQ 進攻冷卻 ' + nqFmtLeft(NQ.cdUntil - now)); return 'wait'; }
+    const cdNow = Number.isFinite(m.cdUntil) ? m.cdUntil : NQ.cdUntil;
+    if (!nqEventOn('war_hour', now) && cdNow > now) { status('NQ 進攻冷卻 ' + nqFmtLeft(cdNow - now)); return 'wait'; }
     const id = nqAttackPick(myIdx, now);
     if (id < 0) return false;
     if (typeof NQ.J === 'function') {
@@ -2690,8 +2694,8 @@
           if (!S.waitLogged) { S.waitLogged = true; log('X1 對方正在進攻 → 等停手 5 秒'); }
           S.waitTurn = Date.now();
         } else if (S.waitLogged) { S.waitLogged = false; }
-        // X2：⚡ Frenzy 20 分鐘（1.5×、無保護、無等待）
-        const fr = /狂熱進行中|Frenzy is on/.test(pt);
+        // X2：⚡ Frenzy 20 分鐘（1.5×、無保護、無等待）— DOM 文字或 NQ events(war_hour) 都算
+        const fr = /狂熱進行中|Frenzy is on/.test(pt) || (NQ.ready && nqEventOn('war_hour', Date.now()));
         if (fr && !S.frenzy) {
           S.frenzy = true;
           S.frenzyHist.push(Date.now());

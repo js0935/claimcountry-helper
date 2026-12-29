@@ -66,8 +66,8 @@
           if (!S.waitLogged) { S.waitLogged = true; log('X1 對方正在進攻 → 等停手 5 秒'); }
           S.waitTurn = Date.now();
         } else if (S.waitLogged) { S.waitLogged = false; }
-        // X2：⚡ Frenzy 20 分鐘（1.5×、無保護、無等待）
-        const fr = /狂熱進行中|Frenzy is on/.test(pt);
+        // X2：⚡ Frenzy 20 分鐘（1.5×、無保護、無等待）— DOM 文字或 NQ events(war_hour) 都算
+        const fr = /狂熱進行中|Frenzy is on/.test(pt) || (NQ.ready && nqEventOn('war_hour', Date.now()));
         if (fr && !S.frenzy) {
           S.frenzy = true;
           S.frenzyHist.push(Date.now());
