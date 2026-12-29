@@ -202,6 +202,25 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   NQ.owners = [0, 0, 1]; NQ.holds = [900, 500, 1000];
   mt.clickers = new w.Int16Array([0, 1, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); NQ.shares = new Map();
 
+  // 15) nqStep：一般先守；war_hour/weekend_war 先攻；defendOnly 只守
+  NQ.owners = [0, 0, 1]; NQ.holds = [900, 500, 1000];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.events = []; NQ.votes = null; NQ.drifts = new Map(); NQ.shares = new Map();
+  NQ.fronts = { a: [], d: [], am: 3, dm: 3 }; NQ.pending = []; NQ.lastSnap = Date.now();
+  mt.clickers = new w.Int16Array([0, 1, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  T.S.defendOnly = false; T.S.attackMode = false;
+  const st1 = T.nqStep();
+  ok('一般情況 → 先守（defend/clicked）', !!st1 && st1.what === 'defend' && st1.state === 'clicked');
+  NQ.pending = [];
+  NQ.events = [{ type: 'war_hour', start: 0, end: Date.now() + 60000 }];
+  const st2 = T.nqStep();
+  ok('war_hour → 先攻（attack/clicked）', !!st2 && st2.what === 'attack' && st2.state === 'clicked');
+  NQ.pending = [];
+  T.S.defendOnly = true;
+  const st3 = T.nqStep();
+  ok('defendOnly → 只守', !!st3 && st3.what === 'defend' && st3.state === 'clicked');
+  T.S.defendOnly = false; NQ.pending = []; NQ.events = [];
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

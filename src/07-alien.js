@@ -94,37 +94,21 @@
     if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
     if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut, 'warn'); log('點擊用完'); return; }
     if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
-    // NQ：原生佇列防守（不需 DOM 選取、不開被攻擊清單；只守被攻擊的己方領土）
+    // NQ：原生佇列（防守優先；war_hour／weekend_war 進攻 1.5× → 先攻）
     //     可用時取代自動切換（開清單/移動地圖），失敗才落到下面的 DOM 流程
-    if (S.nativeQueue && NQ.ready && !S.attackMode) {
-      const nqCut = (Date.now() < (S.patrolHold || 0)) ? 100 : (S.adaptiveDefend ? 60 : 100);
-      let nqr = false;
-      try { nqr = nqDefendClick(nqCut); } catch (e) { nqr = false; }
-      if (nqr === 'clicked') {
+    if (S.nativeQueue && NQ.ready) {
+      let nst = null;
+      try { nst = nqStep(); } catch (e) { nst = null; }
+      if (nst && nst.state === 'clicked') {
         if (S.humanRest) {
           S.restCount++;
           if (S.restCount >= 25 + Math.floor(Math.random() * 20)) { S.restCount = 0; S.restUntil = Date.now() + 4000 + Math.random() * 8000; log('U13 人味休息 ' + Math.round((S.restUntil - Date.now()) / 1000) + 's'); }
         }
-        status('NQ 原生佇列防守（F4 停止）'); stat();
+        status(nst.what === 'attack' ? 'NQ 原生佇列進攻（F4 停止）' : 'NQ 原生佇列防守（F4 停止）'); stat();
         S.timer = WT.later(loop, nqNextWait());
         return;
       }
-      if (nqr === 'wait') { stat(); S.timer = WT.later(loop, 700); return; }
-    }
-    // NQ：原生佇列進攻（claim）— 沒有可守目標時，直接從戰況挑最佳敵國排隊（不開清單、不移動地圖）
-    if (S.nativeQueue && NQ.ready && !S.defendOnly) {
-      let naq = false;
-      try { naq = nqAttackClick(); } catch (e) { naq = false; }
-      if (naq === 'clicked') {
-        if (S.humanRest) {
-          S.restCount++;
-          if (S.restCount >= 25 + Math.floor(Math.random() * 20)) { S.restCount = 0; S.restUntil = Date.now() + 4000 + Math.random() * 8000; log('U13 人味休息 ' + Math.round((S.restUntil - Date.now()) / 1000) + 's'); }
-        }
-        status('NQ 原生佇列進攻（F4 停止）'); stat();
-        S.timer = WT.later(loop, nqNextWait());
-        return;
-      }
-      if (naq === 'wait') { stat(); S.timer = WT.later(loop, 700); return; }
+      if (nst && nst.state === 'wait') { stat(); S.timer = WT.later(loop, 700); return; }
     }
     if (S.autoSwitch && !(S.nativeQueue && NQ.ready) && !switching && Date.now() - S.switchAt > 20000 && Date.now() > (S.noDefendUntil || 0)) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
     const stt = claimState();

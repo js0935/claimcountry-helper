@@ -596,6 +596,32 @@
     return ok;
   }
 
+  // 一次 NQ 動作：防守優先；war_hour／weekend_war（進攻 1.5×）→ 先攻再守
+  // 回傳 { what: 'defend'|'attack', state: 'clicked'|'wait' } 或 null
+  function nqStep() {
+    const now = Date.now();
+    const cut = (now < (S.patrolHold || 0)) ? 100 : (S.adaptiveDefend ? 60 : 100);
+    const war = nqEventOn('war_hour', now) || nqEventOn('weekend_war', now);
+    const tryAtk = () => {
+      if (S.defendOnly) return null;
+      let r = false; try { r = nqAttackClick(); } catch (e) { r = false; }
+      return r || null;
+    };
+    const tryDef = () => {
+      if (S.attackMode) return null;
+      let r = false; try { r = nqDefendClick(cut); } catch (e) { r = false; }
+      return r || null;
+    };
+    const order = war ? [[tryAtk, 'attack'], [tryDef, 'defend']] : [[tryDef, 'defend'], [tryAtk, 'attack']];
+    let wait = null;
+    for (const [fn, what] of order) {
+      const r = fn();
+      if (r === 'clicked') return { what, state: 'clicked' };
+      if (r === 'wait' && !wait) wait = { what, state: 'wait' };
+    }
+    return wait;
+  }
+
   // 診斷／測試用
   try {
     window.__ccNq = () => ({
@@ -605,5 +631,5 @@
       rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep };
   } catch (e) {}
