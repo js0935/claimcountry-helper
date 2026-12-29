@@ -1,4 +1,4 @@
-﻿# 使用教學（Claim Your Country 點擊助手 v11.44）
+﻿# 使用教學（Claim Your Country 點擊助手 v11.47）
 
 ## 一、安裝
 
@@ -243,6 +243,7 @@
 | crew／help | 進攻時每 3 秒 emit `crew`（同遊戲）；`me.crew` 未滿 → 60 秒一次 emit `help`（CALL FOR HELP） |
 | 外星人 | `aliens.on` 時直接 `V(9999)` 打母艦（不必開 overlay）；人類落後（`hp > human`）時提醒一次 |
 | 診斷 | console 執行 `__ccNq()` 看 `ready/by/urls/nation/team/sent/paid/pending/seq/ack/uncertain/fronts/votes/...`；P14 診斷輸出也含 NQ 狀態 |
+| 變更偵測 | `nqAppBundle`／`mainBundle` 檔名變更 → log＋通知一次；`nqRules`（29 個關鍵規則）變更 → log 差異＋通知；辨識失敗也會通知 |
 | AI 顧問 | 進階面板「AI 顧問（OpenCode）」＋ `AI` 鈕設定 API key／模型／間隔；走 `GM_xmlhttpRequest`（避開頁面 CSP）；AI 建議的 `targetId`／`target` 會給 NQ 選目標加分；`aiManage` 開啟時 AI 可調設定（5 分鐘節流、按 `AI` 鈕可還原上次改動） |
 
 > 注意：原生佇列與 DOM 點擊共用遊戲的序號與配額；NQ 啟用時 `autoSwitchToAttacked`（開「被攻擊中」清單）會自動略過，改由 NQ 選目標。遊戲改版若讓指紋與結構都對不上，NQ 會停用並回到 DOM 流程。

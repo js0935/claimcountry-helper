@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.46**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.47**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -137,7 +137,7 @@ Claim Your Country 是一款「用點擊佔領世界地圖」的多人網頁遊�
 | NQ-5 | 對帳 | 監聽 `42["c",…]` 批次綁 `seq`、`me.ack` 結算；pending 上限 8／6 秒不重送 |
 | NQ-6 | 外星人 | `aliens.on` 直接 `V(9999)` 打母艦（不必開 overlay）；人類落後（`hp>human`）提醒一次 |
 | NQ-7 | crew／help | 進攻時每 3 秒 emit `crew`；`me.crew` 未滿 → 60 秒一次 emit `help`（CALL FOR HELP） |
-| NQ-8 | 變更偵測 | `nqAppBundle`／`mainBundle` 檔名變更 → log＋通知；辨識失敗也通知（退回 DOM 點擊） |
+| NQ-8 | 變更偵測 | `nqAppBundle`／`mainBundle` 檔名變更 → log＋通知；`nqRules` 關鍵規則變更 → log＋通知；辨識失敗也通知（退回 DOM 點擊） |
 | AI | AI 顧問（OpenCode） | 面板勾選＋`AI` 鈕設 key／模型／間隔；走 `GM_xmlhttpRequest`（避開頁面 CSP）；建議的 `targetId`／`target` 給 NQ 選目標加分；`aiManage` 可調設定（5 分鐘節流、可還原） |
 
 ### 自主與穩定
