@@ -393,6 +393,17 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('規則變更 → log「規則已變更」', (T.S.log || []).some(x => /規則已變更/.test(x)));
   ok('規則已寫入 nqRules', JSON.parse(w.localStorage.getItem('c c h:nqRules')).clicksPerSecond === 8);
 
+  // 29) 活動預告（events）：aliens 5 分前、war_hour 15 分前 → 通知一次
+  NQ.warnedEvents = new Set();
+  NQ.events = [{ id: 'aliens-x', type: 'aliens', start: Date.now() + 60000, end: Date.now() + 3600000 }];
+  T.nqTickHousekeeping();
+  ok('aliens 5 分前 → warnedEvents', NQ.warnedEvents.has('aliens-x'));
+  NQ.events = [{ id: 'frenzy-x', type: 'war_hour', start: Date.now() + 10 * 60000, end: Date.now() + 30 * 60000 }];
+  T.nqTickHousekeeping();
+  ok('war_hour 15 分前 → warnedEvents', NQ.warnedEvents.has('frenzy-x'));
+  ok('log 有 Frenzy 預告', (T.S.log || []).some(x => /Frenzy 約/.test(x)));
+  NQ.events = []; NQ.warnedEvents = new Set();
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

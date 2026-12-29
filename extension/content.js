@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.48
+// @version      11.49
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -114,7 +114,7 @@
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.48';
+  const VERSION = '11.49';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -409,7 +409,7 @@
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
     bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0, warnedAlien: false,
-    crewAt: 0, crewId: -1, helpAt: 0,
+    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(),
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -1152,9 +1152,29 @@
         }
       } else if (!al || !al.on) NQ.warnedAlien = false;
     } catch (e) {}
+    // 活動預告（events）：war_hour 15 分前、aliens 5 分前 → 通知一次
+    try {
+      const evs = Array.isArray(NQ.events) ? NQ.events : [];
+      const sNow = nqServerTime(Date.now());
+      for (const e of evs) {
+        if (!e || !e.type || !Number.isFinite(e.start)) continue;
+        const left = e.start - sNow;
+        if (left <= 0 || left > 15 * 60000) continue;
+        const key = e.id || (e.type + '@' + e.start);
+        if (!NQ.warnedEvents) NQ.warnedEvents = new Set();
+        if (NQ.warnedEvents.has(key)) continue;
+        if (e.type === 'aliens' && left <= 5 * 60000) {
+          NQ.warnedEvents.add(key);
+          log('NQ 外星人入侵約 ' + nqFmtLeft(left) + ' 後開始');
+          notify('Claim Your Country', '外星人入侵約 ' + nqFmtLeft(left) + ' 後開始', 'warn');
+        } else if (e.type === 'war_hour') {
+          NQ.warnedEvents.add(key);
+          log('NQ ⚡ Frenzy 約 ' + nqFmtLeft(left) + ' 後開始');
+          notify('Claim Your Country', '⚡ Frenzy 約 ' + nqFmtLeft(left) + ' 後開始', 'warn');
+        }
+      }
+    } catch (e) {}
   }
-
-  // ── NQ 原生外星人：打母艦＝遊戲 la() → jr(9999)（aliens.on 期間只有母艦可打）──────────
   function nqAlienTap() {
     const m = NQ.mt;
     if (!m || !m.connected) return false;
