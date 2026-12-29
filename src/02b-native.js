@@ -16,6 +16,7 @@
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
+    bounty: null, gift: null, ruler: null,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -216,7 +217,7 @@
     NQ.sinceUpdate.clear();
   }
 
-  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr|events|drifts|resist|votes|season)"/;
+  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr|events|drifts|resist|votes|season|bounty|bountyWon|gift|giftWon|newYear)"/;
   function nqOnMessage(s, data) {
     if (typeof data !== 'string' || !NQ_EV.test(data)) return;   // O2：其他封包不 JSON.parse
     let arr;
@@ -235,6 +236,7 @@
       NQ.drifts = new Map(Array.isArray(d.drifts) ? d.drifts : []);
       NQ.resist = new Set(Array.isArray(d.resist) ? d.resist : []);
       NQ.season = d.season || null; NQ.warnedSeason = false; NQ.warnedMissions = false;
+      NQ.bounty = d.bounty || null; NQ.gift = d.gift || null; NQ.ruler = d.ruler || null;
       NQ.lockMin = d.rules && Number.isFinite(d.rules.lockMin) ? d.rules.lockMin : 0;
       NQ.restDefendMin = d.rules && Number.isFinite(d.rules.restDefendMin) ? d.rules.restDefendMin : 0;
       NQ.cpsRule = d.rules && Number.isFinite(d.rules.clicksPerSecond) ? d.rules.clicksPerSecond : 0;
@@ -277,6 +279,16 @@
     if (ev === 'resist') { NQ.resist = new Set(Array.isArray(d) ? d : []); return; }
     if (ev === 'votes') { NQ.votes = d || null; return; }
     if (ev === 'season') { NQ.season = d || null; return; }
+    if (ev === 'bounty') {
+      NQ.bounty = d || null;
+      if (NQ.bounty && Number.isInteger(NQ.bounty.i) && NQ.bounty.i >= 0)
+        log('NQ 懸賞 → ' + (NQ.codes ? NQ.codes[NQ.bounty.i] : '#' + NQ.bounty.i) + ' 剩 ' + nqFmtLeft((NQ.bounty.until || 0) - Date.now()));
+      return;
+    }
+    if (ev === 'bountyWon') { NQ.bounty = null; return; }
+    if (ev === 'gift') { NQ.gift = d || null; return; }
+    if (ev === 'giftWon') { NQ.gift = null; return; }
+    if (ev === 'newYear') { NQ.ruler = d || null; return; }
     if (ev === 'me' && d) {
       if (Number.isSafeInteger(d.ack)) { NQ.ack = Math.max(NQ.ack, d.ack); nqSettle(d.ack, d.total); }
       if (Number.isFinite(d.rest)) NQ.restUntil = d.rest > 0 ? Date.now() + d.rest / NQ.timeScale : 0;
@@ -550,6 +562,7 @@
       const own = NQ.owners[id];
       if (own !== id && NQ.resist && NQ.resist.has(own)) score += 250; // 反抗期：打大國征服地 1.5×
       if (m.superIdx >= 0 && own === m.superIdx) score += 200;       // 超級大國：各國可同時打其征服地 +20% 攻力（coalitionBonus）
+      if (NQ.bounty && NQ.bounty.i === id && NQ.bounty.until > Date.now()) score += 600;   // 懸賞目標（拿下有 bonus clicks）
       const restEnd = NQ.rests.get(own) || 0;
       if (restEnd > nqServerTime(now)) score += 200;               // 對方休整中（不能防守）
       pool.push({ id, score });

@@ -284,6 +284,21 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('任務全完成 → warnedMissions', NQ.warnedMissions === true);
   NQ.season = null; mt.me.missions = null;
 
+  // 20) 懸賞（bounty）事件與攻擊加分
+  NQ.owners = [0, 1, 1]; NQ.holds = [1000, 500, 900];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.events = []; NQ.votes = null; NQ.drifts = new Map(); NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  NQ.pending = []; NQ.lastSnap = Date.now(); NQ.resist = new Set(); NQ.bounty = null;
+  mt.clickers = new w.Int16Array([0, 0, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  mt.atkN = null; mt.defN = null; mt.superIdx = -1;
+  ok('無懸賞 → 打控制度較低的 id1', T.nqAttackPick(0, Date.now()) === 1);
+  T.nqOnMessage(null, '42["bounty",' + JSON.stringify({ i: 2, until: Date.now() + 600000 }) + ']');
+  ok('bounty 事件 → NQ.bounty.i=2', !!NQ.bounty && NQ.bounty.i === 2);
+  ok('懸賞目標 id2 加分 → 打 id2', T.nqAttackPick(0, Date.now()) === 2);
+  T.nqOnMessage(null, '42["bountyWon",{"i":2,"n":215,"p":3}]');
+  ok('bountyWon → 清除', NQ.bounty === null);
+  ok('清除後 → 回到 id1', T.nqAttackPick(0, Date.now()) === 1);
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');
