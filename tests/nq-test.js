@@ -436,6 +436,13 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   T.nqOnMessage(null, '42["me",{"ack":1,"total":100,"left":10,"canClick":true}]');
   ok('me.ack + pending 空 → uncertain 清除', NQ.uncertain === false);
 
+  // 33) nqIdOfName：codes 設定後可由中文國名對到 id（AI target 名 → id）
+  NQ.codes = ['TW', 'JP', 'US'];
+  ok('nqIdOfName 台灣 → 0', T.nqIdOfName('台灣') === 0);
+  ok('nqIdOfName 日本 → 1', T.nqIdOfName('日本') === 1);
+  ok('nqIdOfName 不存在 → -1', T.nqIdOfName('不存在國') === -1);
+  NQ.codes = null;
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

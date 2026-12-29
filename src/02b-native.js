@@ -17,7 +17,7 @@
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
     bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0, warnedAlien: false,
-    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(), alienErr: '', warnedAlienOff: false,
+    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(), alienErr: '', warnedAlienOff: false, codesBusy: false,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -119,6 +119,7 @@
         NQ.mod = mod; NQ.mt = g.mt; NQ.V = g.V; NQ.J = g.J; NQ.by = g.by;
         NQ.ready = true; NQ.error = '';
         log('NQ 原生佇列已就緒（' + g.by + ' 辨識）');
+        nqEnsureCodes().catch(() => {});   // 取國碼表（AI 目標名 → id、log 用）
       } catch (err) {
         NQ.ready = false;
         NQ.error = (err && err.message) || '無法檢查佇列';
@@ -748,6 +749,7 @@
     if (!NQ.ready) return;
     const m = NQ.mt;
     nqCheckRules();
+    if (!NQ.codes && !NQ.codesBusy) { NQ.codesBusy = true; nqEnsureCodes().catch(() => {}).finally(() => { NQ.codesBusy = false; }); }
     try {
       const se = NQ.season;
       if (se && Number.isFinite(se.endsAt) && !NQ.warnedSeason) {
@@ -878,5 +880,5 @@
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
       rk: NQ.mt && NQ.mt.me ? NQ.mt.me.rk : null,
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit, nqNoteBundle, nqCheckRules, nqAlienOn };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit, nqNoteBundle, nqCheckRules, nqAlienOn, nqIdOfName };
   } catch (e) {}
