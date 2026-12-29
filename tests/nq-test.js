@@ -173,6 +173,11 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   NQ.sock = { readyState: 1, send: s => sent.push(s) };
   T.S.autoVote = true; NQ.ready = true; NQ.voteAt = 0;
   ok('nqVoteTick 送出 42["vote",1]', T.nqVoteTick() === true && sent[0] === '42["vote",1]');
+  const sent2 = [];
+  NQ.sock = { readyState: 1, send: s => sent2.push(s) };
+  NQ.votes = { on: true, t: 2, need: 3, top: [[2, 3]], go: 0, no: [], my: -1, myNo: -1 };
+  NQ.voteAt = 0;
+  ok('已有目標但票未對齊 → 投給目標 id2', T.nqVoteTick() === true && sent2[0] === '42["vote",2]' && NQ.votes.my === 2);
   NQ.sock = null; NQ.votes = null; T.S.autoVote = false;
 
   // 13) 征服地漂回：控制度 100% 也優先補

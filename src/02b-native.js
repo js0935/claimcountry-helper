@@ -15,7 +15,7 @@
     seq: 0, ack: 0, pending: [], sent: 0, paid: 0,
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
-    sock: null, voteAt: 0,
+    sock: null, voteAt: 0, warnedDrift: new Set(),
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -441,7 +441,21 @@
             const dAt = NQ.drifts.get(i);
             if (dAt && dAt - dNow < 30 * 60000 && !(NQ.fronts.d || []).includes(i)) urgent++;
           }
-          if (urgent > 0) status('NQ 防線已滿 ' + NQ.fronts.d.length + '/' + NQ.fronts.dm + ' · 等待釋放（漂回 ' + urgent + '）');
+          if (urgent > 0) {
+            status('NQ 防線已滿 ' + NQ.fronts.d.length + '/' + NQ.fronts.dm + ' · 等待釋放（漂回 ' + urgent + '）');
+            // 快漂回（<5 分）且被擋 → 記一次 log/通知
+            for (let i = 0; i < NQ.holds.length; i++) {
+              if (NQ.owners[i] !== team || i === team) continue;
+              const dAt = NQ.drifts.get(i);
+              if (!dAt || (NQ.fronts.d || []).includes(i)) continue;
+              const left = dAt - dNow;
+              if (left > 0 && left < 5 * 60000 && !NQ.warnedDrift.has(i)) {
+                NQ.warnedDrift.add(i);
+                log('NQ 征服地 ' + (NQ.codes ? NQ.codes[i] : '#' + i) + ' 快漂回（' + nqFmtLeft(left) + '）但防線已滿');
+                notify('Claim Your Country', '征服地快漂回但防線已滿', 'warn');
+              }
+            }
+          }
         }
       } catch (e) {}
       return false;
@@ -459,6 +473,7 @@
     NQ.pending.push({ id: id, at: now, seq: null });
     NQ.sinceUpdate.set(id, (NQ.sinceUpdate.get(id) || 0) + 1);
     NQ.started.set(id, 1);
+    NQ.warnedDrift.delete(id);
     NQ.sent++;
     S.nativeSent = (S.nativeSent || 0) + 1;
     S.sent++;
@@ -612,12 +627,18 @@
   function nqVoteTick() {
     if (!S.nativeQueue || !NQ.ready) return false;   // 大國沒有投票目標就完全不能 claim → 自動投一票
     const v = NQ.votes;
-    if (!v || !v.on || v.t >= 0) return false;          // 沒開投票或已有目標
+    if (!v || !v.on) return false;                      // 沒開投票
     const now = Date.now();
     if (now - (NQ.voteAt || 0) < 30000) return false;   // 30 秒一次
     const myIdx = nqTeamId();
     if (myIdx < 0) return false;
-    const id = nqVotePick(myIdx, now);
+    let id = -1;
+    if (v.t >= 0) {
+      if (v.my === v.t) return false;                   // 已有目標且票已對齊 → 不用投
+      id = v.t;                                         // 票對齊目前目標（點目標可續期 voteTtlMin 15 分）
+    } else {
+      id = nqVotePick(myIdx, now);                      // 沒目標 → 挑最佳目標發起
+    }
     if (id < 0 || v.my === id) return false;
     NQ.voteAt = now;
     const ok = nqVoteEmit(id);
