@@ -71,6 +71,6 @@
     aiEnabled: store.get('aiEnabled', false), aiKey: store.get('aiKey', ''), aiModel: store.get('aiModel', 'deepseek-v4.1-flash-free'),
     aiInterval: store.get('aiInterval', 60), aiAuto: store.get('aiAuto', false), aiAdvice: store.get('aiAdvice', null), aiAt: 0,
   };
-  const VERSION = '11.40';
+  const VERSION = '11.41';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 

@@ -349,6 +349,21 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   T.nqTickHousekeeping();
   ok('外星人事件結束 → 重置 warnedAlien', NQ.warnedAlien === false);
 
+  // 25) 原生進攻時 emit crew；crew 未滿 → emit help（60 秒一次）
+  NQ.owners = [0, 1, 1]; NQ.holds = [1000, 500, 900];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.events = []; NQ.votes = null; NQ.drifts = new Map(); NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  NQ.pending = []; NQ.lastSnap = Date.now(); NQ.resist = new Set(); NQ.bounty = null;
+  NQ.aiTarget = -1; NQ.aiTargetAt = 0; NQ.crewAt = 0; NQ.crewId = -1; NQ.helpAt = 0;
+  mt.clickers = new w.Int16Array([0, 0, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  mt.atkN = null; mt.defN = null; mt.superIdx = -1;
+  mt.me.crew = [1, 1, 3, 0];
+  const sent3 = [];
+  NQ.sock = { readyState: 1, send: s => sent3.push(s) };
+  ok('nqAttackClick clicked 且 emit crew', T.nqAttackClick() === 'clicked' && sent3.includes('42["crew",1]'));
+  ok('crew 未滿 → emit help', sent3.includes('42["help",1]'));
+  NQ.pending = []; NQ.sock = null; mt.me.crew = null;
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');
