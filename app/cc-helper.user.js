@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.41
+// @version      11.42
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -109,8 +109,9 @@
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
     aiEnabled: store.get('aiEnabled', false), aiKey: store.get('aiKey', ''), aiModel: store.get('aiModel', 'deepseek-v4.1-flash-free'),
     aiInterval: store.get('aiInterval', 60), aiAuto: store.get('aiAuto', false), aiAdvice: store.get('aiAdvice', null), aiAt: 0,
+    aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.41';
+  const VERSION = '11.42';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1249,6 +1250,7 @@
     cb('cc-h-nq', S.nativeQueue) + '原生佇列防守（NQ：不移動地圖，失敗退回 DOM）</label>' +
     cb('cc-h-gap', S.gapAlloc) + '缺口加權分配（NQ 多目標）</label>' +
     cb('cc-h-ai-on', S.aiEnabled) + 'AI 顧問（OpenCode）</label>' +
+    cb('cc-h-ai-manage', S.aiManage) + 'AI 全權管理（自動調設定／開關）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +
@@ -3068,10 +3070,18 @@
 
   function aiSysPrompt() {
     return [
-      '你是 Claim Your Country 的策略顧問。玩家目標：提高勝率、佔領更多國家。',
-      '你會收到 JSON 遊戲狀態（hold=本國控制度0-100, hourly/daily=今日點擊進度, countries=被攻擊清單 name/control/hot）。',
-      '只回傳一行 JSON：{"action":"defend|attack|vote|wait","target":"國家名或null","reason":"40字內","confidence":0~1}',
-      'defend=先守本國(control 低於 100 先守)；attack=打 control 最低的目標；vote=投票；wait=先不動。',
+      '你是 Claim Your Country 的策略顧問，也是這支輔助程式的管理者。玩家目標：提高勝率、佔領更多國家。',
+      '你會收到 JSON 遊戲狀態：hold=本國控制度0-100、hourly/daily=今日點擊進度、countries=被攻擊清單(name/control/hot)、',
+      'nq={votes:{on,t,need,my}, drifts=剩餘, fronts:{a,d,am,dm}=戰線, aliens, cdLeft=可再NQ的ms, restLeft=休息ms, bounty=懸賞id}、settings=目前設定值。',
+      '規則提示：votes.on 且 t>=0 時只能投 t；cdLeft>0 不能 claim；restLeft>0 只能巡邏；aliens=true 只能打外星；',
+      '本國被攻擊(control<100) 要先防守；被攻擊清單裡 control 最低的敵國優先打；war_hour/weekend_war 時段可進取 1.5 倍。',
+      '只回傳一行 JSON：',
+      '{"action":"defend|attack|vote|wait|start|stop","target":"國家名或null","targetId":null,"reason":"40字內","confidence":0~1,',
+      ' "settings":{"cps":1-8,"attackMode":bool,"defendFirst":bool,"smartDefend":bool,"adaptiveDefend":bool,"defendOnly":bool,"autoDefend":bool,',
+      ' "autoVote":bool,"voteSmart":bool,"scoreMode":bool,"rotate":bool,"autoSwitch":bool,"autoNext":bool,"autoJoin":bool,"autoAlly":bool,',
+      ' "allyAssist":bool,"autoChat":bool,"alienMode":bool,"autoBounty":bool,"patrol":bool,"guard":bool,"antiDetect":bool,"humanRest":bool,',
+      ' "keepAwake":bool,"autoCallHelp":bool,"autoRun":bool,"smartSchedule":bool,"nativeQueue":bool,"gapAlloc":bool,"stealth":bool}}',
+      'settings 只填你想改的欄位（可省略）；action=start/stop 可控制程式執行/停止。',
     ].join('\n');
   }
 
@@ -3101,6 +3111,10 @@
           bounty: (NQ.bounty && NQ.bounty.until > Date.now()) ? NQ.bounty.i : null,
         };
       }
+    } catch (e) {}
+    try {
+      out.settings = { cps: S.cps, hourlyCap: S.hourlyCap, dailyCap: S.dailyCap };
+      for (const k of AI_BOOL_KEYS) out.settings[k] = !!S[k];
     } catch (e) {}
     return out;
   }
@@ -3166,18 +3180,55 @@
     } finally { aiBusy = false; }
   }
 
+  const AI_BOOL_KEYS = ['autoJoin','autoSwitch','autoNext','humanRest','autoVote','notify','rotate','attackMode','autoAlly','autoChat','autoAllyApply','allyAssist','alienMode','alienPause','scoreMode','stealth','autoRun','guard','antiDetect','voteSmart','smartDefend','adaptiveDefend','defendOnly','autoDefend','keepAwake','autoCallHelp','autoBounty','defendFirst','patrol','smartSchedule','nativeQueue','gapAlloc'];
+  const AI_NUM_KEYS = { cps: [1, 8], hourlyCap: [10, 2000], dailyCap: [10, 5000] };
+  const AI_UI_ID = { autoJoin:'cc-h-join', autoSwitch:'cc-h-switch', autoNext:'cc-h-next', humanRest:'cc-h-rest', autoVote:'cc-h-vote', notify:'cc-h-notify', rotate:'cc-h-rotate', attackMode:'cc-h-attack', autoAlly:'cc-h-ally', autoChat:'cc-h-chat', autoAllyApply:'cc-h-allyapply', allyAssist:'cc-h-allyassist', alienMode:'cc-h-alien', alienPause:'cc-h-alienpause', scoreMode:'cc-h-score', stealth:'cc-h-stealth', autoRun:'cc-h-autorun', guard:'cc-h-guard', antiDetect:'cc-h-anti', voteSmart:'cc-h-votesmart', smartDefend:'cc-h-smartdef', adaptiveDefend:'cc-h-adaptive', defendOnly:'cc-h-defonly', autoDefend:'cc-h-autodefend', keepAwake:'cc-h-keepawake', autoCallHelp:'cc-h-callhelp', autoBounty:'cc-h-bounty', defendFirst:'cc-h-defendfirst', patrol:'cc-h-patrol', smartSchedule:'cc-h-smartsched', nativeQueue:'cc-h-nq', gapAlloc:'cc-h-gap' };
+
+  function aiApplySettings(st) {
+    if (!st || typeof st !== 'object') return;
+    const changed = [];
+    try {
+      for (const k of AI_BOOL_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(st, k)) {
+          const v = !!st[k];
+          if (S[k] !== v) { S[k] = v; store.set(k, v); changed.push(k + '=' + v); }
+          try { const el = $(AI_UI_ID[k]); if (el && el.type === 'checkbox') el.checked = v; } catch (e) {}
+        }
+      }
+      for (const k in AI_NUM_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(st, k)) {
+          const rng = AI_NUM_KEYS[k];
+          let v = Number(st[k]);
+          if (!Number.isFinite(v)) continue;
+          v = Math.max(rng[0], Math.min(rng[1], Math.round(v)));
+          if (S[k] !== v) { S[k] = v; store.set(k, v); changed.push(k + '=' + v); }
+          if (k === 'cps') { try { const el = $('cc-h-cps'); if (el) el.value = v; const lv = $('cc-h-cpsv'); if (lv) lv.textContent = v; } catch (e) {} }
+        }
+      }
+    } catch (e) {}
+    if (changed.length) {
+      S.aiChanges.push({ t: Date.now(), c: changed });
+      while (S.aiChanges.length > 30) S.aiChanges.shift();
+      store.set('aiChanges', S.aiChanges);
+      log('AI 調整設定：' + changed.join(', '));
+      notify('Claim Your Country', 'AI 已調整 ' + changed.length + ' 項設定');
+    }
+  }
+
   async function aiApply(adv) {
     if (!adv) return;
     try {
-      if (adv.action === 'defend') { S.defendFirst = true; store.set('defendFirst', true); await autoSwitchToAttacked(); }
+      if (adv.settings && S.aiManage !== false) aiApplySettings(adv.settings);
+      if (adv.action === 'start') { try { if (typeof start === 'function') start(); } catch (e) {} }
+      else if (adv.action === 'stop') { try { if (typeof stop === 'function') stop(); } catch (e) {} }
+      else if (adv.action === 'defend') { S.defendFirst = true; store.set('defendFirst', true); await autoSwitchToAttacked(); }
       else if (adv.action === 'attack') { S.attackMode = true; store.set('attackMode', true); await autoSwitchToAttacked(); }
       else if (adv.action === 'vote') { S.autoVote = true; store.set('autoVote', true); autoVoteTick(); }
       else { S.noDefendUntil = Date.now() + 60000; }
-      // AI 建議的目標 → 給 NQ 原生選目標加分（5 分鐘內有效）
-      if (adv.target && NQ.ready) {
+      if (NQ.ready) {
         try {
-          const id = nqIdOfName(adv.target);
-          if (id >= 0) { NQ.aiTarget = id; NQ.aiTargetAt = Date.now(); log('AI 目標 → ' + adv.target + ' (#' + id + ')'); }
+          const id = Number.isInteger(adv.targetId) ? adv.targetId : (adv.target ? nqIdOfName(adv.target) : -1);
+          if (id >= 0) { NQ.aiTarget = id; NQ.aiTargetAt = Date.now(); log('AI 目標 → ' + (adv.target || ('#' + id)) + ' (#' + id + ')'); }
         } catch (e) {}
       }
     } catch (e) {}
@@ -3209,6 +3260,8 @@
     try {
       const on = $('cc-h-ai-on');
       if (on) on.onchange = () => { S.aiEnabled = on.checked; store.set('aiEnabled', S.aiEnabled); };
+      const mg = $('cc-h-ai-manage');
+      if (mg) mg.onchange = () => { S.aiManage = mg.checked; store.set('aiManage', S.aiManage); };
       const btn = $('cc-h-ai');
       if (btn) btn.onclick = aiEdit;
     } catch (e) {}

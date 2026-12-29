@@ -67,6 +67,7 @@
     cb('cc-h-nq', S.nativeQueue) + '原生佇列防守（NQ：不移動地圖，失敗退回 DOM）</label>' +
     cb('cc-h-gap', S.gapAlloc) + '缺口加權分配（NQ 多目標）</label>' +
     cb('cc-h-ai-on', S.aiEnabled) + 'AI 顧問（OpenCode）</label>' +
+    cb('cc-h-ai-manage', S.aiManage) + 'AI 全權管理（自動調設定／開關）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +
