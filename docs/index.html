@@ -22,7 +22,7 @@
 <body>
 <main>
   <h1>claimcountry-helper</h1>
-  <div class="sub">Claim Your Country（<a href="https://claimcountry.world/">claimcountry.world</a>）的自動點擊助手：userscript ＋ Chrome MV3 擴充 ＋ Windows 桌面應用，目前 v11.20。</div>
+  <div class="sub">Claim Your Country（<a href="https://claimcountry.world/">claimcountry.world</a>）的自動點擊助手：userscript ＋ Chrome MV3 擴充 ＋ Windows 桌面應用，目前 v11.58。</div>
 
   <div class="card btns">
     <a href="https://raw.githubusercontent.com/js0935/claimcountry-helper/main/cc-helper.user.js">⬇️ 下載 userscript</a>
@@ -47,7 +47,10 @@
       <li>自動點擊（合成 pointerdown、隨機座標與間隔）、配額／補充倒數顯示</li>
       <li>自動切換目標、優先防守、多目標輪替、進攻模式、權重選國、目標國導向</li>
       <li>人味休息、太快警告自動停、Turnstile 偵測、斷線自動重載、小時 150／每日 500 守衛、封禁偵測</li>
-      <li>外星人入侵模式（P18）：自動開面板、對母艦連點，可勾選事件期間暫停一般點擊</li>
+      <li>外星人入侵模式（P18）：原生佇列直接打母艦（`V(9999)`）或退回 DOM 對母艦連點；事件結束自動停</li>
+      <li><b>原生佇列（NQ）</b>：辨識遊戲 <code>app-*.js</code> 的入列函式直接排隊（不開清單、不移動地圖）；防守（被攻擊領土＋快漂回征服地＋缺口加權）、進攻（鏡射遊戲閘門）、大國投票、懸賞、休整／鎖定／戰線判斷、ack 對帳</li>
+      <li><b>AI 顧問（OpenCode／NVIDIA 等 OpenAI 相容端點）</b>：每隔 N 秒把戰況給 AI，回傳動作／目標／設定建議；<code>aiAuto</code> 自動套用、<code>aiManage</code> 只調設定，改前快照可還原</li>
+      <li>變更偵測：app／main bundle 檔名、關鍵規則、賽季結束、活動預告、外星人事件都會 log／通知</li>
       <li>統計（進度條／每小時歷史圖）、診斷、自測、備份、CSV、自訂快捷鍵、多語系、亮暗主題</li>
       <li>分頁實例鎖、Worker 計時、多分頁同步、配額預測、失敗原因、事件提醒、Webhook 推播、時段排程</li>
     </ul>
@@ -56,12 +59,13 @@
   <div class="card">
     <h2>測試</h2>
     <pre>node tests/static-check.js   # 靜態檢查（CI）
-node tests/dom-test.js       # jsdom 端到端測試（tests/mock.html）</pre>
+node tests/dom-test.js       # jsdom 端到端測試（tests/mock.html）
+node tests/nq-test.js        # NQ 原生佇列邏輯測試（jsdom）</pre>
   </div>
 
   <div class="card">
     <h2>授權</h2>
-    <div>MIT · 只監看 socket 封包、不偽造封包、不做多帳號。</div>
+    <div>MIT · 原生佇列呼叫遊戲自己的入列函式（不自行偽造 <code>c</code> 封包）、不建立新連線、不做多帳號。</div>
   </div>
 </main>
 </body>
