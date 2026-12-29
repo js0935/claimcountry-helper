@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.55**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.58**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -490,6 +490,44 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v11.0 | Z1 自動呼叫支援、Z3 手機文件、Z4 Webhook 事件過濾、Z5 成功率折線、Z6 目標切換紀錄、Z7 mock 頁 JOIN/SHARE、Z8 pageText 降頻、Z9 預設組 5 組、Z10 外星人倒數、Z11 Turnstile 提示、Z12 上限動態分配、Z13 歷史 168 小時、Z14 長按開始＝只守、Z15 popup 更多狀態 |
 | v11.1 | Z2 面板文字多語系（`I18N` 字典 + `localizeUi()`，en 全譯、ja/ko fallback） |
 | v11.2 | Y22 W10 新版提示改用 `GM_xmlhttpRequest`（`@grant`＋`@connect`），修正遊戲頁 CSP 擋 `fetch` 的 console 紅字 |
+| v11.58 | AI 顧問：`aiAuto` 才自動套用動作；只開 `aiManage` 時只調設定（不動動作） |
+| v11.57 | NQ：國碼表抓取退避（5 秒一次、最多 20 次、hello 重置） |
+| v11.56 | 修：`nqEnsureCodes` 從未呼叫 → `NQ.codes` 永遠 null（AI target 名對不到 id、log 只有 `#id`） |
+| v11.55 | NQ：`uncertain`（序號不同步）在 `me.ack` 到且 pending 空時自動重新同步 |
+| v11.54 | 外星人：`alienMode` 關閉但事件進行中 → 暫停一般點擊（不白點被擋的 claim） |
+| v11.53 | 外星人：`nqAlienTap` 不再被 pending 擋、失敗 log 原因、alienMode 關閉提示 |
+| v11.52 | AI 顧問：模型名正規化（`GLM-5.3-Flash` → `z-ai/glm-5.3-flash`） |
+| v11.51 | 修：外星人事件結束後卡在事件中（處理 `alienEnd` ＋ `nqAlienOn()` 以 `end` 過期判定） |
+| v11.50 | NQ：懸賞目標在投票時也加分（votes.on 時要靠投票鎖定懸賞國） |
+| v11.49 | NQ：活動預告（`war_hour` 15 分前、`aliens` 5 分前通知） |
+| v11.48 | AI 顧問：自訂 API Base（NVIDIA 可用）、`max_tokens` 1200、支援 `reasoning_content` |
+| v11.47 | NQ：規則變更偵測（`nqRules` 存 29 個關鍵規則，變了 log＋通知） |
+| v11.46 | U12：main bundle 變更偵測改存 `mainBundle`（不硬編碼檔名） |
+| v11.45 | NQ：app bundle 變更偵測（`nqAppBundle`）、辨識失敗也通知 |
+| v11.44 | AI 設定保護：`aiApplySettings` 5 分鐘節流＋改前快照 `S.aiPrev`（按 AI 鈕可還原） |
+| v11.43 | NQ：投票目標被鎖定 → 改投替代目標（推動換目標） |
+| v11.42 | AI 顧問 prompt 調校（NQ 狀態欄位＋規則重點）、支援 `targetId` |
+| v11.41 | NQ：原生進攻時 emit `crew`；`me.crew` 未滿 → 60 秒一次 emit `help`（CALL FOR HELP） |
+| v11.40 | NQ：外星人事件人類落後（`aliens.hp > human`）提醒一次 |
+| v11.39 | NQ：AI 顧問目標 → 原生選目標加分；P14 診斷輸出加 NQ 狀態 |
+| v11.38 | AI 顧問修正：改用 `GM_xmlhttpRequest`（頁面 CSP 會擋 fetch）＋ `@connect opencode.ai` |
+| v11.37 | NQ：`me.rk`（帝國休息倒數）→ `rk[0]=1` 先守；`votes.top` 差 1 票優先補票 |
+| v11.36 | NQ：懸賞狀態追蹤＋懸賞目標攻擊加分 +600 |
+| v11.35 | NQ：賽季結束 <1h 提醒、任務全完成提醒、O15 任務進度改讀 `state.me.missions` |
+| v11.34 | NQ：票對齊目前目標（續期 15 分）、漂回被防線擋住 <5 分時通知一次 |
+| v11.33 | NQ `nqStep`：帝國懲罰（`empireStep`）→ 小國先攻、大國先守 |
+| v11.32 | NQ：超級大國征服地 +20% 攻力加分、我方反抗期守征服地加權 |
+| v11.31 | NQ：外星人入侵時原生打母艦（`V(9999)`）；`alienActive()` 也看 `state.aliens.on` |
+| v11.30 | NQ：攻方上限（`atkCapBase`／`atkCapRatio`）— 攻方飽和轉目標、守方被壓加權 |
+| v11.29 | NQ：`nqStep` 統一調度（一般先守；`war_hour`／`weekend_war` 先攻；`defendOnly` 只守） |
+| v11.28 | NQ：大國無目標自動投票、`votes.no` 以國家計、家園優勢加權、Frenzy cps+2 |
+| v11.27 | NQ：大國投票閘門（`votes.on` 只打投票目標）、原生 vote 發送、`drifts` 漂回維護 |
+| v11.26 | NQ：讀狀態 `cdUntil`、`double_defense` 本土加權、Frenzy 以 `events(war_hour)` 判斷 |
+| v11.25 | NQ：原生進攻（claim）鏡射遊戲 `Qc()` 閘門；投票目標／低控制度優先；`drifts` 快漂回優先防守 |
+| v11.24 | NQ：防守主路徑（不開被攻擊清單、不移動地圖）、人味休息套用 |
+| v11.23 | NQ：只守被攻擊領土（`clickers>0`／`hold<30%`／`atk>=0`／本土） |
+| v11.22 | NQ：hello 缺欄位時由狀態補齊（`timeScale`／`clockOffset`／`paused`／`me.nation`）、`paused` 暫停防守 |
+| v11.21 | **NQ 原生佇列整合**：app 模組指紋辨識（`V`／`J`）、ack 對帳、休整／鎖定、`myfr` 戰線、缺口加權配額、`navigator.locks` 多分頁互斥 |
 | v11.20 | AM1 記憶體監控（每 2 分鐘 `app.getAppMetrics()`，>1400MB 自動重載）、AM2 每 30 分鐘清快取、AM3 選單「記憶體資訊／重新載入頁面」、AM4 助手降頻（pageText 3 秒、DOM 觸發 800ms） |
 | v11.19 | AF12 巡邏改等清單出現（最多 3 秒）＋巡邏期間主迴圈讓開、AF13 巡邏改「分批打開、游標輪流」（因為搜尋清單的「被佔領」列只有國旗沒有國名文字） |
 | v11.18 | AF11 巡邏防守：用遊戲「搜尋」清單列出己方佔領國，控制度 < 100% 就切過去守（30 秒內門檻固定 100%，不受自適應 Y6 影響）；AG6 打包前清掉 dist-app 舊版與中間檔 |
