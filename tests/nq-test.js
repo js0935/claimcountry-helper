@@ -378,6 +378,14 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('目標 #2 被鎖定 → 改投替代 id1', T.nqVoteTick() === true && sent4[0] === '42["vote",1]' && NQ.votes.my === 1);
   NQ.votes = null; NQ.sock = null; NQ.locks = [0, 0, 0];
 
+  // 27) app bundle 變更偵測（存 nqAppBundle；變了 → log）
+  w.localStorage.setItem('c c h:nqAppBundle', JSON.stringify('app-OLD.js'));
+  T.nqNoteBundle('app-NEW.js');
+  ok('app bundle 變更 → nqAppBundle 更新', JSON.parse(w.localStorage.getItem('c c h:nqAppBundle')) === 'app-NEW.js');
+  ok('app bundle 變更 → log 有「已變更」', (T.S.log || []).some(x => /app bundle 已變更/.test(x)));
+  T.nqNoteBundle('app-NEW.js');
+  ok('同名不重複 log', (T.S.log || []).filter(x => /app bundle 已變更/.test(x)).length === 1);
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

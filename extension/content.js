@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.44
+// @version      11.45
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -112,7 +112,7 @@
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.44';
+  const VERSION = '11.45';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -483,10 +483,23 @@
     try { performance.getEntriesByType('resource').forEach(nqCheckResource); } catch (e) {}
   })();
 
+  // 記住 app bundle 名稱；改版時 log + 通知一次（NQ 指紋可能要更新）
+  function nqNoteBundle(name) {
+    try {
+      const prev = store.get('nqAppBundle', '');
+      if (prev && prev !== name) {
+        log('NQ app bundle 已變更: ' + prev + ' → ' + name);
+        notify('Claim Your Country', '遊戲 app bundle 已變更：' + name, 'warn');
+      }
+      store.set('nqAppBundle', name);
+    } catch (e) {}
+  }
+
   function nqTryLoad() {
     if (NQ.ready || NQ.loading) return;
     if (NQ.urls.size !== 1) return;
     const [url] = NQ.urls;
+    nqNoteBundle(url.split('/').pop());
     NQ.loading = true;
     let p;
     try { p = import(url); } catch (e) { NQ.loading = false; NQ.error = '模組載入失敗'; return; }
@@ -500,6 +513,7 @@
         NQ.ready = false;
         NQ.error = (err && err.message) || '無法檢查佇列';
         log('NQ ' + NQ.error + ' → 沿用 DOM 點擊');
+        notify('Claim Your Country', 'NQ 辨識失敗（' + NQ.error + '）→ 沿用 DOM 點擊', 'warn');
       }
     }, () => { NQ.error = '模組載入失敗'; log('NQ 模組載入失敗 → 沿用 DOM 點擊'); })
       .finally(() => { NQ.loading = false; });
@@ -1188,7 +1202,7 @@
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
       rk: NQ.mt && NQ.mt.me ? NQ.mt.me.rk : null,
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit, nqNoteBundle };
   } catch (e) {}
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');

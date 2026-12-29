@@ -93,10 +93,23 @@
     try { performance.getEntriesByType('resource').forEach(nqCheckResource); } catch (e) {}
   })();
 
+  // 記住 app bundle 名稱；改版時 log + 通知一次（NQ 指紋可能要更新）
+  function nqNoteBundle(name) {
+    try {
+      const prev = store.get('nqAppBundle', '');
+      if (prev && prev !== name) {
+        log('NQ app bundle 已變更: ' + prev + ' → ' + name);
+        notify('Claim Your Country', '遊戲 app bundle 已變更：' + name, 'warn');
+      }
+      store.set('nqAppBundle', name);
+    } catch (e) {}
+  }
+
   function nqTryLoad() {
     if (NQ.ready || NQ.loading) return;
     if (NQ.urls.size !== 1) return;
     const [url] = NQ.urls;
+    nqNoteBundle(url.split('/').pop());
     NQ.loading = true;
     let p;
     try { p = import(url); } catch (e) { NQ.loading = false; NQ.error = '模組載入失敗'; return; }
@@ -110,6 +123,7 @@
         NQ.ready = false;
         NQ.error = (err && err.message) || '無法檢查佇列';
         log('NQ ' + NQ.error + ' → 沿用 DOM 點擊');
+        notify('Claim Your Country', 'NQ 辨識失敗（' + NQ.error + '）→ 沿用 DOM 點擊', 'warn');
       }
     }, () => { NQ.error = '模組載入失敗'; log('NQ 模組載入失敗 → 沿用 DOM 點擊'); })
       .finally(() => { NQ.loading = false; });
@@ -798,5 +812,5 @@
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
       rk: NQ.mt && NQ.mt.me ? NQ.mt.me.rk : null,
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit, nqNoteBundle };
   } catch (e) {}
