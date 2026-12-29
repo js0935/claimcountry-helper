@@ -217,7 +217,43 @@
       const rows = [...document.querySelectorAll('div.lrow')];
       out.countries = rows.slice(0, 12).map(r => ({ name: nmOf(r), control: ctrlOf(r), hot: hotOf(r) }));
     } catch (e) {}
+    try {
+      if (NQ.ready) {
+        out.nq = {
+          votes: NQ.votes ? { on: NQ.votes.on, t: NQ.votes.t, need: NQ.votes.need, my: NQ.votes.my } : null,
+          drifts: NQ.drifts ? NQ.drifts.size : 0,
+          fronts: NQ.fronts ? { a: (NQ.fronts.a || []).length, d: (NQ.fronts.d || []).length, am: NQ.fronts.am, dm: NQ.fronts.dm } : null,
+          aliens: !!(NQ.aliens && NQ.aliens.on),
+          cdLeft: Math.max(0, Math.round((NQ.mt && Number.isFinite(NQ.mt.cdUntil) ? NQ.mt.cdUntil : NQ.cdUntil) - Date.now())),
+          restLeft: Math.max(0, Math.round((NQ.restUntil || 0) - Date.now())),
+          bounty: (NQ.bounty && NQ.bounty.until > Date.now()) ? NQ.bounty.i : null,
+        };
+      }
+    } catch (e) {}
     return out;
+  }
+
+  // 頁面 CSP connect-src 'self' wss: ws: 會擋 fetch 到 opencode.ai → 有 GM_xmlhttpRequest 就用它
+  function aiPost(payload) {
+    return new Promise((resolve, reject) => {
+      const url = AI_BASE + '/chat/completions';
+      const body = JSON.stringify(payload);
+      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.aiKey };
+      if (typeof GM_xmlhttpRequest === 'function') {
+        try {
+          GM_xmlhttpRequest({
+            method: 'POST', url, headers, data: body, timeout: 30000,
+            onload: r => resolve({ status: r.status, text: r.responseText || '', retryAfter: (/retry-after:\s*(\d+)/i.exec(r.responseHeaders || '') || [])[1] }),
+            onerror: () => reject(new Error('GM_xmlhttpRequest error')),
+            ontimeout: () => reject(new Error('timeout')),
+          });
+          return;
+        } catch (e) {}
+      }
+      fetch(url, { method: 'POST', headers, body }).then(async res => {
+        resolve({ status: res.status, text: await res.text(), retryAfter: res.headers.get('retry-after') });
+      }, reject);
+    });
   }
 
   async function aiAsk() {
@@ -226,25 +262,22 @@
     if (Date.now() < aiFailAt) return null;
     aiBusy = true; S.aiAt = Date.now();
     try {
-      const res = await fetch(AI_BASE + '/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.aiKey },
-        body: JSON.stringify({
-          model: S.aiModel || 'deepseek-v4.1-flash-free',
-          max_tokens: 200, temperature: 0.3,
-          messages: [
-            { role: 'system', content: aiSysPrompt() },
-            { role: 'user', content: JSON.stringify(aiState()) },
-          ],
-        }),
+      const r = await aiPost({
+        model: S.aiModel || 'deepseek-v4.1-flash-free',
+        max_tokens: 200, temperature: 0.3,
+        messages: [
+          { role: 'system', content: aiSysPrompt() },
+          { role: 'user', content: JSON.stringify(aiState()) },
+        ],
       });
-      if (!res.ok) {
-        const ra = res.headers.get('retry-after');
+      if (!(r.status >= 200 && r.status < 300)) {
+        const ra = r.retryAfter;
         aiFailAt = Date.now() + (ra ? Math.min(+ra || 600, 3600) * 1000 : 60000);
-        log('AI 失敗 HTTP ' + res.status + (ra ? '（Retry-After ' + ra + 's）' : ''));
+        log('AI 失敗 HTTP ' + r.status + (ra ? '（Retry-After ' + ra + 's）' : ''));
         return null;
       }
-      const j = await res.json();
+      let j = null;
+      try { j = JSON.parse(r.text); } catch (e) { log('AI 回覆非 JSON：' + String(r.text || '').slice(0, 80)); return null; }
       const text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
       const m = text.match(/\{[\s\S]*\}/);
       const adv = m ? JSON.parse(m[0]) : null;
