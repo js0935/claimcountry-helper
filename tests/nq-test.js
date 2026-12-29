@@ -386,6 +386,13 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   T.nqNoteBundle('app-NEW.js');
   ok('同名不重複 log', (T.S.log || []).filter(x => /app bundle 已變更/.test(x)).length === 1);
 
+  // 28) 規則變更偵測（nqRules 存關鍵 rules；變了 log）
+  mt.rules = { clicksPerSecond: 8, hourlyClicks: 150, dailyClicks: 500, lockMin: 15, restDefendMin: 15, voteFrom: 10, voteMin: 3, takerFloor: 0.05, minTakers: 2, takerClicks: 10, atkCapBase: 30, atkCapRatio: 2, coalitionBonus: 1.2, resistAtk: 1.5, resistFrom: 60, homeBoostMax: 2, homeLockMin: 30, empireStep: 0.15, claimCooldownMin: 5, claimCooldownPer100: 5, claimCooldownMax: 15, returnIdleMin: 60, returnMin: 20, weekendWarAttack: 1.5, doubleDefense: 2, rallySec: 60, atkTurnSec: 60, superRatio: 3, superMin: 50 };
+  w.localStorage.setItem('c c h:nqRules', JSON.stringify({ clicksPerSecond: 6 }));
+  T.nqCheckRules();
+  ok('規則變更 → log「規則已變更」', (T.S.log || []).some(x => /規則已變更/.test(x)));
+  ok('規則已寫入 nqRules', JSON.parse(w.localStorage.getItem('c c h:nqRules')).clicksPerSecond === 8);
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

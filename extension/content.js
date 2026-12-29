@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.46
+// @version      11.47
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -112,7 +112,7 @@
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.46';
+  const VERSION = '11.47';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1095,10 +1095,32 @@
     return ok;
   }
 
+  // 規則變更偵測：存一份關鍵 rules，變了 log + 通知（季更/活動調整會改規則）
+  const NQ_RULE_KEYS = ['clicksPerSecond', 'hourlyClicks', 'dailyClicks', 'lockMin', 'restDefendMin', 'voteFrom', 'voteMin', 'takerFloor', 'minTakers', 'takerClicks', 'atkCapBase', 'atkCapRatio', 'coalitionBonus', 'resistAtk', 'resistFrom', 'homeBoostMax', 'homeLockMin', 'empireStep', 'claimCooldownMin', 'claimCooldownPer100', 'claimCooldownMax', 'returnIdleMin', 'returnMin', 'weekendWarAttack', 'doubleDefense', 'rallySec', 'atkTurnSec', 'superRatio', 'superMin'];
+  function nqCheckRules() {
+    const m = NQ.mt;
+    if (!m || !m.rules) return;
+    try {
+      const R = m.rules, cur = {};
+      for (const k of NQ_RULE_KEYS) cur[k] = R[k];
+      const prev = store.get('nqRules', null);
+      if (prev && typeof prev === 'object') {
+        const diff = [];
+        for (const k of NQ_RULE_KEYS) if (JSON.stringify(prev[k]) !== JSON.stringify(cur[k])) diff.push(k + ': ' + JSON.stringify(prev[k]) + ' → ' + JSON.stringify(cur[k]));
+        if (diff.length) {
+          log('NQ 規則已變更（' + diff.length + ' 項）: ' + diff.slice(0, 6).join('; '));
+          notify('Claim Your Country', '遊戲規則已變更 ' + diff.length + ' 項', 'warn');
+        }
+      }
+      if (!prev || JSON.stringify(prev) !== JSON.stringify(cur)) store.set('nqRules', cur);
+    } catch (e) {}
+  }
+
   // 賽季結束提醒（<1 小時）與今日任務全完成提醒（每連線一次）
   function nqTickHousekeeping() {
     if (!NQ.ready) return;
     const m = NQ.mt;
+    nqCheckRules();
     try {
       const se = NQ.season;
       if (se && Number.isFinite(se.endsAt) && !NQ.warnedSeason) {
@@ -1202,7 +1224,7 @@
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
       rk: NQ.mt && NQ.mt.me ? NQ.mt.me.rk : null,
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit, nqNoteBundle };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit, nqNoteBundle, nqCheckRules };
   } catch (e) {}
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
