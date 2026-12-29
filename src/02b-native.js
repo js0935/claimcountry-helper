@@ -657,6 +657,7 @@
       if (noMap.get(owner)) score -= 400;                // 有人投反對票（votes.no 以國家為單位）
       if (owner !== id && NQ.resist && NQ.resist.has(owner)) score += 150;  // 反抗期打大國征服地 1.5×
       if (NQ.aiTarget === id && Date.now() - (NQ.aiTargetAt || 0) < 300000) score += 600;  // AI 顧問建議的目標
+      if (NQ.bounty && NQ.bounty.i === id && NQ.bounty.until > Date.now()) score += 600;   // 懸賞目標（投票鎖定它才 claim 得了）
       if (score > bestScore) { bestScore = score; best = id; }
     }
     return best;

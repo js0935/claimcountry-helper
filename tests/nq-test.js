@@ -321,6 +321,10 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   NQ.votes = { on: true, t: -1, need: 3, top: [[2, 2]], go: 0, no: [], my: -1, myNo: -1 };
   ok('top 差 1 票 → 補給領先者 id2', T.nqVotePick(0, Date.now()) === 2);
   NQ.votes = null;
+  NQ.bounty = { i: 2, until: Date.now() + 600000, min: 2000, max: 3000 };
+  NQ.votes = { on: true, t: -1, need: 3, top: [], go: 0, no: [], my: -1, myNo: -1 };
+  ok('懸賞目標 id2 → 投票加分選 id2', T.nqVotePick(0, Date.now()) === 2);
+  NQ.bounty = null; NQ.votes = null;
 
   // 23) AI 顧問目標 → nqAttackPick 加分（5 分鐘內有效）
   NQ.owners = [0, 1, 1]; NQ.holds = [1000, 500, 900];
