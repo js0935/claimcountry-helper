@@ -237,6 +237,12 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('攻方未達上限 → 守缺口較大的本土 id0', T.nqPick(0, 100) === 0);
   mt.atkN = null; mt.defN = null; NQ.shares = new Map();
 
+  // 17) 原生外星人：aliens.on → V(9999)
+  NQ.aliens = { on: true, inv: [] }; NQ.pending = [];
+  ok('aliens.on → nqAlienTap 送出 id 9999', T.nqAlienTap() === true && NQ.pending.length === 1 && NQ.pending[0].id === 9999);
+  NQ.pending = []; NQ.aliens = { on: false, inv: [] };
+  ok('aliens.on=false → 不送', T.nqAlienTap() === false);
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

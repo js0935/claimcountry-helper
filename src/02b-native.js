@@ -625,6 +625,26 @@
     return ok;
   }
 
+  // ── NQ 原生外星人：打母艦＝遊戲 la() → jr(9999)（aliens.on 期間只有母艦可打）──────────
+  function nqAlienTap() {
+    const m = NQ.mt;
+    if (!m || !m.connected) return false;
+    if (!NQ.aliens || !NQ.aliens.on) return false;
+    if (!m.me || m.me.canClick === false) return false;
+    const now = Date.now();
+    if (NQ.pending.length >= 8) return false;
+    if (NQ.pending.length && now - NQ.pending[0].at > 6000) return false;
+    let ok = false;
+    try { ok = NQ.V(9999) === true; } catch (e) { ok = false; }
+    if (!ok) return false;
+    NQ.pending.push({ id: 9999, at: now, seq: null, kind: 'alien' });
+    NQ.sent++;
+    S.nativeSent = (S.nativeSent || 0) + 1;
+    S.sent++;
+    if (S.sent % 10 === 0) saveStats();
+    return true;
+  }
+
   // 一次 NQ 動作：防守優先；war_hour／weekend_war（進攻 1.5×）→ 先攻再守
   // 回傳 { what: 'defend'|'attack', state: 'clicked'|'wait' } 或 null
   function nqStep() {
@@ -660,5 +680,5 @@
       rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap };
   } catch (e) {}

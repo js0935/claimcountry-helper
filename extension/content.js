@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.30
+// @version      11.31
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.30';
+  const VERSION = '11.31';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1010,6 +1010,26 @@
     return ok;
   }
 
+  // ── NQ 原生外星人：打母艦＝遊戲 la() → jr(9999)（aliens.on 期間只有母艦可打）──────────
+  function nqAlienTap() {
+    const m = NQ.mt;
+    if (!m || !m.connected) return false;
+    if (!NQ.aliens || !NQ.aliens.on) return false;
+    if (!m.me || m.me.canClick === false) return false;
+    const now = Date.now();
+    if (NQ.pending.length >= 8) return false;
+    if (NQ.pending.length && now - NQ.pending[0].at > 6000) return false;
+    let ok = false;
+    try { ok = NQ.V(9999) === true; } catch (e) { ok = false; }
+    if (!ok) return false;
+    NQ.pending.push({ id: 9999, at: now, seq: null, kind: 'alien' });
+    NQ.sent++;
+    S.nativeSent = (S.nativeSent || 0) + 1;
+    S.sent++;
+    if (S.sent % 10 === 0) saveStats();
+    return true;
+  }
+
   // 一次 NQ 動作：防守優先；war_hour／weekend_war（進攻 1.5×）→ 先攻再守
   // 回傳 { what: 'defend'|'attack', state: 'clicked'|'wait' } 或 null
   function nqStep() {
@@ -1045,7 +1065,7 @@
       rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap };
   } catch (e) {}
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
@@ -2416,7 +2436,7 @@
 
   // ── P18 外星人入侵模式 ─────────────────────────────
   function alienActive() {
-    return !!document.querySelector('.alien-ov.show') || !!document.querySelector('button.chip.event.aliens') || (document.body && document.body.classList.contains('invading'));
+    return !!document.querySelector('.alien-ov.show') || !!document.querySelector('button.chip.event.aliens') || (document.body && document.body.classList.contains('invading')) || !!(NQ.ready && NQ.aliens && NQ.aliens.on);
   }
   function alienClicksLeft() {
     const m = document.querySelector('.ab-mine');
@@ -2434,6 +2454,8 @@
     return true;
   }
   function alienStep() {
+    // NQ：外星人入侵中 → 原生佇列直接打母艦（jr(9999)），不用開 overlay、不用點 DOM ship
+    if (S.nativeQueue && NQ.ready && NQ.aliens && NQ.aliens.on && nqAlienTap()) { S.alienSent++; return 'clicked'; }
     const ov = document.querySelector('.alien-ov');
     if (!ov || !ov.classList.contains('show')) {
       const pill = document.querySelector('button.alien-pill');
