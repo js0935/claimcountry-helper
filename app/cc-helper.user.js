@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.23
+// @version      11.24
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.23';
+  const VERSION = '11.24';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -2271,7 +2271,24 @@
     if (/正在進攻|停手5秒|is attacking|stop for 5 s/.test(txt)) { status('X1 對方正在進攻，等停手 5 秒…'); stat(); S.timer = WT.later(loop, 1500); return; }
     if (/點擊用完了|Out of clicks/.test(txt)) { stop(); status(T.quotaOut, true); notify('Claim Your Country', T.quotaOut, 'warn'); log('點擊用完'); return; }
     if (/Too fast for a human/.test(txt)) { S.tooFastUntil = Date.now() + 10500; log('U3 太快警告 → 等 10 秒'); notify('Claim Your Country', T.tooFast); S.timer = WT.later(loop, 1000); return; }
-    if (S.autoSwitch && !switching && Date.now() - S.switchAt > 20000 && Date.now() > (S.noDefendUntil || 0)) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
+    // NQ：原生佇列防守（不需 DOM 選取、不開被攻擊清單；只守被攻擊的己方領土）
+    //     可用時取代自動切換（開清單/移動地圖），失敗才落到下面的 DOM 流程
+    if (S.nativeQueue && NQ.ready && !S.attackMode) {
+      const nqCut = (Date.now() < (S.patrolHold || 0)) ? 100 : (S.adaptiveDefend ? 60 : 100);
+      let nqr = false;
+      try { nqr = nqDefendClick(nqCut); } catch (e) { nqr = false; }
+      if (nqr === 'clicked') {
+        if (S.humanRest) {
+          S.restCount++;
+          if (S.restCount >= 25 + Math.floor(Math.random() * 20)) { S.restCount = 0; S.restUntil = Date.now() + 4000 + Math.random() * 8000; log('U13 人味休息 ' + Math.round((S.restUntil - Date.now()) / 1000) + 's'); }
+        }
+        status('NQ 原生佇列防守（F4 停止）'); stat();
+        S.timer = WT.later(loop, nqNextWait());
+        return;
+      }
+      if (nqr === 'wait') { stat(); S.timer = WT.later(loop, 700); return; }
+    }
+    if (S.autoSwitch && !(S.nativeQueue && NQ.ready && !S.attackMode) && !switching && Date.now() - S.switchAt > 20000 && Date.now() > (S.noDefendUntil || 0)) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
     const stt = claimState();
     if (!stt.exists) {
       if (!S.noBtnSince) S.noBtnSince = Date.now();
