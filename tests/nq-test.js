@@ -322,6 +322,21 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('top 差 1 票 → 補給領先者 id2', T.nqVotePick(0, Date.now()) === 2);
   NQ.votes = null;
 
+  // 23) AI 顧問目標 → nqAttackPick 加分（5 分鐘內有效）
+  NQ.owners = [0, 1, 1]; NQ.holds = [1000, 500, 900];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.events = []; NQ.drifts = new Map(); NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  NQ.pending = []; NQ.lastSnap = Date.now(); NQ.resist = new Set(); NQ.bounty = null;
+  mt.clickers = new w.Int16Array([0, 0, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  mt.atkN = null; mt.defN = null; mt.superIdx = -1;
+  NQ.aiTarget = -1; NQ.aiTargetAt = 0;
+  ok('無 AI 目標 → 打 id1', T.nqAttackPick(0, Date.now()) === 1);
+  NQ.aiTarget = 2; NQ.aiTargetAt = Date.now();
+  ok('AI 目標 id2 → 加分改打 id2', T.nqAttackPick(0, Date.now()) === 2);
+  NQ.aiTargetAt = Date.now() - 10 * 60000;
+  ok('AI 目標過期（>5 分）→ 回 id1', T.nqAttackPick(0, Date.now()) === 1);
+  NQ.aiTarget = -1; NQ.aiTargetAt = 0;
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

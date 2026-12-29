@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.38
+// @version      11.39
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -110,7 +110,7 @@
     aiEnabled: store.get('aiEnabled', false), aiKey: store.get('aiKey', ''), aiModel: store.get('aiModel', 'deepseek-v4.1-flash-free'),
     aiInterval: store.get('aiInterval', 60), aiAuto: store.get('aiAuto', false), aiAdvice: store.get('aiAdvice', null), aiAt: 0,
   };
-  const VERSION = '11.38';
+  const VERSION = '11.39';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -404,7 +404,7 @@
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
-    bounty: null, gift: null, ruler: null,
+    bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -951,6 +951,7 @@
       if (own !== id && NQ.resist && NQ.resist.has(own)) score += 250; // 反抗期：打大國征服地 1.5×
       if (m.superIdx >= 0 && own === m.superIdx) score += 200;       // 超級大國：各國可同時打其征服地 +20% 攻力（coalitionBonus）
       if (NQ.bounty && NQ.bounty.i === id && NQ.bounty.until > Date.now()) score += 600;   // 懸賞目標（拿下有 bonus clicks）
+      if (NQ.aiTarget === id && Date.now() - (NQ.aiTargetAt || 0) < 300000) score += 1000; // AI 顧問建議的目標（5 分鐘內有效）
       const restEnd = NQ.rests.get(own) || 0;
       if (restEnd > nqServerTime(now)) score += 200;               // 對方休整中（不能防守）
       pool.push({ id, score });
@@ -1019,6 +1020,7 @@
       if (id === top) score += 300 + (nearTop ? 500 : 0);   // 收斂到目前領先者（差 1 票就達標 → 更優先）
       if (noMap.get(owner)) score -= 400;                // 有人投反對票（votes.no 以國家為單位）
       if (owner !== id && NQ.resist && NQ.resist.has(owner)) score += 150;  // 反抗期打大國征服地 1.5×
+      if (NQ.aiTarget === id && Date.now() - (NQ.aiTargetAt || 0) < 300000) score += 600;  // AI 顧問建議的目標
       if (score > bestScore) { bestScore = score; best = id; }
     }
     return best;
@@ -1595,7 +1597,7 @@
 
   // ── P14 診斷模式 ───────────────────────────────────
   function diag() {
-    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, myName: S.myName, hold: S.hold, holdSrc: S.holdSrc, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent, mode: S.alienMode, pause: S.alienPause }, env: envLine(), profiles: Object.keys(S.profiles || {}), preset: S.preset, events: (S.events || []).length, log: S.log.slice(-10) };
+    const d = { version: VERSION, url: location.href, running: S.running, paused: S.paused, pauseReason: S.pauseReason, sent: S.sent, accepted: S.accepted, hourly: S.hourly, daily: S.daily, me: S.me, myName: S.myName, hold: S.hold, holdSrc: S.holdSrc, alien: { active: alienActive(), left: alienClicksLeft(), sent: S.alienSent, mode: S.alienMode, pause: S.alienPause }, env: envLine(), profiles: Object.keys(S.profiles || {}), preset: S.preset, events: (S.events || []).length, nq: (NQ.ready ? { by: NQ.by, nation: NQ.nation, team: nqTeamId(), sent: NQ.sent, paid: NQ.paid, pending: NQ.pending.length, seq: NQ.seq, ack: NQ.ack, uncertain: NQ.uncertain, rk: NQ.mt && NQ.mt.me ? NQ.mt.me.rk : null, rank: NQ.mt && NQ.mt.me ? NQ.mt.me.rank : null, stats: NQ.mt && NQ.mt.me ? NQ.mt.me.stats : null, votes: NQ.votes ? { on: NQ.votes.on, t: NQ.votes.t, need: NQ.votes.need, my: NQ.votes.my } : null, drifts: NQ.drifts ? NQ.drifts.size : 0, fronts: NQ.fronts ? { a: (NQ.fronts.a || []).length, d: (NQ.fronts.d || []).length, am: NQ.fronts.am, dm: NQ.fronts.dm } : null, bounty: NQ.bounty ? NQ.bounty.i : null, season: NQ.season ? { n: NQ.season.n, endsAt: NQ.season.endsAt } : null } : null), log: S.log.slice(-10) };
     const s = JSON.stringify(d, null, 1);
     try { navigator.clipboard.writeText(s); } catch (e) {}
     try { prompt('診斷資訊（已複製）', s); } catch (e) {}
@@ -3146,6 +3148,13 @@
       else if (adv.action === 'attack') { S.attackMode = true; store.set('attackMode', true); await autoSwitchToAttacked(); }
       else if (adv.action === 'vote') { S.autoVote = true; store.set('autoVote', true); autoVoteTick(); }
       else { S.noDefendUntil = Date.now() + 60000; }
+      // AI 建議的目標 → 給 NQ 原生選目標加分（5 分鐘內有效）
+      if (adv.target && NQ.ready) {
+        try {
+          const id = nqIdOfName(adv.target);
+          if (id >= 0) { NQ.aiTarget = id; NQ.aiTargetAt = Date.now(); log('AI 目標 → ' + adv.target + ' (#' + id + ')'); }
+        } catch (e) {}
+      }
     } catch (e) {}
   }
 

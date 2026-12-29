@@ -301,6 +301,13 @@
       else if (adv.action === 'attack') { S.attackMode = true; store.set('attackMode', true); await autoSwitchToAttacked(); }
       else if (adv.action === 'vote') { S.autoVote = true; store.set('autoVote', true); autoVoteTick(); }
       else { S.noDefendUntil = Date.now() + 60000; }
+      // AI 建議的目標 → 給 NQ 原生選目標加分（5 分鐘內有效）
+      if (adv.target && NQ.ready) {
+        try {
+          const id = nqIdOfName(adv.target);
+          if (id >= 0) { NQ.aiTarget = id; NQ.aiTargetAt = Date.now(); log('AI 目標 → ' + adv.target + ' (#' + id + ')'); }
+        } catch (e) {}
+      }
     } catch (e) {}
   }
 

@@ -16,7 +16,7 @@
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
-    bounty: null, gift: null, ruler: null,
+    bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -563,6 +563,7 @@
       if (own !== id && NQ.resist && NQ.resist.has(own)) score += 250; // 反抗期：打大國征服地 1.5×
       if (m.superIdx >= 0 && own === m.superIdx) score += 200;       // 超級大國：各國可同時打其征服地 +20% 攻力（coalitionBonus）
       if (NQ.bounty && NQ.bounty.i === id && NQ.bounty.until > Date.now()) score += 600;   // 懸賞目標（拿下有 bonus clicks）
+      if (NQ.aiTarget === id && Date.now() - (NQ.aiTargetAt || 0) < 300000) score += 1000; // AI 顧問建議的目標（5 分鐘內有效）
       const restEnd = NQ.rests.get(own) || 0;
       if (restEnd > nqServerTime(now)) score += 200;               // 對方休整中（不能防守）
       pool.push({ id, score });
@@ -631,6 +632,7 @@
       if (id === top) score += 300 + (nearTop ? 500 : 0);   // 收斂到目前領先者（差 1 票就達標 → 更優先）
       if (noMap.get(owner)) score -= 400;                // 有人投反對票（votes.no 以國家為單位）
       if (owner !== id && NQ.resist && NQ.resist.has(owner)) score += 150;  // 反抗期打大國征服地 1.5×
+      if (NQ.aiTarget === id && Date.now() - (NQ.aiTargetAt || 0) < 300000) score += 600;  // AI 顧問建議的目標
       if (score > bestScore) { bestScore = score; best = id; }
     }
     return best;
