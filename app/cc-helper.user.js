@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.29
+// @version      11.30
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.29';
+  const VERSION = '11.30';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -739,6 +739,13 @@
       if ((NQ.sinceUpdate.get(id) || 0) >= 8) continue;
       let gap = Math.max(1, cut * 10 - h);
       if (driftUrgent) gap += 4000 + Math.max(0, 30 * 60000 - driftLeft) / 1000;
+      // 攻防上限（atkCapBase 30 / atkCapRatio 2）：攻方人數超過 2×守方時，補防守有效
+      {
+        const R = m.rules || {};
+        const atkN = m.atkN ? m.atkN[id] : 0, defN = m.defN ? m.defN[id] : 0;
+        const cap = Math.max(R.atkCapBase || 30, (R.atkCapRatio || 2) * defN);
+        if (atkN > cap) gap += 800;
+      }
       if (id === teamId) {
         if (nqEventOn('double_defense', now)) gap += 1500;
         // 家園優勢（homeBoostMax 2×）：被更大的國家打時，守本土加權
@@ -806,7 +813,22 @@
       status('NQ 休整中 ' + nqFmtLeft(rest)); return 'wait';
     }
     const id = nqPick(team, cut);
-    if (id < 0) return false;
+    if (id < 0) {
+      // 診斷：防線滿了、但還有快漂回的征服地被擋住
+      try {
+        if (NQ.fronts && NQ.fronts.dm > 0 && (NQ.fronts.d || []).length >= NQ.fronts.dm) {
+          const dNow = nqServerTime(now);
+          let urgent = 0;
+          for (let i = 0; i < NQ.holds.length; i++) {
+            if (NQ.owners[i] !== team || i === team) continue;
+            const dAt = NQ.drifts.get(i);
+            if (dAt && dAt - dNow < 30 * 60000 && !(NQ.fronts.d || []).includes(i)) urgent++;
+          }
+          if (urgent > 0) status('NQ 防線已滿 ' + NQ.fronts.d.length + '/' + NQ.fronts.dm + ' · 等待釋放（漂回 ' + urgent + '）');
+        }
+      } catch (e) {}
+      return false;
+    }
     if (typeof NQ.J === 'function') {
       let queued = 0;
       try { queued = NQ.J(id); } catch (e) { queued = 0; }
@@ -884,6 +906,13 @@
       if (NQ.votes && NQ.votes.on && NQ.votes.t === id) score += 700; // 國家投票目標（多人一起點 → takers）
       const ck = m.clickers ? m.clickers[id] : 0;
       if (ck > 0) score += 150;                                    // 已有人點 → takers
+      // 攻方上限：攻方人數已達 max(30, 2×守方) 時，多打無效（攻方只會平分強度）
+      {
+        const R = m.rules || {};
+        const atkN = m.atkN ? m.atkN[id] : 0, defN = m.defN ? m.defN[id] : 0;
+        const cap = Math.max(R.atkCapBase || 30, (R.atkCapRatio || 2) * defN);
+        if (atkN >= cap) score -= 300;
+      }
       const own = NQ.owners[id];
       if (own !== id && NQ.resist && NQ.resist.has(own)) score += 250; // 反抗期：打大國征服地 1.5×
       const restEnd = NQ.rests.get(own) || 0;

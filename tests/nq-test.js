@@ -221,6 +221,22 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('defendOnly → 只守', !!st3 && st3.what === 'defend' && st3.state === 'clicked');
   T.S.defendOnly = false; NQ.pending = []; NQ.events = [];
 
+  // 16) 攻方上限（atkCapBase 30 / atkCapRatio 2）：攻方已達上限→轉目標；守方被壓→加權
+  NQ.owners = [0, 1, 1]; NQ.holds = [1000, 500, 500];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.events = []; NQ.votes = null; NQ.drifts = new Map(); NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  NQ.pending = []; NQ.lastSnap = Date.now();
+  mt.clickers = new w.Int16Array([0, 0, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  mt.atkN = new w.Int32Array([0, 40, 0]); mt.defN = new w.Int32Array([0, 0, 0]);
+  ok('攻方已達上限(40>=30) → 改打 id2', T.nqAttackPick(0, Date.now()) === 2);
+  NQ.owners = [0, 0, 1]; NQ.holds = [300, 500, 1000]; NQ.shares = new Map();
+  mt.clickers = new w.Int16Array([0, 1, 0]);
+  mt.atkN = new w.Int32Array([0, 50, 0]);
+  ok('守方被壓(atkN 50 > cap 30) → 守 id1 加權', T.nqPick(0, 100) === 1);
+  mt.atkN = new w.Int32Array([0, 10, 0]); NQ.shares = new Map();
+  ok('攻方未達上限 → 守缺口較大的本土 id0', T.nqPick(0, 100) === 0);
+  mt.atkN = null; mt.defN = null; NQ.shares = new Map();
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');
