@@ -248,7 +248,7 @@
   // 頁面 CSP connect-src 'self' wss: ws: 會擋 fetch 到 opencode.ai → 有 GM_xmlhttpRequest 就用它
   function aiPost(payload) {
     return new Promise((resolve, reject) => {
-      const url = AI_BASE + '/chat/completions';
+      const url = String(S.aiBase || AI_BASE).replace(/\/+$/, '') + '/chat/completions';
       const body = JSON.stringify(payload);
       const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.aiKey };
       if (typeof GM_xmlhttpRequest === 'function') {
@@ -276,7 +276,7 @@
     try {
       const r = await aiPost({
         model: S.aiModel || 'deepseek-v4.1-flash-free',
-        max_tokens: 200, temperature: 0.3,
+        max_tokens: Number.isFinite(S.aiMaxTokens) && S.aiMaxTokens > 0 ? S.aiMaxTokens : 1200, temperature: 0.3,
         messages: [
           { role: 'system', content: aiSysPrompt() },
           { role: 'user', content: JSON.stringify(aiState()) },
@@ -290,7 +290,8 @@
       }
       let j = null;
       try { j = JSON.parse(r.text); } catch (e) { log('AI 回覆非 JSON：' + String(r.text || '').slice(0, 80)); return null; }
-      const text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+      const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
+      const text = msg.content || msg.reasoning_content || '';   // 推理模型可能把內容放 reasoning_content
       const m = text.match(/\{[\s\S]*\}/);
       const adv = m ? JSON.parse(m[0]) : null;
       if (!adv) { log('AI 回覆無法解析：' + text.slice(0, 80)); return null; }
@@ -363,8 +364,11 @@
   }
 
   function aiEdit() {
+    let b = null;
+    try { b = prompt('API Base URL（OpenAI 相容；預設 OpenCode，可用 NVIDIA：https://integrate.api.nvidia.com/v1）', S.aiBase || AI_BASE); } catch (e) {}
+    if (b !== null) { S.aiBase = (b.trim() || AI_BASE).replace(/\/+$/, ''); store.set('aiBase', S.aiBase); }
     let k = null;
-    try { k = prompt('OpenCode Console API key（oc_sk_...）', S.aiKey || ''); } catch (e) {}
+    try { k = prompt('API key（OpenCode oc_sk_... 或 NVIDIA nvapi-...）', S.aiKey || ''); } catch (e) {}
     if (k === null) return;
     S.aiKey = k.trim(); store.set('aiKey', S.aiKey);
     let m = null;
@@ -409,6 +413,14 @@
       if (btn) btn.onclick = aiEdit;
     } catch (e) {}
   })();
+
+  // 診斷／測試：window.__ccAi.state() / window.__ccAi.ask()
+  try {
+    window.__ccAi = {
+      state: () => ({ enabled: !!S.aiEnabled, base: S.aiBase || AI_BASE, model: S.aiModel, hasKey: !!S.aiKey, busy: aiBusy, failAt: aiFailAt, advice: S.aiAdvice || null, auto: !!S.aiAuto, manage: S.aiManage !== false }),
+      ask: () => aiAsk(),
+    };
+  } catch (e) {}
 
   renderHist();
   renderHold();

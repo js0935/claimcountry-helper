@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.47
+// @version      11.48
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -17,6 +17,7 @@
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
 // @connect      opencode.ai
+// @connect      integrate.api.nvidia.com
 // @run-at       document-idle
 // ==/UserScript==
 (function () {
@@ -108,11 +109,12 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
     aiEnabled: store.get('aiEnabled', false), aiKey: store.get('aiKey', ''), aiModel: store.get('aiModel', 'deepseek-v4.1-flash-free'),
+    aiBase: store.get('aiBase', 'https://opencode.ai/inference/openai/v1'), aiMaxTokens: store.get('aiMaxTokens', 1200),
     aiInterval: store.get('aiInterval', 60), aiAuto: store.get('aiAuto', false), aiAdvice: store.get('aiAdvice', null), aiAt: 0,
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.47';
+  const VERSION = '11.48';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -3173,7 +3175,7 @@
   // 頁面 CSP connect-src 'self' wss: ws: 會擋 fetch 到 opencode.ai → 有 GM_xmlhttpRequest 就用它
   function aiPost(payload) {
     return new Promise((resolve, reject) => {
-      const url = AI_BASE + '/chat/completions';
+      const url = String(S.aiBase || AI_BASE).replace(/\/+$/, '') + '/chat/completions';
       const body = JSON.stringify(payload);
       const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.aiKey };
       if (typeof GM_xmlhttpRequest === 'function') {
@@ -3201,7 +3203,7 @@
     try {
       const r = await aiPost({
         model: S.aiModel || 'deepseek-v4.1-flash-free',
-        max_tokens: 200, temperature: 0.3,
+        max_tokens: Number.isFinite(S.aiMaxTokens) && S.aiMaxTokens > 0 ? S.aiMaxTokens : 1200, temperature: 0.3,
         messages: [
           { role: 'system', content: aiSysPrompt() },
           { role: 'user', content: JSON.stringify(aiState()) },
@@ -3215,7 +3217,8 @@
       }
       let j = null;
       try { j = JSON.parse(r.text); } catch (e) { log('AI 回覆非 JSON：' + String(r.text || '').slice(0, 80)); return null; }
-      const text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+      const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
+      const text = msg.content || msg.reasoning_content || '';   // 推理模型可能把內容放 reasoning_content
       const m = text.match(/\{[\s\S]*\}/);
       const adv = m ? JSON.parse(m[0]) : null;
       if (!adv) { log('AI 回覆無法解析：' + text.slice(0, 80)); return null; }
@@ -3288,8 +3291,11 @@
   }
 
   function aiEdit() {
+    let b = null;
+    try { b = prompt('API Base URL（OpenAI 相容；預設 OpenCode，可用 NVIDIA：https://integrate.api.nvidia.com/v1）', S.aiBase || AI_BASE); } catch (e) {}
+    if (b !== null) { S.aiBase = (b.trim() || AI_BASE).replace(/\/+$/, ''); store.set('aiBase', S.aiBase); }
     let k = null;
-    try { k = prompt('OpenCode Console API key（oc_sk_...）', S.aiKey || ''); } catch (e) {}
+    try { k = prompt('API key（OpenCode oc_sk_... 或 NVIDIA nvapi-...）', S.aiKey || ''); } catch (e) {}
     if (k === null) return;
     S.aiKey = k.trim(); store.set('aiKey', S.aiKey);
     let m = null;
@@ -3334,6 +3340,14 @@
       if (btn) btn.onclick = aiEdit;
     } catch (e) {}
   })();
+
+  // 診斷／測試：window.__ccAi.state() / window.__ccAi.ask()
+  try {
+    window.__ccAi = {
+      state: () => ({ enabled: !!S.aiEnabled, base: S.aiBase || AI_BASE, model: S.aiModel, hasKey: !!S.aiKey, busy: aiBusy, failAt: aiFailAt, advice: S.aiAdvice || null, auto: !!S.aiAuto, manage: S.aiManage !== false }),
+      ask: () => aiAsk(),
+    };
+  } catch (e) {}
 
   renderHist();
   renderHold();
