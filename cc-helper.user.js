@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.51
+// @version      11.52
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -114,7 +114,7 @@
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.51';
+  const VERSION = '11.52';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -3233,8 +3233,11 @@
     if (Date.now() < aiFailAt) return null;
     aiBusy = true; S.aiAt = Date.now();
     try {
+      let model = S.aiModel || 'deepseek-v4.1-flash-free';
+      // NVIDIA 的 GLM 模型 id 是 z-ai/glm-5.3-flash（小寫、要 z-ai/ 前綴）；只填 GLM-5.3-Flash 會 404
+      if (!model.includes('/') && /glm/i.test(model)) model = 'z-ai/' + model.toLowerCase();
       const r = await aiPost({
-        model: S.aiModel || 'deepseek-v4.1-flash-free',
+        model,
         max_tokens: Number.isFinite(S.aiMaxTokens) && S.aiMaxTokens > 0 ? S.aiMaxTokens : 1200, temperature: 0.3,
         messages: [
           { role: 'system', content: aiSysPrompt() },
@@ -3331,7 +3334,7 @@
     if (k === null) return;
     S.aiKey = k.trim(); store.set('aiKey', S.aiKey);
     let m = null;
-    try { m = prompt('模型（預設 deepseek-v4.1-flash-free；免費模型每日有 request 上限）', S.aiModel || 'deepseek-v4.1-flash-free'); } catch (e) {}
+    try { m = prompt('模型（OpenCode：deepseek-v4.1-flash-free；NVIDIA：z-ai/glm-5.3-flash）', S.aiModel || 'deepseek-v4.1-flash-free'); } catch (e) {}
     if (m !== null) { S.aiModel = m.trim() || 'deepseek-v4.1-flash-free'; store.set('aiModel', S.aiModel); }
     let iv = null;
     try { iv = prompt('每隔幾秒問一次 AI（預設 60）', String(S.aiInterval || 60)); } catch (e) {}

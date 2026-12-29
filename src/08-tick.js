@@ -274,8 +274,11 @@
     if (Date.now() < aiFailAt) return null;
     aiBusy = true; S.aiAt = Date.now();
     try {
+      let model = S.aiModel || 'deepseek-v4.1-flash-free';
+      // NVIDIA 的 GLM 模型 id 是 z-ai/glm-5.3-flash（小寫、要 z-ai/ 前綴）；只填 GLM-5.3-Flash 會 404
+      if (!model.includes('/') && /glm/i.test(model)) model = 'z-ai/' + model.toLowerCase();
       const r = await aiPost({
-        model: S.aiModel || 'deepseek-v4.1-flash-free',
+        model,
         max_tokens: Number.isFinite(S.aiMaxTokens) && S.aiMaxTokens > 0 ? S.aiMaxTokens : 1200, temperature: 0.3,
         messages: [
           { role: 'system', content: aiSysPrompt() },
@@ -372,7 +375,7 @@
     if (k === null) return;
     S.aiKey = k.trim(); store.set('aiKey', S.aiKey);
     let m = null;
-    try { m = prompt('模型（預設 deepseek-v4.1-flash-free；免費模型每日有 request 上限）', S.aiModel || 'deepseek-v4.1-flash-free'); } catch (e) {}
+    try { m = prompt('模型（OpenCode：deepseek-v4.1-flash-free；NVIDIA：z-ai/glm-5.3-flash）', S.aiModel || 'deepseek-v4.1-flash-free'); } catch (e) {}
     if (m !== null) { S.aiModel = m.trim() || 'deepseek-v4.1-flash-free'; store.set('aiModel', S.aiModel); }
     let iv = null;
     try { iv = prompt('每隔幾秒問一次 AI（預設 60）', String(S.aiInterval || 60)); } catch (e) {}
