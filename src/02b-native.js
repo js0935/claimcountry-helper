@@ -14,6 +14,7 @@
     owners: [], holds: [], sinceUpdate: new Map(), lastSnap: 0,
     seq: 0, ack: 0, pending: [], sent: 0, paid: 0,
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
+    cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -214,7 +215,7 @@
     NQ.sinceUpdate.clear();
   }
 
-  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr)"/;
+  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr|events|drifts|resist|votes)"/;
   function nqOnMessage(s, data) {
     if (typeof data !== 'string' || !NQ_EV.test(data)) return;   // O2：其他封包不 JSON.parse
     let arr;
@@ -228,6 +229,10 @@
       const ts = (d.settings && d.settings.timeScale) ?? d.scale;
       NQ.timeScale = Number.isFinite(ts) && ts > 0 ? ts : 1;
       NQ.paused = !!d.paused;
+      NQ.cdUntil = Date.now() + (Number.isFinite(d.me && d.me.cd) ? d.me.cd : 0) / (NQ.timeScale || 1);
+      NQ.events = Array.isArray(d.events) ? d.events : [];
+      NQ.drifts = new Map(Array.isArray(d.drifts) ? d.drifts : []);
+      NQ.resist = new Set(Array.isArray(d.resist) ? d.resist : []);
       NQ.lockMin = d.rules && Number.isFinite(d.rules.lockMin) ? d.rules.lockMin : 0;
       NQ.restDefendMin = d.rules && Number.isFinite(d.rules.restDefendMin) ? d.rules.restDefendMin : 0;
       NQ.cpsRule = d.rules && Number.isFinite(d.rules.clicksPerSecond) ? d.rules.clicksPerSecond : 0;
@@ -265,10 +270,15 @@
     if (ev === 'rests') { nqReadRests(d); return; }
     if (ev === 'aliens') { NQ.aliens = d; return; }
     if (ev === 'myfr') { NQ.fronts = (d && Array.isArray(d.d) && Number.isInteger(d.dm)) ? d : null; return; }
+    if (ev === 'events') { NQ.events = Array.isArray(d) ? d : []; return; }
+    if (ev === 'drifts') { NQ.drifts = new Map(Array.isArray(d) ? d : []); return; }
+    if (ev === 'resist') { NQ.resist = new Set(Array.isArray(d) ? d : []); return; }
+    if (ev === 'votes') { NQ.votes = d || null; return; }
     if (ev === 'me' && d) {
       if (Number.isSafeInteger(d.ack)) { NQ.ack = Math.max(NQ.ack, d.ack); nqSettle(d.ack, d.total); }
       if (Number.isFinite(d.rest)) NQ.restUntil = d.rest > 0 ? Date.now() + d.rest / NQ.timeScale : 0;
       if (Number.isFinite(d.total)) NQ.total = d.total;
+      if (Number.isFinite(d.cd)) NQ.cdUntil = Date.now() + d.cd / (NQ.timeScale || 1);
     }
   }
 
@@ -335,7 +345,14 @@
       if (!nqCanDefend(id, teamId, now)) continue;
       if (!nqFrontOk(id, teamId)) continue;
       if ((NQ.sinceUpdate.get(id) || 0) >= 8) continue;
-      pool.push({ id, gap: cut * 10 - h });
+      let gap = cut * 10 - h;
+      // 征服地快漂回（drifts 有截止時間）：優先補一下，避免失去國家
+      const driftAt = NQ.drifts.get(id);
+      if (driftAt && id !== teamId) {
+        const left = driftAt - nqServerTime(now);
+        if (Number.isFinite(left) && left < 20 * 60000) gap += 4000;
+      }
+      pool.push({ id, gap });
     }
     if (!pool.length) return -1;
     if (!S.gapAlloc) { pool.sort((a, b) => b.gap - a.gap); return pool[0].id; }
@@ -413,6 +430,100 @@
     return 'clicked';
   }
 
+  // ── NQ 原生進攻（claim）：mirror 遊戲 Qc() 的閘門，直接 V(id) 排隊 ──────────
+  // 遊戲內 Pe(): 非己方且非盟友 → 'claim'；閘門 = 鎖定(lock)/冷卻(cdUntil)/別人正在打(Bc)/戰線上限(zc)/外星人/休整
+  function nqAllyOf(team, myIdx) {
+    const m = NQ.mt;
+    if (!m || !m.allyIdx || team === myIdx) return false;
+    const a = m.allyIdx[team], b = m.allyIdx[myIdx];
+    return a >= 0 && b >= 0 && a === b;
+  }
+  function nqAlienInvLeft(id, now) {
+    const inv = NQ.aliens && NQ.aliens.inv;
+    if (!Array.isArray(inv)) return 0;
+    const row = inv.find(r => Array.isArray(r) && r[0] === id);
+    return row ? Math.max(0, (row[1] || 0) - nqServerTime(now)) : 0;
+  }
+  function nqEventOn(type, now) {
+    if (!Array.isArray(NQ.events)) return false;
+    const t = nqServerTime(now);
+    return NQ.events.some(e => e && e.type === type && e.start <= t && t < e.end);
+  }
+  function nqAttackable(id, myIdx, now) {
+    const m = NQ.mt;
+    if (!m) return false;
+    if (id === myIdx) return false;
+    const owner = NQ.owners[id];
+    if (owner === myIdx || nqAllyOf(owner, myIdx)) return false;    // 只打非己方、非盟友
+    if (NQ.aliens && NQ.aliens.on) return false;
+    if (nqAlienInvLeft(id, now) > 0) return false;
+    const war = nqEventOn('war_hour', now);
+    if (!war && NQ.locks[id] > nqServerTime(now)) return false;     // 翻轉鎖定中
+    if (!war && NQ.cdUntil > Date.now()) return false;             // 自己的進攻冷卻
+    const atk = m.atk ? m.atk[id] : -1;                             // 別人正在打（Bc）
+    const until = m.atkUntil ? m.atkUntil[id] : 0;
+    if (atk >= 0 && atk !== myIdx && !nqAllyOf(atk, myIdx) && until > Date.now()) return false;
+    const f = NQ.fronts;                                            // 戰線上限（zc）
+    if (f && f.am > 0 && (f.a || []).length >= f.am && !(f.a || []).includes(id)) return false;
+    return true;
+  }
+  function nqAttackPick(myIdx, now) {
+    const m = NQ.mt;
+    const pool = [];
+    for (let id = 0; id < NQ.holds.length; id++) {
+      if (!nqAttackable(id, myIdx, now)) continue;
+      const h = NQ.holds[id];
+      let score = 1000 - h;                                        // 控制度越低越接近翻轉（takerFloor 5%）
+      const f = NQ.fronts;
+      if (f && (f.a || []).includes(id)) score += 400;             // 已在進攻戰線 → 完成它
+      if (NQ.votes && NQ.votes.on && NQ.votes.t === id) score += 700; // 國家投票目標（多人一起點 → takers）
+      const ck = m.clickers ? m.clickers[id] : 0;
+      if (ck > 0) score += 150;                                    // 已有人點 → takers
+      const own = NQ.owners[id];
+      if (own !== id && NQ.resist && NQ.resist.has(own)) score += 250; // 反抗期：打大國征服地 1.5×
+      const restEnd = NQ.rests.get(own) || 0;
+      if (restEnd > nqServerTime(now)) score += 200;               // 對方休整中（不能防守）
+      pool.push({ id, score });
+    }
+    if (!pool.length) return -1;
+    pool.sort((a, b) => b.score - a.score);
+    return pool[0].id;
+  }
+  function nqAttackClick() {
+    const m = NQ.mt;
+    if (!m || !m.connected) return false;
+    nqSyncFromState();
+    if (NQ.paused || m.paused === true) { status('NQ 遊戲暫停中'); return 'wait'; }
+    if (NQ.uncertain) return false;
+    if (NQ.aliens && NQ.aliens.on) return false;
+    const now = Date.now();
+    if (NQ.pending.length >= 8) { status('NQ 等待佇列確認 ' + NQ.pending.length + '/8'); return 'wait'; }
+    if (NQ.pending.length && now - NQ.pending[0].at > 6000) { status('NQ 等待佇列確認（>6s）'); return 'wait'; }
+    if (now - NQ.lastSnap > 6000) { status('NQ 等待最新戰況'); return 'wait'; }
+    const myIdx = nqTeamId();
+    if (myIdx < 0) return false;
+    if (!m.me || m.me.canClick === false) return false;
+    if ((NQ.restUntil || 0) > now) { status('NQ 休整中 ' + nqFmtLeft(NQ.restUntil - now)); return 'wait'; }
+    if (!nqEventOn('war_hour', now) && NQ.cdUntil > now) { status('NQ 進攻冷卻 ' + nqFmtLeft(NQ.cdUntil - now)); return 'wait'; }
+    const id = nqAttackPick(myIdx, now);
+    if (id < 0) return false;
+    if (typeof NQ.J === 'function') {
+      let queued = 0;
+      try { queued = NQ.J(id); } catch (e) { queued = 0; }
+      if (Number.isSafeInteger(queued) && queued > NQ.pending.filter(p => p.id === id).length) { status('NQ 等待遊戲佇列同步'); return 'wait'; }
+    }
+    let ok = false;
+    try { ok = NQ.V(id) === true; } catch (e) { ok = false; }
+    if (!ok) { NQ.error = 'V(id) 拒絕'; log('NQ 入列被拒 → 沿用 DOM'); return false; }
+    NQ.pending.push({ id: id, at: now, seq: null, kind: 'claim' });
+    NQ.sent++;
+    S.nativeSent = (S.nativeSent || 0) + 1;
+    S.sent++;
+    if (S.sent % 10 === 0) saveStats();
+    nqCountSent(id);
+    return 'clicked';
+  }
+
   // 診斷／測試用
   try {
     window.__ccNq = () => ({
@@ -422,5 +533,5 @@
       rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
     });
-    window.__ccNqTest = { NQ, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId };
+    window.__ccNqTest = { NQ, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf };
   } catch (e) {}

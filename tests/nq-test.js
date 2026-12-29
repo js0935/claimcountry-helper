@@ -115,6 +115,36 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   mt.paused = false;
   NQ.pending = [];
 
+  // 10) 原生進攻（claim）閘門：鎖定／war_hour／冷卻／戰線／別人正在打／投票目標
+  NQ.owners = [0, 1, 1]; NQ.holds = [1000, 400, 900];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  mt.allyIdx = new w.Int16Array([-1, -1, -1]);
+  mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]); mt.clickers = new w.Int16Array([0, 0, 0]);
+  NQ.fronts = { a: [], d: [], am: 3, dm: 3 }; NQ.votes = null; NQ.events = []; NQ.resist = new Set(); NQ.rests = new Map();
+  NQ.lastSnap = Date.now(); NQ.pending = [];
+  ok('可打敵國 id1（控制度最低）', T.nqAttackPick(0, Date.now()) === 1);
+  NQ.locks[1] = Date.now() + 60000;
+  ok('鎖定中的敵國不可打（改打 id2）', T.nqAttackPick(0, Date.now()) === 2);
+  NQ.events = [{ type: 'war_hour', start: 0, end: Date.now() + 60000 }];
+  ok('war_hour 無視鎖定 → 回到 id1', T.nqAttackPick(0, Date.now()) === 1);
+  NQ.events = []; NQ.locks[1] = 0;
+  NQ.cdUntil = Date.now() + 60000;
+  ok('冷卻中 → nqAttackClick wait', T.nqAttackClick() === 'wait');
+  NQ.cdUntil = 0;
+  NQ.fronts = { a: [2], d: [], am: 1, dm: 3 };
+  ok('戰線已滿且不在名單 → id1 不可打', T.nqAttackable(1, 0, Date.now()) === false);
+  ok('戰線已滿但 id2 在名單 → 可打', T.nqAttackable(2, 0, Date.now()) === true);
+  NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  mt.atk[1] = 5; mt.atkUntil[1] = Date.now() + 5000;
+  ok('別人正在打 → id1 不可打', T.nqAttackable(1, 0, Date.now()) === false);
+  mt.atk[1] = -1; mt.atkUntil[1] = 0;
+  NQ.votes = { on: true, t: 2 };
+  ok('投票目標優先（id2）', T.nqAttackPick(0, Date.now()) === 2);
+  NQ.votes = null;
+  ok('nqAttackClick → clicked（id1）', T.nqAttackClick() === 'clicked' && NQ.pending.length === 1 && NQ.pending[0].id === 1);
+  NQ.pending = [];
+  NQ.owners = [0, 0, 1]; NQ.holds = [900, 500, 1000];
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

@@ -111,7 +111,22 @@
       }
       if (nqr === 'wait') { stat(); S.timer = WT.later(loop, 700); return; }
     }
-    if (S.autoSwitch && !(S.nativeQueue && NQ.ready && !S.attackMode) && !switching && Date.now() - S.switchAt > 20000 && Date.now() > (S.noDefendUntil || 0)) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
+    // NQ：原生佇列進攻（claim）— 沒有可守目標時，直接從戰況挑最佳敵國排隊（不開清單、不移動地圖）
+    if (S.nativeQueue && NQ.ready && !S.defendOnly) {
+      let naq = false;
+      try { naq = nqAttackClick(); } catch (e) { naq = false; }
+      if (naq === 'clicked') {
+        if (S.humanRest) {
+          S.restCount++;
+          if (S.restCount >= 25 + Math.floor(Math.random() * 20)) { S.restCount = 0; S.restUntil = Date.now() + 4000 + Math.random() * 8000; log('U13 人味休息 ' + Math.round((S.restUntil - Date.now()) / 1000) + 's'); }
+        }
+        status('NQ 原生佇列進攻（F4 停止）'); stat();
+        S.timer = WT.later(loop, nqNextWait());
+        return;
+      }
+      if (naq === 'wait') { stat(); S.timer = WT.later(loop, 700); return; }
+    }
+    if (S.autoSwitch && !(S.nativeQueue && NQ.ready) && !switching && Date.now() - S.switchAt > 20000 && Date.now() > (S.noDefendUntil || 0)) { S.switchAt = Date.now(); autoSwitchToAttacked().then(() => { if (S.running) S.timer = WT.later(loop, 400); }); return; }
     const stt = claimState();
     if (!stt.exists) {
       if (!S.noBtnSince) S.noBtnSince = Date.now();
