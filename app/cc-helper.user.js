@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.45
+// @version      11.46
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -112,7 +112,7 @@
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.45';
+  const VERSION = '11.46';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -2504,12 +2504,18 @@
     } catch (e) {}
   }
 
-  // ── U12 版本偵測 ───────────────────────────────────
+  // ── U12 版本偵測（main-*.js 檔名變更 → log + 通知一次；存 mainBundle）──
   (function versionCheck() {
     try {
       const res = performance.getEntriesByType('resource').map(e => e.name).filter(n => /\/assets\/main-.*\.js/.test(n));
       const name = res.length ? res[res.length - 1].split('/').pop() : null;
-      if (name && name !== 'main-BIUi35Al.js') log('U12 bundle 已變更: ' + name);
+      if (!name) return;
+      const prev = store.get('mainBundle', '');
+      if (prev && prev !== name) {
+        log('U12 bundle 已變更: ' + prev + ' → ' + name);
+        notify('Claim Your Country', '遊戲 main bundle 已變更：' + name, 'warn');
+      }
+      if (prev !== name) store.set('mainBundle', name);
     } catch (e) {}
   })();
 

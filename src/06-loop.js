@@ -326,12 +326,18 @@
     } catch (e) {}
   }
 
-  // ── U12 版本偵測 ───────────────────────────────────
+  // ── U12 版本偵測（main-*.js 檔名變更 → log + 通知一次；存 mainBundle）──
   (function versionCheck() {
     try {
       const res = performance.getEntriesByType('resource').map(e => e.name).filter(n => /\/assets\/main-.*\.js/.test(n));
       const name = res.length ? res[res.length - 1].split('/').pop() : null;
-      if (name && name !== 'main-BIUi35Al.js') log('U12 bundle 已變更: ' + name);
+      if (!name) return;
+      const prev = store.get('mainBundle', '');
+      if (prev && prev !== name) {
+        log('U12 bundle 已變更: ' + prev + ' → ' + name);
+        notify('Claim Your Country', '遊戲 main bundle 已變更：' + name, 'warn');
+      }
+      if (prev !== name) store.set('mainBundle', name);
     } catch (e) {}
   })();
 
