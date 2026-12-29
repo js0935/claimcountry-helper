@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.53
+// @version      11.54
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -114,7 +114,7 @@
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.53';
+  const VERSION = '11.54';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -2729,6 +2729,9 @@
         log('P18 外星人事件結束（共打 ' + S.alienSent + ' 次）');
         S.alienSent = 0; alienErrLogged = false; alienClose();
       }
+    } else if (alienActive()) {
+      // 外星人入侵中但「外星人模式」關閉：一般 claim 被遊戲擋住，別白點
+      status('外星人入侵中（外星人模式關閉）'); stat(); S.timer = WT.later(loop, 1000); return;
     }
     if (S.me && Date.now() - S.meAt < 60000) {
       const left = S.me.total ?? S.me.left;

@@ -85,6 +85,9 @@
         log('P18 外星人事件結束（共打 ' + S.alienSent + ' 次）');
         S.alienSent = 0; alienErrLogged = false; alienClose();
       }
+    } else if (alienActive()) {
+      // 外星人入侵中但「外星人模式」關閉：一般 claim 被遊戲擋住，別白點
+      status('外星人入侵中（外星人模式關閉）'); stat(); S.timer = WT.later(loop, 1000); return;
     }
     if (S.me && Date.now() - S.meAt < 60000) {
       const left = S.me.total ?? S.me.left;
