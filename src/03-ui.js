@@ -64,6 +64,8 @@
     cb('cc-h-defendfirst', S.defendFirst) + '防守優先：被攻擊國控制度最低的先守（AF2）</label>' +
     cb('cc-h-patrol', S.patrol) + '巡邏防守：己方佔領國 <100% 就去守（AF11）</label>' +
     cb('cc-h-smartsched', S.smartSchedule) + '智慧排程：Frenzy／外星人破例（AA14）</label>' +
+    cb('cc-h-nq', S.nativeQueue) + '原生佇列防守（NQ：不移動地圖，失敗退回 DOM）</label>' +
+    cb('cc-h-gap', S.gapAlloc) + '缺口加權分配（NQ 多目標）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +

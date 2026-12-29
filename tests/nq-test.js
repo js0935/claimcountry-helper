@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// NQ 原生佇列整合測試（jsdom，不連網）
+// 驗證：模組辨識（結構 fallback）、hello 狀態、缺口加權挑目標、入列→ack 對帳、
+//       休整／鎖定例外、myfr 戰線限制。
+// node tests/nq-test.js
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'tests', 'mock.html'), 'utf8');
+const src = fs.readFileSync(path.join(root, 'cc-helper.user.js'), 'utf8');
+
+const R = [];
+const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
+
+(async () => {
+  const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'https://claimcountry.world/', pretendToBeVisual: true });
+  const w = dom.window;
+  w.PointerEvent = w.MouseEvent;
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetParent', { get() { return this.parentNode || w.document.body; } });
+  w.HTMLElement.prototype.getBoundingClientRect = function () {
+    return { x: 100, y: 100, width: 80, height: 30, top: 100, left: 100, right: 180, bottom: 130, toJSON() {} };
+  };
+  w.eval(src);
+  const T = w.__ccNqTest;
+  ok('__ccNqTest 存在', !!T && !!T.NQ);
+  if (!T) { console.log(R.join('\n')); process.exit(1); }
+  const NQ = T.NQ;
+
+  // 1) 模組辨識（結構 fallback：hash 對不上時用 .canClick / .reduce）
+  const mt = { connected: true, myIdx: 0, owner: new w.Int16Array([0, 0, 1]), hold: new w.Int16Array([900, 500, 1000]), me: { canClick: true, nation: 'TW' } };
+  const fakeMod = {
+    a: mt,
+    b: function enqueue(id) { return mt.me.canClick === true && id >= 0; },
+    c: function count(id) { return [].reduce((n, x) => n + x, 0) + 0 * id; },
+  };
+  const g = await T.nqIdentify(fakeMod);
+  ok('辨識遊戲狀態物件', g.mt === mt);
+  ok('辨識入列函式 V（結構 fallback，by=' + g.by + '）', g.V === fakeMod.b && g.by === 'shape');
+  ok('辨識查數函式 J', g.J === fakeMod.c);
+  NQ.mt = mt; NQ.V = g.V; NQ.J = g.J; NQ.by = g.by;
+
+  // 2) hello 事件 → 狀態、時間倍率、休整、ack
+  const hello = {
+    me: { nation: 'TW', total: 120, ack: 0, rest: 0 },
+    now: 1000, settings: { timeScale: 1 },
+    rules: { clicksPerSecond: 8, lockMin: 5, restDefendMin: 10 },
+    s: { o: [0, 0, 1], h: [900, 500, 1000], k: [0, 0, 0] },
+    rests: [], aliens: { on: false },
+  };
+  T.nqOnMessage(null, '42["hello",' + JSON.stringify(hello) + ']');
+  ok('hello → nation=TW', NQ.nation === 'TW');
+  ok('hello → owners/holds 載入', NQ.owners.length === 3 && NQ.holds[1] === 500);
+  ok('hello → rules 載入', NQ.lockMin === 5 && NQ.restDefendMin === 10 && NQ.cpsRule === 8);
+  ok('hello → team = myIdx', T.nqTeamId() === 0);
+  ok('hello → total 載入', NQ.total === 120);
+  NQ.lastSnap = Date.now();
+
+  // 3) 缺口加權挑目標：id1 缺口 500 > id0 缺口 100；非本土需 myfr
+  NQ.fronts = null;
+  ok('無 myfr → 非本土不可選（只選 id0）', T.nqPick(0, 100) === 0);
+  NQ.fronts = { d: [], dm: 1 };
+  ok('有 myfr → 選缺口最大 id1', T.nqPick(0, 100) === 1);
+  NQ.fronts = { d: [1], dm: 1 };
+  ok('戰線已滿且 id 已在戰線 → 可選', T.nqFrontOk(1, 0) === true);
+  ok('戰線已滿且新 id → 不可選', T.nqFrontOk(2, 0) === false);
+
+  // 4) 入列 → 送出批次 → me.ack 結算
+  const r1 = T.nqDefendClick(100);
+  ok('nqDefendClick → clicked', r1 === 'clicked');
+  ok('pending 1 筆且 id=1', NQ.pending.length === 1 && NQ.pending[0].id === 1);
+  ok('sent 計數 +1', NQ.sent === 1 && NQ.sinceUpdate.get(1) === 1);
+  T.nqOnSend(null, '42["c",[[1,1]],1]');
+  ok('送出批次 → pending 綁 seq=1', NQ.pending[0].seq === 1 && NQ.seq === 1);
+  T.nqSettle(1, 119);
+  ok('ack 結算 → pending 清空、paid +1', NQ.pending.length === 0 && NQ.paid === 1);
+
+  // 5) pending 上限 8
+  NQ.pending = Array.from({ length: 8 }, (_, i) => ({ id: 1, at: Date.now(), seq: null }));
+  ok('pending 8 筆 → wait', T.nqDefendClick(100) === 'wait');
+  NQ.pending = [];
+
+  // 6) 休整：本土可守，非本土要看鎖定例外
+  NQ.rests = new Map([[0, 1000 + 60000]]);   // 伺服器時間 1000 + 60s
+  NQ.serverStart = 1000; NQ.localStart = Date.now(); NQ.timeScale = 1;
+  ok('休整剩餘 > 0', T.nqRestLeft(0, Date.now()) > 0);
+  ok('休整期間本土可守', T.nqCanDefend(0, 0, Date.now()) === true);
+  NQ.locks = [0, 0, 0];
+  ok('休整期間非本土（無鎖定資料）不可守', T.nqCanDefend(1, 0, Date.now()) === false);
+  NQ.locks[1] = 1000 + 5 * 60000;            // 取得時間 = 鎖定 - lockMin = 現在
+  ok('休整期間近期取得（鎖定回推）可守', T.nqCanDefend(1, 0, Date.now()) === true);
+
+  // 7) 外星人入侵 → 不防守
+  NQ.aliens = { on: true };
+  ok('外星人入侵 → nqCanDefend false', T.nqCanDefend(0, 0, Date.now()) === false);
+  NQ.aliens = { on: false };
+
+  // 8) 診斷 API
+  const d = w.__ccNq();
+  ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');
+
+  console.log(R.join('\n'));
+  console.log('---- ' + R.filter(x => x.startsWith('PASS')).length + '/' + R.length + ' PASS ----');
+  process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

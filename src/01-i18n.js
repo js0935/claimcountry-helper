@@ -52,6 +52,9 @@
     autoCallHelp: store.get('autoCallHelp', true), callHelpAt: 0, tsWarned: false,
     autoBounty: store.get('autoBounty', true), bountyAt: 0,
     defendFirst: store.get('defendFirst', true), patrol: store.get('patrol', true),
+    // NQ 原生佇列（win30221 整合）：開關、統計與各國次數
+    nativeQueue: store.get('nativeQueue', true), gapAlloc: store.get('gapAlloc', true),
+    nativeSent: 0, nativePaid: 0, nqCountry: store.get('nqCountry', {}) || {},
     bounty: store.get('bounty', null), bountyLog: store.get('bountyLog', []) || [],
     webhookFilter: store.get('webhookFilter', ''), rateHist: store.get('rateHist', []) || [],
     switchLog: store.get('switchLog', []) || [],
@@ -66,6 +69,6 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.20';
+  const VERSION = '11.21';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 

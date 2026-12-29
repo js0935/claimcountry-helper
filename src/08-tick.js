@@ -121,6 +121,8 @@
       }
     } catch (e) {}
     if (S.running) instBeat();
+    // NQ：若已看到唯一 app-*.js 但還沒收到 hello，仍嘗試載入模組（補救 hello 漏收）
+    try { if (!NQ.ready && !NQ.loading && NQ.urls.size === 1) nqTryLoad(); } catch (e) {}
     // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）
     try {
       const alChip = document.querySelector('button.chip.event.aliens');

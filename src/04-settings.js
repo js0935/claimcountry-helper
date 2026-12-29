@@ -24,6 +24,8 @@
   bindToggle('cc-h-defendfirst', 'defendFirst');
   bindToggle('cc-h-patrol', 'patrol');
   bindToggle('cc-h-smartsched', 'smartSchedule');
+  bindToggle('cc-h-nq', 'nativeQueue');
+  bindToggle('cc-h-gap', 'gapAlloc');
   $('cc-h-keepawake').onchange = () => {
     S.keepAwake = $('cc-h-keepawake').checked; store.set('keepAwake', S.keepAwake);
     if (S.keepAwake && S.running) acquireWake(); else releaseWake();
@@ -72,8 +74,8 @@
   $('cc-h-imp').onclick = importSettings;
 
   // ── AB3 多設定檔（存／讀整組設定，含國家名單、排程）────
-  const PROFILE_KEYS = ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'autoBounty', 'defendFirst', 'patrol', 'smartSchedule', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule'];
-  const PROFILE_UI = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause', 'cc-h-score': 'scoreMode', 'cc-h-stealth': 'stealth', 'cc-h-autorun': 'autoRun', 'cc-h-guard': 'guard', 'cc-h-anti': 'antiDetect', 'cc-h-votesmart': 'voteSmart', 'cc-h-smartdef': 'smartDefend', 'cc-h-adaptive': 'adaptiveDefend', 'cc-h-defonly': 'defendOnly', 'cc-h-autodefend': 'autoDefend', 'cc-h-keepawake': 'keepAwake', 'cc-h-callhelp': 'autoCallHelp', 'cc-h-bounty': 'autoBounty', 'cc-h-defendfirst': 'defendFirst', 'cc-h-patrol': 'patrol', 'cc-h-smartsched': 'smartSchedule' };
+  const PROFILE_KEYS = ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'autoBounty', 'defendFirst', 'patrol', 'smartSchedule', 'nativeQueue', 'gapAlloc', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule'];
+  const PROFILE_UI = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause', 'cc-h-score': 'scoreMode', 'cc-h-stealth': 'stealth', 'cc-h-autorun': 'autoRun', 'cc-h-guard': 'guard', 'cc-h-anti': 'antiDetect', 'cc-h-votesmart': 'voteSmart', 'cc-h-smartdef': 'smartDefend', 'cc-h-adaptive': 'adaptiveDefend', 'cc-h-defonly': 'defendOnly', 'cc-h-autodefend': 'autoDefend', 'cc-h-keepawake': 'keepAwake', 'cc-h-callhelp': 'autoCallHelp', 'cc-h-bounty': 'autoBounty', 'cc-h-defendfirst': 'defendFirst', 'cc-h-patrol': 'patrol', 'cc-h-smartsched': 'smartSchedule', 'cc-h-nq': 'nativeQueue', 'cc-h-gap': 'gapAlloc' };
   function snapshotSettings() { const o = {}; for (const k of PROFILE_KEYS) o[k] = S[k]; return o; }
   function applySnapshot(o) {
     for (const k of PROFILE_KEYS) if (k in o) { S[k] = o[k]; store.set(k, o[k]); }

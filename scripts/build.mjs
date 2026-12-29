@@ -54,6 +54,7 @@ run(['--check', 'app/preload.js']);
 run(['tests/static-check.js']);
 run(['tests/lint-ids.js']);
 if (!noTest) run(['tests/dom-test.js']);
+if (!noTest) run(['tests/nq-test.js']);
 
 const zip = path.join(process.env.TEMP || '/tmp', 'claimcountry-helper-extension-v' + atVer + '.zip');
 console.log('\n📦 打包指令：');

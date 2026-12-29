@@ -27,6 +27,7 @@ jobs:
           node --check tests/static-check.js
           node --check tests/dom-test.js
           node --check tests/smoke-test.js
+          node --check tests/nq-test.js
 
       - name: 檢查 manifest JSON
         run: node -e "const m=require('./extension/manifest.json'); if(m.manifest_version!==3) process.exit(1); console.log('manifest ok v'+m.version)"
@@ -42,6 +43,9 @@ jobs:
 
       - name: jsdom 端到端測試（mock 頁）
         run: node tests/dom-test.js
+
+      - name: NQ 原生佇列測試（jsdom）
+        run: node tests/nq-test.js
 
       - name: 真站煙霧（AA16，未安裝 playwright 會自動略過）
         run: node tests/e2e-live.mjs

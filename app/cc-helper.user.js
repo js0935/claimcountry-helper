@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.20
+// @version      11.21
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -90,6 +90,9 @@
     autoCallHelp: store.get('autoCallHelp', true), callHelpAt: 0, tsWarned: false,
     autoBounty: store.get('autoBounty', true), bountyAt: 0,
     defendFirst: store.get('defendFirst', true), patrol: store.get('patrol', true),
+    // NQ 原生佇列（win30221 整合）：開關、統計與各國次數
+    nativeQueue: store.get('nativeQueue', true), gapAlloc: store.get('gapAlloc', true),
+    nativeSent: 0, nativePaid: 0, nqCountry: store.get('nqCountry', {}) || {},
     bounty: store.get('bounty', null), bountyLog: store.get('bountyLog', []) || [],
     webhookFilter: store.get('webhookFilter', ''), rateHist: store.get('rateHist', []) || [],
     switchLog: store.get('switchLog', []) || [],
@@ -104,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.20';
+  const VERSION = '11.21';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -282,7 +285,9 @@
           seen.add(this);
           this.addEventListener('message', ev => {
             try {
-              if (typeof ev.data !== 'string' || ev.data.indexOf('42["me"') !== 0) return;   // O2：只 parse me 封包
+              if (typeof ev.data !== 'string') return;
+              try { nqOnMessage(this, ev.data); } catch (e) {}   // NQ：原生佇列狀態（hello/snap/t/rests/myfr/me）
+              if (ev.data.indexOf('42["me"') !== 0) return;   // O2：只 parse me 封包
               const arr = JSON.parse(ev.data.slice(2));
               if (Array.isArray(arr) && arr[0] === 'me' && arr[1] && typeof arr[1] === 'object') {
                 const m = arr[1];
@@ -318,6 +323,7 @@
           this.addEventListener('open', () => { S.wsClosed = false; });
         }
         if (typeof data === 'string' && data.startsWith('42["c"')) S.gameSent++;
+        try { nqOnSend(this, data); } catch (e) {}   // NQ：原生佇列 ack 對帳
       } catch (e) {}
       return origSend.apply(this, arguments);
     };
@@ -376,6 +382,403 @@
     });
   } catch (e) {}
 
+  // ── NQ 原生佇列整合（參考 win30221/claimcountry v1 的做法）─────────
+  // 直接用遊戲自身 app-*.js 匯出的入列函式 V(id) 排隊（由遊戲批次送 c、自管序號），
+  // 以「函式原始碼正規化＋SHA-256」或結構特徵辨識；任何一步失敗都退回原本的 DOM 點擊。
+  // 另外補上：ack 對帳（pending 上限 8／6 秒）、休整與鎖定時間推算、myfr 戰線限制、
+  // 缺口加權配額（allocate）、navigator.locks 多分頁互斥。
+  const NQ = {
+    urls: new Set(), worldUrl: '', flagsUrl: '',
+    mod: null, mt: null, V: null, J: null, codes: null,
+    ready: false, error: '', loading: false, by: '',
+    nation: '', timeScale: 1, serverStart: undefined, localStart: 0,
+    lockMin: 0, restDefendMin: 0, cpsRule: 0,
+    rests: new Map(), restUntil: 0,
+    locks: [], fronts: null, aliens: null,
+    owners: [], holds: [], sinceUpdate: new Map(), lastSnap: 0,
+    seq: 0, ack: 0, pending: [], sent: 0, paid: 0,
+    shares: new Map(), started: new Map(), uncertain: false, total: undefined,
+    // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
+    enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
+    countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
+  };
+
+  function nqFingerprint(source) {
+    try {
+      const names = new Map();
+      const tokens = source.match(/[\w$]+|\S/g) || [];
+      const normal = tokens.map((word, i) => {
+        if (!/^[a-zA-Z_$]/.test(word) || tokens[i - 1] === '.' || tokens[i + 1] === ':' ||
+            /^(function|let|if|return|for|of|performance|Math|Number)$/.test(word)) return word;
+        if (!names.has(word)) names.set(word, names.size);
+        return '@' + names.get(word);
+      });
+      const bytes = new TextEncoder().encode(normal.join(' '));
+      if (!crypto || !crypto.subtle) return Promise.resolve('');
+      return crypto.subtle.digest('SHA-256', bytes).then(d =>
+        Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join(''));
+    } catch (e) { return Promise.resolve(''); }
+  }
+
+  function nqStateShape(m) {
+    return !!(m && typeof m === 'object' && typeof m.connected === 'boolean' &&
+      Number.isInteger(m.myIdx) && m.owner && m.hold &&
+      typeof m.owner.length === 'number' && m.owner.length === m.hold.length && m.owner.length > 0);
+  }
+
+  async function nqIdentify(mod) {
+    const exports = [...new Set(Object.values(mod))];
+    const states = exports.filter(nqStateShape);
+    if (states.length !== 1) throw Error('無法辨識遊戲狀態');
+    const enq = [], cnt = [];
+    for (const fn of exports) {
+      if (typeof fn !== 'function' || fn.length !== 1) continue;
+      const src = Function.prototype.toString.call(fn);
+      if (!src.includes('.canClick') && !src.includes('.reduce')) continue;
+      const h = await nqFingerprint(src);
+      if (h && h === NQ.enqueueHash) enq.push(fn);
+      if (h && h === NQ.countHash) cnt.push(fn);
+    }
+    if (enq.length === 1 && cnt.length === 1 && enq[0] !== cnt[0])
+      return { mt: states[0], V: enq[0], J: cnt[0], by: 'hash' };
+    // 指紋沒對到（遊戲改版）→ 退回結構特徵：入列函式含 .canClick、查數函式含 .reduce
+    const e2 = [], c2 = [];
+    for (const fn of exports) {
+      if (typeof fn !== 'function' || fn.length !== 1) continue;
+      const src = Function.prototype.toString.call(fn);
+      if (src.includes('.canClick')) e2.push(fn);
+      else if (src.includes('.reduce')) c2.push(fn);
+    }
+    if (e2.length === 1 && c2.length === 1 && e2[0] !== c2[0])
+      return { mt: states[0], V: e2[0], J: c2[0], by: 'shape' };
+    throw Error('佇列函式不相容');
+  }
+
+  function nqCheckResource(entry) {
+    try {
+      const url = new URL(entry.name, location.href);
+      if (url.origin !== location.origin) return;
+      if (/^\/assets\/app-[\w-]+\.js$/.test(url.pathname)) { NQ.urls.add(url.href); return; }
+      if (/^\/assets\/flags-[\w-]+\.js$/.test(url.pathname)) { NQ.flagsUrl = url.href; return; }
+      if (/\/world-[^/]+\.json$/i.test(url.pathname)) { NQ.worldUrl = url.href; }
+    } catch (e) {}
+  }
+  (function nqObserve() {
+    try {
+      if (window.PerformanceObserver) {
+        const o = new PerformanceObserver(batch => batch.getEntries().forEach(nqCheckResource));
+        o.observe({ type: 'resource', buffered: true });
+      }
+    } catch (e) {}
+    try { performance.getEntriesByType('resource').forEach(nqCheckResource); } catch (e) {}
+  })();
+
+  function nqTryLoad() {
+    if (NQ.ready || NQ.loading) return;
+    if (NQ.urls.size !== 1) return;
+    const [url] = NQ.urls;
+    NQ.loading = true;
+    let p;
+    try { p = import(url); } catch (e) { NQ.loading = false; NQ.error = '模組載入失敗'; return; }
+    p.then(async mod => {
+      try {
+        const g = await nqIdentify(mod);
+        NQ.mod = mod; NQ.mt = g.mt; NQ.V = g.V; NQ.J = g.J; NQ.by = g.by;
+        NQ.ready = true; NQ.error = '';
+        log('NQ 原生佇列已就緒（' + g.by + ' 辨識）');
+      } catch (err) {
+        NQ.ready = false;
+        NQ.error = (err && err.message) || '無法檢查佇列';
+        log('NQ ' + NQ.error + ' → 沿用 DOM 點擊');
+      }
+    }, () => { NQ.error = '模組載入失敗'; log('NQ 模組載入失敗 → 沿用 DOM 點擊'); })
+      .finally(() => { NQ.loading = false; });
+  }
+
+  async function nqEnsureCodes() {
+    if (NQ.codes) return true;
+    const len = NQ.mt && NQ.mt.owner ? NQ.mt.owner.length : 0;
+    if (!len) return false;
+    try {
+      if (NQ.flagsUrl) {
+        const r = await window.fetch(NQ.flagsUrl, { mode: 'same-origin', cache: 'only-if-cached' });
+        if (r && r.ok) {
+          const text = await r.text();
+          const codes = Array.from(text.matchAll(/(?:\{|,)\s*([A-Z]{2}):\s*\[\s*[`"']/g), m => m[1]);
+          if (codes.length === len && codes.length === new Set(codes).size &&
+              codes.includes('TW') && codes.includes('CA')) { NQ.codes = codes; return true; }
+        }
+      }
+    } catch (e) {}
+    try {
+      if (NQ.worldUrl) {
+        const r = await window.fetch(NQ.worldUrl, { cache: 'only-if-cached' });
+        if (r && r.ok) {
+          const j = await r.json();
+          const g = j && j.objects && j.objects.c && j.objects.c.geometries;
+          if (Array.isArray(g) && g.length === len) {
+            const codes = g.map(x => x && x.properties && x.properties.iso);
+            if (codes.every(c => typeof c === 'string' && /^[A-Z]{2}$/.test(c)) &&
+                new Set(codes).size === codes.length) { NQ.codes = codes; return true; }
+          }
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function nqCodeName(code) {
+    const sp = { TW: '台灣', CN: '中國', HK: '香港', MO: '澳門', XK: '科索沃' };
+    if (sp[code]) return sp[code];
+    try { return new Intl.DisplayNames(['zh-TW'], { type: 'region' }).of(code) || ''; } catch (e) { return ''; }
+  }
+  function nqIdOfName(name) {
+    if (!NQ.codes || !name) return -1;
+    const n = String(name).replace(/\s+/g, '');
+    for (let i = 0; i < NQ.codes.length; i++) {
+      const zh = nqCodeName(NQ.codes[i]);
+      if (zh && zh.replace(/\s+/g, '') === n) return i;
+    }
+    return -1;
+  }
+  function nqTeamId() {
+    const m = NQ.mt;
+    if (!m) return -1;
+    if (Number.isInteger(m.myIdx)) return m.myIdx;
+    if (NQ.codes && NQ.nation) return NQ.codes.indexOf(NQ.nation);
+    return -1;
+  }
+
+  function nqReadRests(rows) {
+    if (Array.isArray(rows) && rows.every(r => Array.isArray(r) && Number.isInteger(r[0]) && Number.isFinite(r[1])))
+      NQ.rests = new Map(rows);
+  }
+  function nqServerTime(now) {
+    if (!Number.isFinite(NQ.serverStart)) return NaN;
+    return NQ.serverStart + (now - NQ.localStart) * NQ.timeScale;
+  }
+  function nqRestLeft(teamId, now) {
+    let left = Math.max(0, (NQ.restUntil || 0) - now);
+    const end = NQ.rests.get(teamId);
+    if (end > 0 && Number.isFinite(NQ.serverStart)) left = Math.max(left, (end - nqServerTime(now)) / NQ.timeScale);
+    return Math.max(0, left);
+  }
+  function nqFmtLeft(ms) {
+    if (!Number.isFinite(ms)) return '--:--';
+    const s = Math.ceil(ms / 1000);
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function nqCanDefend(id, teamId, now) {
+    if (!NQ.mt || !NQ.mt.connected) return false;
+    if (NQ.owners[id] !== teamId) return false;
+    if (NQ.aliens && NQ.aliens.on) return false;
+    if (id === teamId) return true;
+    if (nqRestLeft(teamId, now) <= 0) return true;
+    // 休整例外：取得時間距今 < restDefendMin（用鎖定截止時間回推）
+    const end = NQ.locks[id];
+    if (!(Number.isFinite(end) && end > 0 && NQ.lockMin > 0 && NQ.restDefendMin > 0)) return false;
+    return end - NQ.lockMin * 60000 > nqServerTime(now) - NQ.restDefendMin * 60000;
+  }
+  function nqFrontOk(id, teamId) {
+    if (id === teamId) return true;
+    if (!NQ.fronts) return false;   // 非本土需要 myfr 才能判斷戰線
+    const used = new Set(NQ.fronts.d || []);
+    for (const p of NQ.pending) if (p.id !== teamId) used.add(p.id);
+    if (NQ.fronts.dm > 0 && used.size >= NQ.fronts.dm && !used.has(id)) return false;
+    return true;
+  }
+
+  function nqSnapshot(d, initial) {
+    if (!Array.isArray(d.o) || !Array.isArray(d.h) || d.o.length !== d.h.length) return;
+    NQ.lastSnap = Date.now();
+    if (Array.isArray(d.k) && d.k.length === d.o.length) NQ.locks = d.k.slice();
+    else if (initial || NQ.locks.length !== d.o.length) NQ.locks = Array(d.o.length).fill(0);
+    else d.o.forEach((owner, id) => { if (NQ.owners[id] !== owner) NQ.locks[id] = 0; });
+    NQ.owners = d.o.slice(); NQ.holds = d.h.slice();
+    NQ.sinceUpdate.clear();
+  }
+
+  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr)"/;
+  function nqOnMessage(s, data) {
+    if (typeof data !== 'string' || !NQ_EV.test(data)) return;   // O2：其他封包不 JSON.parse
+    let arr;
+    try { arr = JSON.parse(data.slice(2)); } catch (e) { return; }
+    if (!Array.isArray(arr)) return;
+    const ev = arr[0], d = arr[1];
+    if (ev === 'hello' && d && typeof d === 'object') {
+      NQ.nation = (d.me && d.me.nation) || '';
+      NQ.localStart = Date.now();
+      NQ.serverStart = Number.isFinite(d.now) ? d.now : undefined;
+      const ts = d.settings && d.settings.timeScale;
+      NQ.timeScale = Number.isFinite(ts) && ts > 0 ? ts : 1;
+      NQ.lockMin = d.rules && Number.isFinite(d.rules.lockMin) ? d.rules.lockMin : 0;
+      NQ.restDefendMin = d.rules && Number.isFinite(d.rules.restDefendMin) ? d.rules.restDefendMin : 0;
+      NQ.cpsRule = d.rules && Number.isFinite(d.rules.clicksPerSecond) ? d.rules.clicksPerSecond : 0;
+      NQ.rests = new Map();
+      nqReadRests(d.rests);
+      NQ.aliens = d.aliens || null;
+      if (d.s) nqSnapshot(d.s, true);
+      if (d.me && Number.isSafeInteger(d.me.ack)) { NQ.seq = NQ.ack = d.me.ack; }
+      if (d.me && Number.isFinite(d.me.rest)) NQ.restUntil = d.me.rest > 0 ? Date.now() + d.me.rest / NQ.timeScale : 0;
+      NQ.pending = []; NQ.shares = new Map(); NQ.started = new Map(); NQ.sinceUpdate.clear();
+      NQ.uncertain = false;
+      NQ.total = d.me && Number.isFinite(d.me.total) ? d.me.total : undefined;
+      nqTryLoad();
+      return;
+    }
+    if (ev === 'snap' && d) { nqSnapshot(d, false); return; }
+    if (ev === 't' && d) {
+      if (Array.isArray(d.d)) for (const row of d.d) {
+        if (!Array.isArray(row)) continue;
+        const id = row[0], owner = row[1], hold = row[2];
+        if (!Number.isInteger(id) || id < 0 || id >= NQ.holds.length) continue;
+        if (!Number.isInteger(owner) || !Number.isFinite(hold)) continue;
+        NQ.lastSnap = Date.now();
+        NQ.sinceUpdate.delete(id);
+        if (NQ.owners[id] !== owner) NQ.locks[id] = 0;
+        NQ.owners[id] = owner; NQ.holds[id] = hold;
+      }
+      if (Array.isArray(d.f)) for (const flip of d.f) {
+        const id = flip && flip.i;
+        if (Number.isInteger(id) && id >= 0 && id < NQ.locks.length)
+          NQ.locks[id] = Number.isFinite(flip.lk) ? flip.lk : 0;
+      }
+      return;
+    }
+    if (ev === 'rests') { nqReadRests(d); return; }
+    if (ev === 'aliens') { NQ.aliens = d; return; }
+    if (ev === 'myfr') { NQ.fronts = (d && Array.isArray(d.d) && Number.isInteger(d.dm)) ? d : null; return; }
+    if (ev === 'me' && d) {
+      if (Number.isSafeInteger(d.ack)) { NQ.ack = Math.max(NQ.ack, d.ack); nqSettle(d.ack, d.total); }
+      if (Number.isFinite(d.rest)) NQ.restUntil = d.rest > 0 ? Date.now() + d.rest / NQ.timeScale : 0;
+      if (Number.isFinite(d.total)) NQ.total = d.total;
+    }
+  }
+
+  // 觀察遊戲自己送出的 c 批次（含 DOM 點擊），把序號綁到 pending 的原生點擊上
+  function nqOnSend(s, data) {
+    if (typeof data !== 'string' || data.indexOf('42["c",') !== 0) return;
+    try {
+      const arr = JSON.parse(data.slice(2));
+      const rows = arr[1], seq = arr[2];
+      if (!Number.isSafeInteger(seq) || seq <= NQ.seq || !Array.isArray(rows)) { NQ.uncertain = true; return; }
+      NQ.seq = seq;
+      for (const row of rows) {
+        if (!Array.isArray(row) || !Number.isInteger(row[0]) || !Number.isSafeInteger(row[1]) || row[1] <= 0) { NQ.uncertain = true; return; }
+        const match = NQ.pending.filter(p => p.seq === null && p.id === row[0]);
+        for (const p of match.slice(0, row[1])) p.seq = seq;
+      }
+    } catch (e) { NQ.uncertain = true; }
+  }
+
+  function nqSettle(batchAck, balance) {
+    const done = NQ.pending.filter(p => p.seq !== null && p.seq <= batchAck);
+    if (!done.length) return;
+    NQ.pending = NQ.pending.filter(p => !(p.seq !== null && p.seq <= batchAck));
+    if (Number.isFinite(balance) && Number.isFinite(NQ.total) && balance < NQ.total) {
+      const paid = Math.min(done.length, NQ.total - balance);
+      if (paid > 0) { NQ.paid += paid; S.nativePaid = (S.nativePaid || 0) + paid; }
+    }
+    if (Number.isFinite(balance)) NQ.total = balance;
+  }
+
+  function nqCountSent(id) {
+    try {
+      const code = NQ.codes ? NQ.codes[id] : '#' + id;
+      if (!S.nqCountry || typeof S.nqCountry !== 'object') S.nqCountry = {};
+      S.nqCountry[code] = (S.nqCountry[code] || 0) + 1;
+      store.setSoon('nqCountry', S.nqCountry);
+    } catch (e) {}
+  }
+
+  // 缺口加權配額（沿用 win30221 的 allocate 想法）：每輪按「門檻 − 控制度」的缺口比例累加份額
+  function nqPick(teamId, cut) {
+    const now = Date.now();
+    const m = NQ.mt;
+    if (!m || !m.connected) return -1;
+    const pool = [];
+    for (let id = 0; id < NQ.holds.length; id++) {
+      if (NQ.owners[id] !== teamId) continue;
+      const h = NQ.holds[id];
+      if (!(h > 0) || h >= cut * 10) continue;
+      if (!nqCanDefend(id, teamId, now)) continue;
+      if (!nqFrontOk(id, teamId)) continue;
+      if ((NQ.sinceUpdate.get(id) || 0) >= 8) continue;
+      pool.push({ id, gap: cut * 10 - h });
+    }
+    if (!pool.length) return -1;
+    if (!S.gapAlloc) { pool.sort((a, b) => b.gap - a.gap); return pool[0].id; }
+    const sum = pool.reduce((n, p) => n + p.gap, 0) || 1;
+    let best = -1, highest = -Infinity;
+    const next = new Map();
+    for (const p of pool) {
+      const score = (NQ.shares.get(p.id) || 0) + p.gap / sum;
+      next.set(p.id, score);
+      if (score > highest) { best = p.id; highest = score; }
+    }
+    next.set(best, highest - 1);
+    NQ.shares = next;
+    return best;
+  }
+
+  function nqNextWait() {
+    const base = Math.max(125, 1000 / Math.max(1, S.cps), NQ.cpsRule > 0 ? 1000 / NQ.cpsRule : 0);
+    return base * (S.antiDetect ? Math.max(0.8, Math.min(1.3, 1 + gauss() * 0.12)) : (0.8 + Math.random() * 0.4));
+  }
+
+  // 回傳 'clicked'（已用原生佇列送出）｜'wait'（NQ 接管，先別用 DOM 點）｜false（交回 DOM）
+  function nqDefendClick(cut) {
+    const m = NQ.mt;
+    if (!m || !m.connected) return false;
+    if (NQ.uncertain) { status('NQ 序號不同步 → 沿用 DOM'); return false; }
+    const now = Date.now();
+    if (NQ.pending.length >= 8) { status('NQ 等待佇列確認 ' + NQ.pending.length + '/8'); return 'wait'; }
+    if (NQ.pending.length && now - NQ.pending[0].at > 6000) { status('NQ 等待佇列確認（>6s）'); return 'wait'; }
+    if (now - NQ.lastSnap > 6000) { status('NQ 等待最新戰況'); return 'wait'; }
+    if (NQ.aliens && NQ.aliens.on) return false;
+    const team = nqTeamId();
+    if (team < 0) return false;
+    if (!NQ.nation && m.me && m.me.nation) NQ.nation = m.me.nation;   // 沒收到 hello 時用狀態物件補
+    if (m.me && m.me.nation && NQ.nation && m.me.nation !== NQ.nation) return false;
+    if (!m.me || m.me.canClick === false) return false;
+    const rest = nqRestLeft(team, now);
+    if (rest > 0 && NQ.locks.length && !NQ.locks.some((lk, id) => NQ.owners[id] === team && nqCanDefend(id, team, now))) {
+      status('NQ 休整中 ' + nqFmtLeft(rest)); return 'wait';
+    }
+    const id = nqPick(team, cut);
+    if (id < 0) return false;
+    if (typeof NQ.J === 'function') {
+      let queued = 0;
+      try { queued = NQ.J(id); } catch (e) { queued = 0; }
+      if (Number.isSafeInteger(queued) && queued > NQ.pending.filter(p => p.id === id).length) {
+        status('NQ 等待遊戲佇列同步'); return 'wait';
+      }
+    }
+    let ok = false;
+    try { ok = NQ.V(id) === true; } catch (e) { ok = false; }
+    if (!ok) { NQ.error = 'V(id) 拒絕'; log('NQ 入列被拒 → 沿用 DOM'); return false; }
+    NQ.pending.push({ id: id, at: now, seq: null });
+    NQ.sinceUpdate.set(id, (NQ.sinceUpdate.get(id) || 0) + 1);
+    NQ.started.set(id, 1);
+    NQ.sent++;
+    S.nativeSent = (S.nativeSent || 0) + 1;
+    S.sent++;
+    if (S.sent % 10 === 0) saveStats();
+    nqCountSent(id);
+    return 'clicked';
+  }
+
+  // 診斷／測試用
+  try {
+    window.__ccNq = () => ({
+      ready: NQ.ready, error: NQ.error, by: NQ.by, urls: [...NQ.urls],
+      nation: NQ.nation, team: nqTeamId(), sent: NQ.sent, paid: NQ.paid,
+      pending: NQ.pending.length, seq: NQ.seq, ack: NQ.ack, uncertain: NQ.uncertain,
+      rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
+      restLeft: nqRestLeft(nqTeamId(), Date.now()),
+    });
+    window.__ccNqTest = { NQ, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId };
+  } catch (e) {}
   // ── N15 手機友善 CSS ────────────────────────────────
   const stl = document.createElement('style');
   stl.textContent = '#cc-helper-ui{max-width:92vw;max-height:calc(100vh - 90px);display:flex;flex-direction:column}#cc-h-body{overflow-y:auto;overflow-x:hidden;padding-right:2px}#cc-helper-ui button{min-height:26px}#cc-helper-ui button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cc-h-adv>summary{list-style:none}#cc-h-adv>summary::-webkit-details-marker{display:none}@media(max-width:480px){#cc-helper-ui{width:min(92vw,320px);font-size:14px;padding:8px 10px;max-height:calc(100vh - 60px)}#cc-helper-ui button{min-height:34px;font-size:13px}#cc-helper-ui input[type=range]{height:28px}#cc-h-log{max-height:54px}}@media(max-width:360px){#cc-helper-ui{width:94vw;left:3vw;top:56px}}';
@@ -442,6 +845,8 @@
     cb('cc-h-defendfirst', S.defendFirst) + '防守優先：被攻擊國控制度最低的先守（AF2）</label>' +
     cb('cc-h-patrol', S.patrol) + '巡邏防守：己方佔領國 <100% 就去守（AF11）</label>' +
     cb('cc-h-smartsched', S.smartSchedule) + '智慧排程：Frenzy／外星人破例（AA14）</label>' +
+    cb('cc-h-nq', S.nativeQueue) + '原生佇列防守（NQ：不移動地圖，失敗退回 DOM）</label>' +
+    cb('cc-h-gap', S.gapAlloc) + '缺口加權分配（NQ 多目標）</label>' +
     '</div></details>' +
     '</div>' +
     '<div id="cc-h-gB" style="display:none">' +
@@ -657,6 +1062,8 @@
   bindToggle('cc-h-defendfirst', 'defendFirst');
   bindToggle('cc-h-patrol', 'patrol');
   bindToggle('cc-h-smartsched', 'smartSchedule');
+  bindToggle('cc-h-nq', 'nativeQueue');
+  bindToggle('cc-h-gap', 'gapAlloc');
   $('cc-h-keepawake').onchange = () => {
     S.keepAwake = $('cc-h-keepawake').checked; store.set('keepAwake', S.keepAwake);
     if (S.keepAwake && S.running) acquireWake(); else releaseWake();
@@ -705,8 +1112,8 @@
   $('cc-h-imp').onclick = importSettings;
 
   // ── AB3 多設定檔（存／讀整組設定，含國家名單、排程）────
-  const PROFILE_KEYS = ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'autoBounty', 'defendFirst', 'patrol', 'smartSchedule', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule'];
-  const PROFILE_UI = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause', 'cc-h-score': 'scoreMode', 'cc-h-stealth': 'stealth', 'cc-h-autorun': 'autoRun', 'cc-h-guard': 'guard', 'cc-h-anti': 'antiDetect', 'cc-h-votesmart': 'voteSmart', 'cc-h-smartdef': 'smartDefend', 'cc-h-adaptive': 'adaptiveDefend', 'cc-h-defonly': 'defendOnly', 'cc-h-autodefend': 'autoDefend', 'cc-h-keepawake': 'keepAwake', 'cc-h-callhelp': 'autoCallHelp', 'cc-h-bounty': 'autoBounty', 'cc-h-defendfirst': 'defendFirst', 'cc-h-patrol': 'patrol', 'cc-h-smartsched': 'smartSchedule' };
+  const PROFILE_KEYS = ['cps', 'autoJoin', 'autoSwitch', 'autoNext', 'humanRest', 'autoVote', 'notify', 'rotate', 'attackMode', 'autoAlly', 'autoChat', 'autoAllyApply', 'allyAssist', 'alienMode', 'alienPause', 'scoreMode', 'stealth', 'autoRun', 'guard', 'antiDetect', 'voteSmart', 'smartDefend', 'adaptiveDefend', 'defendOnly', 'autoDefend', 'keepAwake', 'autoCallHelp', 'autoBounty', 'defendFirst', 'patrol', 'smartSchedule', 'nativeQueue', 'gapAlloc', 'countryAllow', 'countryDeny', 'webhookFilter', 'hourlyCap', 'dailyCap', 'webhook', 'schedule'];
+  const PROFILE_UI = { 'cc-h-join': 'autoJoin', 'cc-h-switch': 'autoSwitch', 'cc-h-next': 'autoNext', 'cc-h-rest': 'humanRest', 'cc-h-vote': 'autoVote', 'cc-h-notify': 'notify', 'cc-h-rotate': 'rotate', 'cc-h-attack': 'attackMode', 'cc-h-ally': 'autoAlly', 'cc-h-chat': 'autoChat', 'cc-h-allyapply': 'autoAllyApply', 'cc-h-allyassist': 'allyAssist', 'cc-h-alien': 'alienMode', 'cc-h-alienpause': 'alienPause', 'cc-h-score': 'scoreMode', 'cc-h-stealth': 'stealth', 'cc-h-autorun': 'autoRun', 'cc-h-guard': 'guard', 'cc-h-anti': 'antiDetect', 'cc-h-votesmart': 'voteSmart', 'cc-h-smartdef': 'smartDefend', 'cc-h-adaptive': 'adaptiveDefend', 'cc-h-defonly': 'defendOnly', 'cc-h-autodefend': 'autoDefend', 'cc-h-keepawake': 'keepAwake', 'cc-h-callhelp': 'autoCallHelp', 'cc-h-bounty': 'autoBounty', 'cc-h-defendfirst': 'defendFirst', 'cc-h-patrol': 'patrol', 'cc-h-smartsched': 'smartSchedule', 'cc-h-nq': 'nativeQueue', 'cc-h-gap': 'gapAlloc' };
   function snapshotSettings() { const o = {}; for (const k of PROFILE_KEYS) o[k] = S[k]; return o; }
   function applySnapshot(o) {
     for (const k of PROFILE_KEYS) if (k in o) { S[k] = o[k]; store.set(k, o[k]); }
@@ -1918,6 +2325,21 @@
       const br = stt.btn.getBoundingClientRect();
       for (let i = 0; i < 2; i++) document.dispatchEvent(new MouseEvent('mousemove', { clientX: br.x + Math.random() * br.width, clientY: br.y + Math.random() * br.height, bubbles: true }));
     }
+    // NQ：原生佇列防守（可用時取代 DOM 點擊；任何失敗都退回 DOM）
+    if (S.nativeQueue && NQ.ready && /防守|守住|Defend|keep it/i.test(stt.text)) {
+      let nqr = false;
+      try { nqr = nqDefendClick(defendCut); } catch (e) { nqr = false; }
+      if (nqr === 'clicked') {
+        status('NQ 原生佇列防守（F4 停止）'); stat();
+        S.timer = WT.later(loop, nqNextWait());
+        return;
+      }
+      if (nqr === 'wait') {
+        stat();
+        S.timer = WT.later(loop, 700);
+        return;
+      }
+    }
     fireClaim(stt.btn);
     if (S.humanRest) {
       S.restCount++;
@@ -1949,6 +2371,7 @@
     S.timer = WT.later(loop, wait);
   }
 
+  let nqLockHeld = false, nqLockRelease = null;
   function start() {
     // P5：分頁實例鎖
     const own = instOwner();
@@ -1959,6 +2382,16 @@
       return;
     }
     instBeat();
+    // NQ：navigator.locks 多分頁互斥（另一分頁已持有 → 這頁不啟動）
+    if (navigator.locks && !nqLockHeld) {
+      try {
+        navigator.locks.request('cc-helper.run', { ifAvailable: true }, lock => {
+          if (!lock) { log('NQ navigator.locks：其他分頁持有 → 本頁停止'); if (S.running) stop(); status('NQ 其他分頁正在執行', true); return; }
+          nqLockHeld = true;
+          return new Promise(res => { nqLockRelease = res; }).then(() => { nqLockHeld = false; nqLockRelease = null; });
+        }).catch(() => {});
+      } catch (e) {}
+    }
     S.running = true; S.paused = false; S.pauseReason = ''; S.manualStop = false;
     goBtn.textContent = T.stop; goBtn.style.background = '#c0392b';
     store.set('wasRunning', true);
@@ -1969,6 +2402,7 @@
   }
   function stop() {
     S.running = false; if (S.timer) WT.cancel(S.timer);
+    try { if (nqLockRelease) nqLockRelease(); } catch (e) {}
     goBtn.textContent = T.start; goBtn.style.background = '#2d6cdf';
     store.set('wasRunning', false); saveStats();
     bcSend({ t: 'stop' });
@@ -2139,6 +2573,8 @@
       }
     } catch (e) {}
     if (S.running) instBeat();
+    // NQ：若已看到唯一 app-*.js 但還沒收到 hello，仍嘗試載入模組（補救 hello 漏收）
+    try { if (!NQ.ready && !NQ.loading && NQ.urls.size === 1) nqTryLoad(); } catch (e) {}
     // Z10：外星人事件倒數（chip 顯示「外星人入侵 剩餘 X」）
     try {
       const alChip = document.querySelector('button.chip.event.aliens');

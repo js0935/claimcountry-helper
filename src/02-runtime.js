@@ -173,7 +173,9 @@
           seen.add(this);
           this.addEventListener('message', ev => {
             try {
-              if (typeof ev.data !== 'string' || ev.data.indexOf('42["me"') !== 0) return;   // O2：只 parse me 封包
+              if (typeof ev.data !== 'string') return;
+              try { nqOnMessage(this, ev.data); } catch (e) {}   // NQ：原生佇列狀態（hello/snap/t/rests/myfr/me）
+              if (ev.data.indexOf('42["me"') !== 0) return;   // O2：只 parse me 封包
               const arr = JSON.parse(ev.data.slice(2));
               if (Array.isArray(arr) && arr[0] === 'me' && arr[1] && typeof arr[1] === 'object') {
                 const m = arr[1];
@@ -209,6 +211,7 @@
           this.addEventListener('open', () => { S.wsClosed = false; });
         }
         if (typeof data === 'string' && data.startsWith('42["c"')) S.gameSent++;
+        try { nqOnSend(this, data); } catch (e) {}   // NQ：原生佇列 ack 對帳
       } catch (e) {}
       return origSend.apply(this, arguments);
     };

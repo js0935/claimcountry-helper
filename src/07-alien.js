@@ -177,6 +177,21 @@
       const br = stt.btn.getBoundingClientRect();
       for (let i = 0; i < 2; i++) document.dispatchEvent(new MouseEvent('mousemove', { clientX: br.x + Math.random() * br.width, clientY: br.y + Math.random() * br.height, bubbles: true }));
     }
+    // NQ：原生佇列防守（可用時取代 DOM 點擊；任何失敗都退回 DOM）
+    if (S.nativeQueue && NQ.ready && /防守|守住|Defend|keep it/i.test(stt.text)) {
+      let nqr = false;
+      try { nqr = nqDefendClick(defendCut); } catch (e) { nqr = false; }
+      if (nqr === 'clicked') {
+        status('NQ 原生佇列防守（F4 停止）'); stat();
+        S.timer = WT.later(loop, nqNextWait());
+        return;
+      }
+      if (nqr === 'wait') {
+        stat();
+        S.timer = WT.later(loop, 700);
+        return;
+      }
+    }
     fireClaim(stt.btn);
     if (S.humanRest) {
       S.restCount++;
@@ -208,6 +223,7 @@
     S.timer = WT.later(loop, wait);
   }
 
+  let nqLockHeld = false, nqLockRelease = null;
   function start() {
     // P5：分頁實例鎖
     const own = instOwner();
@@ -218,6 +234,16 @@
       return;
     }
     instBeat();
+    // NQ：navigator.locks 多分頁互斥（另一分頁已持有 → 這頁不啟動）
+    if (navigator.locks && !nqLockHeld) {
+      try {
+        navigator.locks.request('cc-helper.run', { ifAvailable: true }, lock => {
+          if (!lock) { log('NQ navigator.locks：其他分頁持有 → 本頁停止'); if (S.running) stop(); status('NQ 其他分頁正在執行', true); return; }
+          nqLockHeld = true;
+          return new Promise(res => { nqLockRelease = res; }).then(() => { nqLockHeld = false; nqLockRelease = null; });
+        }).catch(() => {});
+      } catch (e) {}
+    }
     S.running = true; S.paused = false; S.pauseReason = ''; S.manualStop = false;
     goBtn.textContent = T.stop; goBtn.style.background = '#c0392b';
     store.set('wasRunning', true);
@@ -228,6 +254,7 @@
   }
   function stop() {
     S.running = false; if (S.timer) WT.cancel(S.timer);
+    try { if (nqLockRelease) nqLockRelease(); } catch (e) {}
     goBtn.textContent = T.start; goBtn.style.background = '#2d6cdf';
     store.set('wasRunning', false); saveStats();
     bcSend({ t: 'stop' });
