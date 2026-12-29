@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.22
+// @version      11.23
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.22';
+  const VERSION = '11.23';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -692,6 +692,19 @@
     } catch (e) {}
   }
 
+  // live 實測：狀態物件有 clickers(Int16Array)、atk(Int16Array, -1=未被攻擊)；<30% 也算被攻擊
+  function nqAttacked(id, teamId) {
+    const m = NQ.mt;
+    if (!m) return false;
+    if (id === teamId) return true;                                  // 本土永遠可守
+    const ck = m.clickers ? m.clickers[id] : 0;
+    if (ck > 0) return true;                                         // 有點擊者
+    if (NQ.holds[id] > 0 && NQ.holds[id] < 300) return true;          // 控制度 < 30%
+    const atk = m.atk ? m.atk[id] : -1;
+    if (atk >= 0) return true;                                       // 被進攻中
+    return false;
+  }
+
   // 缺口加權配額（沿用 win30221 的 allocate 想法）：每輪按「門檻 − 控制度」的缺口比例累加份額
   function nqPick(teamId, cut) {
     const now = Date.now();
@@ -702,6 +715,7 @@
       if (NQ.owners[id] !== teamId) continue;
       const h = NQ.holds[id];
       if (!(h > 0) || h >= cut * 10) continue;
+      if (!nqAttacked(id, teamId)) continue;                         // 只守被攻擊的領土，避免浪費點數
       if (!nqCanDefend(id, teamId, now)) continue;
       if (!nqFrontOk(id, teamId)) continue;
       if ((NQ.sinceUpdate.get(id) || 0) >= 8) continue;

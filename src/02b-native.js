@@ -308,6 +308,19 @@
     } catch (e) {}
   }
 
+  // live 實測：狀態物件有 clickers(Int16Array)、atk(Int16Array, -1=未被攻擊)；<30% 也算被攻擊
+  function nqAttacked(id, teamId) {
+    const m = NQ.mt;
+    if (!m) return false;
+    if (id === teamId) return true;                                  // 本土永遠可守
+    const ck = m.clickers ? m.clickers[id] : 0;
+    if (ck > 0) return true;                                         // 有點擊者
+    if (NQ.holds[id] > 0 && NQ.holds[id] < 300) return true;          // 控制度 < 30%
+    const atk = m.atk ? m.atk[id] : -1;
+    if (atk >= 0) return true;                                       // 被進攻中
+    return false;
+  }
+
   // 缺口加權配額（沿用 win30221 的 allocate 想法）：每輪按「門檻 − 控制度」的缺口比例累加份額
   function nqPick(teamId, cut) {
     const now = Date.now();
@@ -318,6 +331,7 @@
       if (NQ.owners[id] !== teamId) continue;
       const h = NQ.holds[id];
       if (!(h > 0) || h >= cut * 10) continue;
+      if (!nqAttacked(id, teamId)) continue;                         // 只守被攻擊的領土，避免浪費點數
       if (!nqCanDefend(id, teamId, now)) continue;
       if (!nqFrontOk(id, teamId)) continue;
       if ((NQ.sinceUpdate.get(id) || 0) >= 8) continue;

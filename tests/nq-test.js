@@ -57,11 +57,19 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('hello → total 載入', NQ.total === 120);
   NQ.lastSnap = Date.now();
 
-  // 3) 缺口加權挑目標：id1 缺口 500 > id0 缺口 100；非本土需 myfr
+  // 3) 缺口加權挑目標：id1 缺口 500 > id0 缺口 100；非本土需 myfr 且被攻擊
+  mt.clickers = new w.Int16Array([0, 1, 0]);
+  mt.atk = new w.Int16Array([-1, -1, -1]);
   NQ.fronts = null;
   ok('無 myfr → 非本土不可選（只選 id0）', T.nqPick(0, 100) === 0);
   NQ.fronts = { d: [], dm: 1 };
   ok('有 myfr → 選缺口最大 id1', T.nqPick(0, 100) === 1);
+  mt.clickers = new w.Int16Array([0, 0, 0]);
+  ok('非被攻擊領土不選（只守本土 id0）', T.nqPick(0, 100) === 0);
+  mt.atk = new w.Int16Array([-1, 0, -1]);
+  ok('atk>=0 視為被攻擊 → 可選 id1', T.nqPick(0, 100) === 1);
+  mt.atk = new w.Int16Array([-1, -1, -1]);
+  mt.clickers = new w.Int16Array([0, 1, 0]);
   NQ.fronts = { d: [1], dm: 1 };
   ok('戰線已滿且 id 已在戰線 → 可選', T.nqFrontOk(1, 0) === true);
   ok('戰線已滿且新 id → 不可選', T.nqFrontOk(2, 0) === false);
