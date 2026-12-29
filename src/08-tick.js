@@ -312,7 +312,8 @@
       S.aiAdvice = adv; store.set('aiAdvice', adv);
       logAI('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
       notify('Claim Your Country', 'AI 建議：' + adv.action + (adv.target ? ' → ' + adv.target : ''));
-      if (S.aiAuto || S.aiManage) aiApply(adv);
+      if (S.aiAuto) aiApply(adv);                                   // 自動套用建議（動作＋設定）
+      else if (S.aiManage && adv.settings) aiApplySettings(adv.settings); // 只開「AI 顧問管理」→ 只調設定，不自動執行動作
       return adv;
     } catch (e) {
       aiFailAt = Date.now() + 60000;

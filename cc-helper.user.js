@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.57
+// @version      11.58
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -115,7 +115,7 @@
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
     aiLog: store.get('aiLog', []) || [],
   };
-  const VERSION = '11.57';
+  const VERSION = '11.58';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -3299,7 +3299,8 @@
       S.aiAdvice = adv; store.set('aiAdvice', adv);
       logAI('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
       notify('Claim Your Country', 'AI 建議：' + adv.action + (adv.target ? ' → ' + adv.target : ''));
-      if (S.aiAuto || S.aiManage) aiApply(adv);
+      if (S.aiAuto) aiApply(adv);                                   // 自動套用建議（動作＋設定）
+      else if (S.aiManage && adv.settings) aiApplySettings(adv.settings); // 只開「AI 顧問管理」→ 只調設定，不自動執行動作
       return adv;
     } catch (e) {
       aiFailAt = Date.now() + 60000;

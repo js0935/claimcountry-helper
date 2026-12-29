@@ -75,6 +75,6 @@
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
     aiLog: store.get('aiLog', []) || [],
   };
-  const VERSION = '11.57';
+  const VERSION = '11.58';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
