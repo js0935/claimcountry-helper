@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.44**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.46**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -125,6 +125,20 @@ Claim Your Country 是一款「用點擊佔領世界地圖」的多人網頁遊�
 | Q25 | 一鍵回報 | 開 GitHub issue 草稿（附診斷 JSON） |
 | W1 / W2 | 選擇器健康檢查 | 找不到 `button.claim` 時列出候選按鈕與 class；優先以 class／aria-label 找按鈕 |
 | W8 / W7 / P11 | 低調模式 / 震動 / 主題 | 面板半透明＋靜音；手機震動；亮暗主題跟隨系統 |
+
+### 原生佇列（NQ，v11.21 起）與 AI 顧問
+
+| 編號 | 功能 | 說明 |
+|---|---|---|
+| NQ-1 | 模組辨識 | 找同源 `app-*.js` → 狀態物件形狀＋函式原始碼 SHA-256 指紋（`3f2f…` 入列 `V`、`e970…` 查數 `J`）；對不上退回結構特徵（`.canClick`／`.reduce`），再失敗沿用 DOM 點擊 |
+| NQ-2 | 防守 | 只守被攻擊的己方領土（`clickers>0`／`hold<30%`／`atk>=0`／本土）＋ `drifts` 快漂回的征服地（100% 也補）；缺口加權配額；休整／鎖定例外、`myfr` 戰線（`fronts.d`／`dm`） |
+| NQ-3 | 進攻 | 鏡射遊戲 `Qc()` 閘門（`lock`／`cdUntil`／別人正在打 `atk`／`fronts.a`／`aliens`／休整／投票目標）；`war_hour` 無視鎖定與冷卻 |
+| NQ-4 | 投票 | `votes.on` 時自動投目標、票對齊目標（續期 15 分）、目標被鎖定改投替代；領先者差 1 票優先補票 |
+| NQ-5 | 對帳 | 監聽 `42["c",…]` 批次綁 `seq`、`me.ack` 結算；pending 上限 8／6 秒不重送 |
+| NQ-6 | 外星人 | `aliens.on` 直接 `V(9999)` 打母艦（不必開 overlay）；人類落後（`hp>human`）提醒一次 |
+| NQ-7 | crew／help | 進攻時每 3 秒 emit `crew`；`me.crew` 未滿 → 60 秒一次 emit `help`（CALL FOR HELP） |
+| NQ-8 | 變更偵測 | `nqAppBundle`／`mainBundle` 檔名變更 → log＋通知；辨識失敗也通知（退回 DOM 點擊） |
+| AI | AI 顧問（OpenCode） | 面板勾選＋`AI` 鈕設 key／模型／間隔；走 `GM_xmlhttpRequest`（避開頁面 CSP）；建議的 `targetId`／`target` 給 NQ 選目標加分；`aiManage` 可調設定（5 分鐘節流、可還原） |
 
 ### 自主與穩定
 
