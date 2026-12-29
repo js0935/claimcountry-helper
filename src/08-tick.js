@@ -297,7 +297,7 @@
       S.aiAdvice = adv; store.set('aiAdvice', adv);
       log('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
       notify('Claim Your Country', 'AI 建議：' + adv.action + (adv.target ? ' → ' + adv.target : ''));
-      if (S.aiAuto) aiApply(adv);
+      if (S.aiAuto || S.aiManage) aiApply(adv);
       return adv;
     } catch (e) {
       aiFailAt = Date.now() + 60000;

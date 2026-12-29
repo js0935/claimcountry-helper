@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.42
+// @version      11.43
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -111,7 +111,7 @@
     aiInterval: store.get('aiInterval', 60), aiAuto: store.get('aiAuto', false), aiAdvice: store.get('aiAdvice', null), aiAt: 0,
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.42';
+  const VERSION = '11.43';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1009,7 +1009,7 @@
   }
 
   // ── NQ 原生投票：大國（voteFrom 10+ 國）沒有投票目標就不能 claim ──────────
-  function nqVotePick(myIdx, now) {
+  function nqVotePick(myIdx, now, exclude) {
     const m = NQ.mt;
     const v = NQ.votes;
     if (!m || !v) return -1;
@@ -1021,7 +1021,7 @@
     const sNow = nqServerTime(now);
     let best = -1, bestScore = -Infinity;
     for (let id = 0; id < NQ.holds.length; id++) {
-      if (id === myIdx) continue;
+      if (id === myIdx || id === exclude) continue;
       const owner = NQ.owners[id];
       if (owner === myIdx || nqAllyOf(owner, myIdx)) continue;
       if (NQ.aliens && NQ.aliens.on) continue;
@@ -1057,10 +1057,18 @@
     if (myIdx < 0) return false;
     let id = -1;
     if (v.t >= 0) {
-      if (v.my === v.t) return false;                   // 已有目標且票已對齊 → 不用投
-      id = v.t;                                         // 票對齊目前目標（點目標可續期 voteTtlMin 15 分）
+      const tLocked = NQ.locks[v.t] > nqServerTime(now);   // 目標被鎖定（剛翻轉）→ 投不了，推動換目標
+      if (tLocked) {
+        const alt = nqVotePick(myIdx, now, v.t);
+        if (alt < 0 || v.my === alt) return false;
+        id = alt;
+        log('NQ 目標 #' + v.t + ' 被鎖定 → 改投替代 #' + alt);
+      } else {
+        if (v.my === v.t) return false;                   // 已有目標且票已對齊 → 不用投
+        id = v.t;                                         // 票對齊目前目標（點目標可續期 voteTtlMin 15 分）
+      }
     } else {
-      id = nqVotePick(myIdx, now);                      // 沒目標 → 挑最佳目標發起
+      id = nqVotePick(myIdx, now);                        // 沒目標 → 挑最佳目標發起
     }
     if (id < 0 || v.my === id) return false;
     NQ.voteAt = now;
@@ -3171,7 +3179,7 @@
       S.aiAdvice = adv; store.set('aiAdvice', adv);
       log('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
       notify('Claim Your Country', 'AI 建議：' + adv.action + (adv.target ? ' → ' + adv.target : ''));
-      if (S.aiAuto) aiApply(adv);
+      if (S.aiAuto || S.aiManage) aiApply(adv);
       return adv;
     } catch (e) {
       aiFailAt = Date.now() + 60000;

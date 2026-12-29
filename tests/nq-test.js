@@ -364,6 +364,20 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('crew 未滿 → emit help', sent3.includes('42["help",1]'));
   NQ.pending = []; NQ.sock = null; mt.me.crew = null;
 
+  // 26) 目標被鎖定 → 改投替代目標（推動換目標）
+  NQ.owners = [0, 1, 1]; NQ.holds = [1000, 500, 900];
+  NQ.locks = [0, 0, Date.now() + 600000]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.events = []; NQ.drifts = new Map(); NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  NQ.pending = []; NQ.lastSnap = Date.now(); NQ.resist = new Set(); NQ.bounty = null; NQ.aiTarget = -1; NQ.aiTargetAt = 0;
+  mt.clickers = new w.Int16Array([0, 0, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  mt.atkN = null; mt.defN = null; mt.superIdx = -1;
+  NQ.votes = { on: true, t: 2, need: 3, top: [[2, 3]], go: 0, no: [], my: -1, myNo: -1 };
+  const sent4 = [];
+  NQ.sock = { readyState: 1, send: s => sent4.push(s) };
+  NQ.voteAt = 0;
+  ok('目標 #2 被鎖定 → 改投替代 id1', T.nqVoteTick() === true && sent4[0] === '42["vote",1]' && NQ.votes.my === 1);
+  NQ.votes = null; NQ.sock = null; NQ.locks = [0, 0, 0];
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

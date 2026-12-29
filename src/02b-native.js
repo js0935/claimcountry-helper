@@ -620,7 +620,7 @@
   }
 
   // ── NQ 原生投票：大國（voteFrom 10+ 國）沒有投票目標就不能 claim ──────────
-  function nqVotePick(myIdx, now) {
+  function nqVotePick(myIdx, now, exclude) {
     const m = NQ.mt;
     const v = NQ.votes;
     if (!m || !v) return -1;
@@ -632,7 +632,7 @@
     const sNow = nqServerTime(now);
     let best = -1, bestScore = -Infinity;
     for (let id = 0; id < NQ.holds.length; id++) {
-      if (id === myIdx) continue;
+      if (id === myIdx || id === exclude) continue;
       const owner = NQ.owners[id];
       if (owner === myIdx || nqAllyOf(owner, myIdx)) continue;
       if (NQ.aliens && NQ.aliens.on) continue;
@@ -668,10 +668,18 @@
     if (myIdx < 0) return false;
     let id = -1;
     if (v.t >= 0) {
-      if (v.my === v.t) return false;                   // 已有目標且票已對齊 → 不用投
-      id = v.t;                                         // 票對齊目前目標（點目標可續期 voteTtlMin 15 分）
+      const tLocked = NQ.locks[v.t] > nqServerTime(now);   // 目標被鎖定（剛翻轉）→ 投不了，推動換目標
+      if (tLocked) {
+        const alt = nqVotePick(myIdx, now, v.t);
+        if (alt < 0 || v.my === alt) return false;
+        id = alt;
+        log('NQ 目標 #' + v.t + ' 被鎖定 → 改投替代 #' + alt);
+      } else {
+        if (v.my === v.t) return false;                   // 已有目標且票已對齊 → 不用投
+        id = v.t;                                         // 票對齊目前目標（點目標可續期 voteTtlMin 15 分）
+      }
     } else {
-      id = nqVotePick(myIdx, now);                      // 沒目標 → 挑最佳目標發起
+      id = nqVotePick(myIdx, now);                        // 沒目標 → 挑最佳目標發起
     }
     if (id < 0 || v.my === id) return false;
     NQ.voteAt = now;
