@@ -312,12 +312,13 @@
 
   function aiApplySettings(st) {
     if (!st || typeof st !== 'object') return;
-    const changed = [];
+    if (Date.now() - (S.aiSetAt || 0) < 300000) { log('AI 設定變更過於頻繁（5 分鐘一次）→ 略過'); return; }
+    const changed = [], prev = {};
     try {
       for (const k of AI_BOOL_KEYS) {
         if (Object.prototype.hasOwnProperty.call(st, k)) {
           const v = !!st[k];
-          if (S[k] !== v) { S[k] = v; store.set(k, v); changed.push(k + '=' + v); }
+          if (S[k] !== v) { prev[k] = S[k]; S[k] = v; store.set(k, v); changed.push(k + '=' + v); }
           try { const el = $(AI_UI_ID[k]); if (el && el.type === 'checkbox') el.checked = v; } catch (e) {}
         }
       }
@@ -327,12 +328,13 @@
           let v = Number(st[k]);
           if (!Number.isFinite(v)) continue;
           v = Math.max(rng[0], Math.min(rng[1], Math.round(v)));
-          if (S[k] !== v) { S[k] = v; store.set(k, v); changed.push(k + '=' + v); }
+          if (S[k] !== v) { prev[k] = S[k]; S[k] = v; store.set(k, v); changed.push(k + '=' + v); }
           if (k === 'cps') { try { const el = $('cc-h-cps'); if (el) el.value = v; const lv = $('cc-h-cpsv'); if (lv) lv.textContent = v; } catch (e) {} }
         }
       }
     } catch (e) {}
     if (changed.length) {
+      S.aiSetAt = Date.now(); S.aiPrev = prev; store.set('aiPrev', prev);   // 5 分鐘節流＋可還原快照
       S.aiChanges.push({ t: Date.now(), c: changed });
       while (S.aiChanges.length > 30) S.aiChanges.shift();
       store.set('aiChanges', S.aiChanges);
@@ -374,6 +376,21 @@
     let au = null;
     try { au = prompt('自動套用 AI 建議？(y/n)', S.aiAuto ? 'y' : 'n'); } catch (e) {}
     if (au !== null) { S.aiAuto = /^y/i.test(au.trim()); store.set('aiAuto', S.aiAuto); }
+    // AI 上次改過的設定可還原
+    if (S.aiPrev && typeof S.aiPrev === 'object' && Object.keys(S.aiPrev).length) {
+      let u = null;
+      try { u = prompt('還原 AI 上次改的設定（' + Object.keys(S.aiPrev).join(', ') + '）？(y/n)', 'n'); } catch (e) {}
+      if (u && /^y/i.test(u.trim())) {
+        let n = 0;
+        for (const k in S.aiPrev) {
+          S[k] = S.aiPrev[k]; store.set(k, S.aiPrev[k]); n++;
+          try { const el = $(AI_UI_ID[k]); if (el && el.type === 'checkbox') el.checked = !!S.aiPrev[k]; } catch (e) {}
+        }
+        try { if (S.aiPrev.cps !== undefined) { const el = $('cc-h-cps'); if (el) el.value = S.aiPrev.cps; const lv = $('cc-h-cpsv'); if (lv) lv.textContent = S.aiPrev.cps; } } catch (e) {}
+        S.aiPrev = null; store.set('aiPrev', null);
+        log('AI 設定已還原（' + n + ' 項）');
+      }
+    }
     log('AI 顧問：' + (S.aiKey ? 'key 已設' : '無 key') + ' / ' + S.aiModel + ' / 每 ' + S.aiInterval + 's / 自動套用 ' + (S.aiAuto ? '開' : '關'));
   }
 
