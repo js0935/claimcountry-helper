@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.56
+// @version      11.57
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -113,8 +113,9 @@
     aiInterval: store.get('aiInterval', 60), aiAuto: store.get('aiAuto', false), aiAdvice: store.get('aiAdvice', null), aiAt: 0,
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
+    aiLog: store.get('aiLog', []) || [],
   };
-  const VERSION = '11.56';
+  const VERSION = '11.57';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -409,7 +410,7 @@
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
     bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0, warnedAlien: false,
-    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(), alienErr: '', warnedAlienOff: false, codesBusy: false,
+    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(), alienErr: '', warnedAlienOff: false, codesBusy: false, codesAt: 0, codesTries: 0,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -665,7 +666,7 @@
       if (d.me && Number.isSafeInteger(d.me.ack)) { NQ.seq = NQ.ack = d.me.ack; }
       if (d.me && Number.isFinite(d.me.rest)) NQ.restUntil = d.me.rest > 0 ? Date.now() + d.me.rest / NQ.timeScale : 0;
       NQ.pending = []; NQ.shares = new Map(); NQ.started = new Map(); NQ.sinceUpdate.clear();
-      NQ.uncertain = false;
+      NQ.uncertain = false; NQ.codesTries = 0;
       NQ.total = d.me && Number.isFinite(d.me.total) ? d.me.total : undefined;
       nqTryLoad();
       return;
@@ -1141,7 +1142,10 @@
     if (!NQ.ready) return;
     const m = NQ.mt;
     nqCheckRules();
-    if (!NQ.codes && !NQ.codesBusy) { NQ.codesBusy = true; nqEnsureCodes().catch(() => {}).finally(() => { NQ.codesBusy = false; }); }
+    if (!NQ.codes && !NQ.codesBusy && Date.now() - (NQ.codesAt || 0) > 5000 && (NQ.codesTries || 0) < 20) {
+      NQ.codesBusy = true; NQ.codesAt = Date.now(); NQ.codesTries = (NQ.codesTries || 0) + 1;
+      nqEnsureCodes().catch(() => {}).finally(() => { NQ.codesBusy = false; });
+    }
     try {
       const se = NQ.season;
       if (se && Number.isFinite(se.endsAt) && !NQ.warnedSeason) {
@@ -1355,6 +1359,7 @@
     '<div id="cc-h-gC" style="display:none">' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
     '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:340px;overflow-y:auto;line-height:1.35"></div>' +
+    '<div id="cc-h-ailog" style="color:#7fb2ff;font-size:11px;margin-top:6px;padding-top:4px;border-top:1px solid #2a2f3a;white-space:pre-wrap;max-height:150px;overflow-y:auto;line-height:1.35"></div>' +
     '</div>' +
     '</div>';
   // Z2：面板文字多語系（en 全譯；ja/ko 缺的用 en 補）
@@ -1499,7 +1504,8 @@
   // O4/O16：DOM 寫入節流（250ms），tick 每秒強制刷新一次
   let _lastStatAt = 0, _lastLogAt = 0, _lastBarsAt = 0;
   function stat(force) { const now = Date.now(); if (!force && now - _lastStatAt < 250) return; _lastStatAt = now; const rate = S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0; statEl.textContent = T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + ' (' + rate + '%) · 拒絕 ' + Math.max(0, S.sent - S.accepted) + (S.paused ? ' · ⚠' : ''); }
-  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-30).join('\n'); }
+  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-30).join('\n'); renderAiLog(); }
+  function renderAiLog() { try { const el = $('cc-h-ailog'); if (el) el.textContent = (S.aiLog || []).slice(-20).join('\n'); } catch (e) {} }
   function refreshQuota() {
     if (!S.me) { quotaEl.textContent = T.quotaWait; return; }
     const m = S.me;
@@ -3249,6 +3255,17 @@
     });
   }
 
+  function aiLogAdd(msg) {
+    try {
+      S.aiLog.push('[' + new Date().toTimeString().slice(0, 8) + '] ' + msg);
+      while (S.aiLog.length > 40) S.aiLog.shift();
+      store.set('aiLog', S.aiLog);
+      try { renderAiLog(); } catch (e) {}
+    } catch (e) {}
+  }
+
+  function logAI(msg) { try { log(msg); } catch (e) {} aiLogAdd(msg); }
+
   async function aiAsk() {
     if (aiBusy || !S.aiKey || !S.running) return null;
     if (Date.now() - (S.aiAt || 0) < (S.aiInterval || 60) * 1000) return null;
@@ -3269,24 +3286,24 @@
       if (!(r.status >= 200 && r.status < 300)) {
         const ra = r.retryAfter;
         aiFailAt = Date.now() + (ra ? Math.min(+ra || 600, 3600) * 1000 : 60000);
-        log('AI 失敗 HTTP ' + r.status + (ra ? '（Retry-After ' + ra + 's）' : ''));
+        logAI('AI 失敗 HTTP ' + r.status + (ra ? '（Retry-After ' + ra + 's）' : ''));
         return null;
       }
       let j = null;
-      try { j = JSON.parse(r.text); } catch (e) { log('AI 回覆非 JSON：' + String(r.text || '').slice(0, 80)); return null; }
+      try { j = JSON.parse(r.text); } catch (e) { logAI('AI 回覆非 JSON：' + String(r.text || '').slice(0, 80)); return null; }
       const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
       const text = msg.content || msg.reasoning_content || '';   // 推理模型可能把內容放 reasoning_content
       const m = text.match(/\{[\s\S]*\}/);
       const adv = m ? JSON.parse(m[0]) : null;
-      if (!adv) { log('AI 回覆無法解析：' + text.slice(0, 80)); return null; }
+      if (!adv) { logAI('AI 回覆無法解析：' + text.slice(0, 80)); return null; }
       S.aiAdvice = adv; store.set('aiAdvice', adv);
-      log('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
+      logAI('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
       notify('Claim Your Country', 'AI 建議：' + adv.action + (adv.target ? ' → ' + adv.target : ''));
       if (S.aiAuto || S.aiManage) aiApply(adv);
       return adv;
     } catch (e) {
       aiFailAt = Date.now() + 60000;
-      log('AI 錯誤：' + (e && e.message ? e.message : e));
+      logAI('AI 錯誤：' + (e && e.message ? e.message : e));
       return null;
     } finally { aiBusy = false; }
   }
@@ -3297,7 +3314,7 @@
 
   function aiApplySettings(st) {
     if (!st || typeof st !== 'object') return;
-    if (Date.now() - (S.aiSetAt || 0) < 300000) { log('AI 設定變更過於頻繁（5 分鐘一次）→ 略過'); return; }
+    if (Date.now() - (S.aiSetAt || 0) < 300000) { logAI('AI 設定變更過於頻繁（5 分鐘一次）→ 略過'); return; }
     const changed = [], prev = {};
     try {
       for (const k of AI_BOOL_KEYS) {
@@ -3323,7 +3340,7 @@
       S.aiChanges.push({ t: Date.now(), c: changed });
       while (S.aiChanges.length > 30) S.aiChanges.shift();
       store.set('aiChanges', S.aiChanges);
-      log('AI 調整設定：' + changed.join(', '));
+      logAI('AI 調整設定：' + changed.join(', '));
       notify('Claim Your Country', 'AI 已調整 ' + changed.length + ' 項設定');
     }
   }
@@ -3341,7 +3358,7 @@
       if (NQ.ready) {
         try {
           const id = Number.isInteger(adv.targetId) ? adv.targetId : (adv.target ? nqIdOfName(adv.target) : -1);
-          if (id >= 0) { NQ.aiTarget = id; NQ.aiTargetAt = Date.now(); log('AI 目標 → ' + (adv.target || ('#' + id)) + ' (#' + id + ')'); }
+          if (id >= 0) { NQ.aiTarget = id; NQ.aiTargetAt = Date.now(); logAI('AI 目標 → ' + (adv.target || ('#' + id)) + ' (#' + id + ')'); }
         } catch (e) {}
       }
     } catch (e) {}
@@ -3376,10 +3393,10 @@
         }
         try { if (S.aiPrev.cps !== undefined) { const el = $('cc-h-cps'); if (el) el.value = S.aiPrev.cps; const lv = $('cc-h-cpsv'); if (lv) lv.textContent = S.aiPrev.cps; } } catch (e) {}
         S.aiPrev = null; store.set('aiPrev', null);
-        log('AI 設定已還原（' + n + ' 項）');
+        logAI('AI 設定已還原（' + n + ' 項）');
       }
     }
-    log('AI 顧問：' + (S.aiKey ? 'key 已設' : '無 key') + ' / ' + S.aiModel + ' / 每 ' + S.aiInterval + 's / 自動套用 ' + (S.aiAuto ? '開' : '關'));
+    logAI('AI 顧問：' + (S.aiKey ? 'key 已設' : '無 key') + ' / ' + S.aiModel + ' / 每 ' + S.aiInterval + 's / 自動套用 ' + (S.aiAuto ? '開' : '關'));
   }
 
   function aiTick() {

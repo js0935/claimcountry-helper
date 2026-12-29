@@ -268,6 +268,17 @@
     });
   }
 
+  function aiLogAdd(msg) {
+    try {
+      S.aiLog.push('[' + new Date().toTimeString().slice(0, 8) + '] ' + msg);
+      while (S.aiLog.length > 40) S.aiLog.shift();
+      store.set('aiLog', S.aiLog);
+      try { renderAiLog(); } catch (e) {}
+    } catch (e) {}
+  }
+
+  function logAI(msg) { try { log(msg); } catch (e) {} aiLogAdd(msg); }
+
   async function aiAsk() {
     if (aiBusy || !S.aiKey || !S.running) return null;
     if (Date.now() - (S.aiAt || 0) < (S.aiInterval || 60) * 1000) return null;
@@ -288,24 +299,24 @@
       if (!(r.status >= 200 && r.status < 300)) {
         const ra = r.retryAfter;
         aiFailAt = Date.now() + (ra ? Math.min(+ra || 600, 3600) * 1000 : 60000);
-        log('AI 失敗 HTTP ' + r.status + (ra ? '（Retry-After ' + ra + 's）' : ''));
+        logAI('AI 失敗 HTTP ' + r.status + (ra ? '（Retry-After ' + ra + 's）' : ''));
         return null;
       }
       let j = null;
-      try { j = JSON.parse(r.text); } catch (e) { log('AI 回覆非 JSON：' + String(r.text || '').slice(0, 80)); return null; }
+      try { j = JSON.parse(r.text); } catch (e) { logAI('AI 回覆非 JSON：' + String(r.text || '').slice(0, 80)); return null; }
       const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
       const text = msg.content || msg.reasoning_content || '';   // 推理模型可能把內容放 reasoning_content
       const m = text.match(/\{[\s\S]*\}/);
       const adv = m ? JSON.parse(m[0]) : null;
-      if (!adv) { log('AI 回覆無法解析：' + text.slice(0, 80)); return null; }
+      if (!adv) { logAI('AI 回覆無法解析：' + text.slice(0, 80)); return null; }
       S.aiAdvice = adv; store.set('aiAdvice', adv);
-      log('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
+      logAI('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
       notify('Claim Your Country', 'AI 建議：' + adv.action + (adv.target ? ' → ' + adv.target : ''));
       if (S.aiAuto || S.aiManage) aiApply(adv);
       return adv;
     } catch (e) {
       aiFailAt = Date.now() + 60000;
-      log('AI 錯誤：' + (e && e.message ? e.message : e));
+      logAI('AI 錯誤：' + (e && e.message ? e.message : e));
       return null;
     } finally { aiBusy = false; }
   }
@@ -316,7 +327,7 @@
 
   function aiApplySettings(st) {
     if (!st || typeof st !== 'object') return;
-    if (Date.now() - (S.aiSetAt || 0) < 300000) { log('AI 設定變更過於頻繁（5 分鐘一次）→ 略過'); return; }
+    if (Date.now() - (S.aiSetAt || 0) < 300000) { logAI('AI 設定變更過於頻繁（5 分鐘一次）→ 略過'); return; }
     const changed = [], prev = {};
     try {
       for (const k of AI_BOOL_KEYS) {
@@ -342,7 +353,7 @@
       S.aiChanges.push({ t: Date.now(), c: changed });
       while (S.aiChanges.length > 30) S.aiChanges.shift();
       store.set('aiChanges', S.aiChanges);
-      log('AI 調整設定：' + changed.join(', '));
+      logAI('AI 調整設定：' + changed.join(', '));
       notify('Claim Your Country', 'AI 已調整 ' + changed.length + ' 項設定');
     }
   }
@@ -360,7 +371,7 @@
       if (NQ.ready) {
         try {
           const id = Number.isInteger(adv.targetId) ? adv.targetId : (adv.target ? nqIdOfName(adv.target) : -1);
-          if (id >= 0) { NQ.aiTarget = id; NQ.aiTargetAt = Date.now(); log('AI 目標 → ' + (adv.target || ('#' + id)) + ' (#' + id + ')'); }
+          if (id >= 0) { NQ.aiTarget = id; NQ.aiTargetAt = Date.now(); logAI('AI 目標 → ' + (adv.target || ('#' + id)) + ' (#' + id + ')'); }
         } catch (e) {}
       }
     } catch (e) {}
@@ -395,10 +406,10 @@
         }
         try { if (S.aiPrev.cps !== undefined) { const el = $('cc-h-cps'); if (el) el.value = S.aiPrev.cps; const lv = $('cc-h-cpsv'); if (lv) lv.textContent = S.aiPrev.cps; } } catch (e) {}
         S.aiPrev = null; store.set('aiPrev', null);
-        log('AI 設定已還原（' + n + ' 項）');
+        logAI('AI 設定已還原（' + n + ' 項）');
       }
     }
-    log('AI 顧問：' + (S.aiKey ? 'key 已設' : '無 key') + ' / ' + S.aiModel + ' / 每 ' + S.aiInterval + 's / 自動套用 ' + (S.aiAuto ? '開' : '關'));
+    logAI('AI 顧問：' + (S.aiKey ? 'key 已設' : '無 key') + ' / ' + S.aiModel + ' / 每 ' + S.aiInterval + 's / 自動套用 ' + (S.aiAuto ? '開' : '關'));
   }
 
   function aiTick() {

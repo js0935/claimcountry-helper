@@ -79,6 +79,7 @@
     '<div id="cc-h-gC" style="display:none">' +
     '<div id="cc-h-stat" style="color:#8a94a6;font-size:12px;margin-top:6px">' + T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + '</div>' +
     '<div id="cc-h-log" style="color:#667;font-size:11px;margin-top:6px;white-space:pre-wrap;max-height:340px;overflow-y:auto;line-height:1.35"></div>' +
+    '<div id="cc-h-ailog" style="color:#7fb2ff;font-size:11px;margin-top:6px;padding-top:4px;border-top:1px solid #2a2f3a;white-space:pre-wrap;max-height:150px;overflow-y:auto;line-height:1.35"></div>' +
     '</div>' +
     '</div>';
   // Z2：面板文字多語系（en 全譯；ja/ko 缺的用 en 補）
@@ -223,7 +224,8 @@
   // O4/O16：DOM 寫入節流（250ms），tick 每秒強制刷新一次
   let _lastStatAt = 0, _lastLogAt = 0, _lastBarsAt = 0;
   function stat(force) { const now = Date.now(); if (!force && now - _lastStatAt < 250) return; _lastStatAt = now; const rate = S.sent ? Math.min(100, Math.round(S.accepted / S.sent * 100)) : 0; statEl.textContent = T.sent + S.sent + T.times + T.accepted + S.accepted + T.times + ' (' + rate + '%) · 拒絕 ' + Math.max(0, S.sent - S.accepted) + (S.paused ? ' · ⚠' : ''); }
-  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-30).join('\n'); }
+  function renderLog(force) { const now = Date.now(); if (!force && now - _lastLogAt < 250) return; _lastLogAt = now; logEl.textContent = S.log.slice(-30).join('\n'); renderAiLog(); }
+  function renderAiLog() { try { const el = $('cc-h-ailog'); if (el) el.textContent = (S.aiLog || []).slice(-20).join('\n'); } catch (e) {} }
   function refreshQuota() {
     if (!S.me) { quotaEl.textContent = T.quotaWait; return; }
     const m = S.me;
