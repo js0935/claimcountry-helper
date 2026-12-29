@@ -1,6 +1,6 @@
 # 發佈統計
 
-> 由 `scripts/fetch-stats.mjs` 自動產生（GitHub Actions 每日執行），最後更新：2026-12-28 04:27:07 UTC
+> 由 `scripts/fetch-stats.mjs` 自動產生（GitHub Actions 每日執行），最後更新：2026-12-29 05:42:01 UTC
 
 ## Greasy Fork（腳本 612153）
 
