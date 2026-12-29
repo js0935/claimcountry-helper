@@ -361,6 +361,8 @@
         const cap = Math.max(R.atkCapBase || 30, (R.atkCapRatio || 2) * defN);
         if (atkN > cap) gap += 800;
       }
+      // 我方進入反抗期（resistFrom 60+ 國）：敵人打我的征服地 1.5× → 守征服地加權
+      if (id !== teamId && NQ.resist && NQ.resist.has(teamId)) gap += 500;
       if (id === teamId) {
         if (nqEventOn('double_defense', now)) gap += 1500;
         // 家園優勢（homeBoostMax 2×）：被更大的國家打時，守本土加權
@@ -530,6 +532,7 @@
       }
       const own = NQ.owners[id];
       if (own !== id && NQ.resist && NQ.resist.has(own)) score += 250; // 反抗期：打大國征服地 1.5×
+      if (m.superIdx >= 0 && own === m.superIdx) score += 200;       // 超級大國：各國可同時打其征服地 +20% 攻力（coalitionBonus）
       const restEnd = NQ.rests.get(own) || 0;
       if (restEnd > nqServerTime(now)) score += 200;               // 對方休整中（不能防守）
       pool.push({ id, score });

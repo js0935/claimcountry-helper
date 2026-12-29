@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.31
+// @version      11.32
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.31';
+  const VERSION = '11.32';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -746,6 +746,8 @@
         const cap = Math.max(R.atkCapBase || 30, (R.atkCapRatio || 2) * defN);
         if (atkN > cap) gap += 800;
       }
+      // 我方進入反抗期（resistFrom 60+ 國）：敵人打我的征服地 1.5× → 守征服地加權
+      if (id !== teamId && NQ.resist && NQ.resist.has(teamId)) gap += 500;
       if (id === teamId) {
         if (nqEventOn('double_defense', now)) gap += 1500;
         // 家園優勢（homeBoostMax 2×）：被更大的國家打時，守本土加權
@@ -915,6 +917,7 @@
       }
       const own = NQ.owners[id];
       if (own !== id && NQ.resist && NQ.resist.has(own)) score += 250; // 反抗期：打大國征服地 1.5×
+      if (m.superIdx >= 0 && own === m.superIdx) score += 200;       // 超級大國：各國可同時打其征服地 +20% 攻力（coalitionBonus）
       const restEnd = NQ.rests.get(own) || 0;
       if (restEnd > nqServerTime(now)) score += 200;               // 對方休整中（不能防守）
       pool.push({ id, score });

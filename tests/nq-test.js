@@ -243,6 +243,24 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   NQ.pending = []; NQ.aliens = { on: false, inv: [] };
   ok('aliens.on=false → 不送', T.nqAlienTap() === false);
 
+  // 18) 超級大國 +20% 攻力（superIdx）；我方反抗期守征服地加權
+  NQ.owners = [0, 1, 2]; NQ.holds = [1000, 600, 500];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.events = []; NQ.votes = null; NQ.drifts = new Map(); NQ.fronts = { a: [], d: [], am: 3, dm: 3 };
+  NQ.pending = []; NQ.lastSnap = Date.now();
+  mt.clickers = new w.Int16Array([0, 0, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  mt.atkN = null; mt.defN = null; mt.superIdx = -1;
+  ok('無 superIdx → 打控制度較低的 id2', T.nqAttackPick(0, Date.now()) === 2);
+  mt.superIdx = 1;
+  ok('superIdx=1 → 打超級大國征服地 id1 加分', T.nqAttackPick(0, Date.now()) === 1);
+  mt.superIdx = -1;
+  NQ.owners = [0, 0, 1]; NQ.holds = [300, 500, 1000]; NQ.shares = new Map();
+  mt.clickers = new w.Int16Array([0, 1, 0]); NQ.resist = new Set();
+  ok('一般 → 守缺口較大的本土 id0', T.nqPick(0, 100) === 0);
+  NQ.resist = new Set([0]); NQ.shares = new Map();
+  ok('我方反抗期 → 守征服地 id1 加權', T.nqPick(0, 100) === 1);
+  NQ.resist = new Set(); NQ.shares = new Map();
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');
