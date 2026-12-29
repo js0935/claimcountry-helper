@@ -337,6 +337,18 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('AI 目標過期（>5 分）→ 回 id1', T.nqAttackPick(0, Date.now()) === 1);
   NQ.aiTarget = -1; NQ.aiTargetAt = 0;
 
+  // 24) 外星人領先提醒（aliens.hp > human → 輸了掉 2–5 國）
+  NQ.warnedAlien = false;
+  NQ.aliens = { on: true, hp: 100, human: 50, inv: [] };
+  T.nqTickHousekeeping();
+  ok('外星人領先 → warnedAlien', NQ.warnedAlien === true);
+  NQ.aliens = { on: true, hp: 50, human: 100, inv: [] };
+  T.nqTickHousekeeping();
+  ok('人類領先 → 不重複提醒', NQ.warnedAlien === true);
+  NQ.aliens = { on: false, hp: 0, human: 0, inv: [] };
+  T.nqTickHousekeeping();
+  ok('外星人事件結束 → 重置 warnedAlien', NQ.warnedAlien === false);
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

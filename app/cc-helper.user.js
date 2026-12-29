@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.39
+// @version      11.40
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -110,7 +110,7 @@
     aiEnabled: store.get('aiEnabled', false), aiKey: store.get('aiKey', ''), aiModel: store.get('aiModel', 'deepseek-v4.1-flash-free'),
     aiInterval: store.get('aiInterval', 60), aiAuto: store.get('aiAuto', false), aiAdvice: store.get('aiAdvice', null), aiAt: 0,
   };
-  const VERSION = '11.39';
+  const VERSION = '11.40';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -404,7 +404,7 @@
     shares: new Map(), started: new Map(), uncertain: false, total: undefined, paused: false,
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
-    bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0,
+    bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0, warnedAlien: false,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -1078,6 +1078,17 @@
         NQ.warnedMissions = true;
         log('NQ 今日任務全完成（+' + (ms.allBonus || 0) + '）');
       }
+    } catch (e) {}
+    // 外星人事件：人類落後（hp > human）→ 提醒一次（外星人贏了各國掉 2–5 個征服地）
+    try {
+      const al = NQ.aliens;
+      if (al && al.on && Number.isFinite(al.hp) && Number.isFinite(al.human)) {
+        if (al.hp > al.human && !NQ.warnedAlien) {
+          NQ.warnedAlien = true;
+          log('NQ 外星人領先（人類 ' + al.human + ' vs 外星人 ' + al.hp + '）→ 快打母艦');
+          notify('Claim Your Country', '外星人領先，快打母艦避免掉國', 'warn');
+        }
+      } else if (!al || !al.on) NQ.warnedAlien = false;
     } catch (e) {}
   }
 
