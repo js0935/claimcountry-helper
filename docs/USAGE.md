@@ -1,4 +1,4 @@
-﻿# 使用教學（Claim Your Country 點擊助手 v11.47）
+﻿# 使用教學（Claim Your Country 點擊助手 v11.55）
 
 ## 一、安裝
 
@@ -262,11 +262,11 @@
 
 | 階段 | 助手行為 |
 |---|---|
-| 事件開始 | `button.chip.event.aliens` 出現 → 狀態列顯示「外星人模式 · 已打 N 次」 |
-| 面板未開 | 自動點 `button.alien-pill`（👽 對抗外星人） |
-| 面板已開 | 對 `button.ship`（點選母艦）送 `pointerdown`，隨機座標、依 cps 間隔 |
+| 事件開始 | `button.chip.event.aliens` 出現（或 `state.aliens.on`）→ 狀態列顯示「外星人模式 · 已打 N 次」；`war_hour` 15 分前／`aliens` 5 分前會先通知 |
+| 打母艦 | NQ 可用時直接 `V(9999)`（同遊戲 `jr(9999)`，不必開 overlay）；失敗才退回 DOM：點 `button.alien-pill` 開面板 → 對 `button.ship` 送 `pointerdown` |
 | 點數用完 | `.ab-mine` 顯示「剩餘 0 次點選」→ 停手（若勾了暫停，則回到一般點擊） |
-| 事件結束 | 記 log「P18 外星人事件結束（共打 N 次）」並自動關面板 |
+| 打不了 | log 一次「外星人模式：無法攻擊（原因）」；`alienMode` 關閉時顯示「外星人入侵中（外星人模式關閉）」且不白點 claim |
+| 事件結束 | `alienEnd` 事件或 `aliens.end` 過期 → 視為結束；log「P18 外星人事件結束（共打 N 次）」並自動關面板 |
 
 ## 八、資料存放
 
