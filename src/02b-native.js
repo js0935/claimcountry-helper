@@ -614,7 +614,10 @@
     const v = NQ.votes;
     if (!m || !v) return -1;
     const noMap = new Map(Array.isArray(v.no) ? v.no : []);
-    const top = Array.isArray(v.top) && v.top[0] ? v.top[0][0] : -1;
+    const topRow = Array.isArray(v.top) && v.top[0] ? v.top[0] : null;
+    const top = topRow ? topRow[0] : -1;
+    const need = Number.isFinite(v.need) ? v.need : 3;
+    const nearTop = topRow && topRow[1] >= need - 1;   // 領先者差 1 票就達標 → 優先把票補給它
     const sNow = nqServerTime(now);
     let best = -1, bestScore = -Infinity;
     for (let id = 0; id < NQ.holds.length; id++) {
@@ -625,7 +628,7 @@
       if (NQ.locks[id] > sNow) continue;                 // 鎖定中先別投
       const ck = m.clickers ? m.clickers[id] : 0;
       let score = 1000 - NQ.holds[id] + ck * 80;
-      if (id === top) score += 300;                      // 收斂到目前領先者
+      if (id === top) score += 300 + (nearTop ? 500 : 0);   // 收斂到目前領先者（差 1 票就達標 → 更優先）
       if (noMap.get(owner)) score -= 400;                // 有人投反對票（votes.no 以國家為單位）
       if (owner !== id && NQ.resist && NQ.resist.has(owner)) score += 150;  // 反抗期打大國征服地 1.5×
       if (score > bestScore) { bestScore = score; best = id; }
@@ -728,6 +731,8 @@
       const defPow = m.me.power * (nqEventOn('double_defense', now) ? (R.doubleDefense || 2) : 1);
       attackFirst = atkPow >= defPow * 0.75;   // 小國先攻；大國（攻力衰減）先守
     }
+    // 帝國休息（me.rk = [再拿幾個新國家就休息, 休息分鐘]）：下一 claim 就會休息 → 先把該守的守好
+    if (m && m.me && Array.isArray(m.me.rk) && m.me.rk[0] === 1) attackFirst = false;
     const tryAtk = () => {
       if (S.defendOnly) return null;
       let r = false; try { r = nqAttackClick(); } catch (e) { r = false; }
@@ -756,6 +761,7 @@
       pending: NQ.pending.length, seq: NQ.seq, ack: NQ.ack, uncertain: NQ.uncertain,
       rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
+      rk: NQ.mt && NQ.mt.me ? NQ.mt.me.rk : null,
     });
     window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping };
   } catch (e) {}

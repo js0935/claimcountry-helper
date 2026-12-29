@@ -143,6 +143,7 @@
     if (tickN % 2 === 0) { try { joinTick(); } catch (e) {} }
     if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} try { callHelpTick(); } catch (e) {} try { bountyTick(); } catch (e) {} try { if (tickN % 30 === 0 && S.patrol !== false) patrolOwned(); } catch (e) {} }
     if (tickN % 15 === 0) { try { chatTask(); } catch (e) {} try { allyTask(); } catch (e) {} }
+    try { aiTick(); } catch (e) {}
   }
   // O6：DOM 變動（按鈕文字／事件 chip 變化）時提早跑 tick，最多 400ms 一次
   (function observeDom() {
@@ -185,6 +186,119 @@
       if (typeof GM_xmlhttpRequest === 'function') {
         GM_xmlhttpRequest({ method: 'GET', url, onload: r => onText(r.responseText), onerror: () => {} });
       }
+    } catch (e) {}
+  })();
+
+
+  // ══ AI 顧問（OpenCode Console API）══════════════════════════════════
+  const AI_BASE = 'https://opencode.ai/inference/openai/v1';
+  let aiBusy = false, aiFailAt = 0;
+
+  function aiSysPrompt() {
+    return [
+      '你是 Claim Your Country 的策略顧問。玩家目標：提高勝率、佔領更多國家。',
+      '你會收到 JSON 遊戲狀態（hold=本國控制度0-100, hourly/daily=今日點擊進度, countries=被攻擊清單 name/control/hot）。',
+      '只回傳一行 JSON：{"action":"defend|attack|vote|wait","target":"國家名或null","reason":"40字內","confidence":0~1}',
+      'defend=先守本國(control 低於 100 先守)；attack=打 control 最低的目標；vote=投票；wait=先不動。',
+    ].join('\n');
+  }
+
+  function aiState() {
+    const out = {
+      myName: S.myName || null, hold: S.hold,
+      hourly: S.hourly, daily: S.daily,
+      claims: S.claims.length, engage: S.engage,
+      frenzy: !!S.frenzy,
+      myCountries: S.myCountries || 0,
+      running: !!S.running,
+      countries: [],
+    };
+    try {
+      const rows = [...document.querySelectorAll('div.lrow')];
+      out.countries = rows.slice(0, 12).map(r => ({ name: nmOf(r), control: ctrlOf(r), hot: hotOf(r) }));
+    } catch (e) {}
+    return out;
+  }
+
+  async function aiAsk() {
+    if (aiBusy || !S.aiKey || !S.running) return null;
+    if (Date.now() - (S.aiAt || 0) < (S.aiInterval || 60) * 1000) return null;
+    if (Date.now() < aiFailAt) return null;
+    aiBusy = true; S.aiAt = Date.now();
+    try {
+      const res = await fetch(AI_BASE + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.aiKey },
+        body: JSON.stringify({
+          model: S.aiModel || 'deepseek-v4.1-flash-free',
+          max_tokens: 200, temperature: 0.3,
+          messages: [
+            { role: 'system', content: aiSysPrompt() },
+            { role: 'user', content: JSON.stringify(aiState()) },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        const ra = res.headers.get('retry-after');
+        aiFailAt = Date.now() + (ra ? Math.min(+ra || 600, 3600) * 1000 : 60000);
+        log('AI 失敗 HTTP ' + res.status + (ra ? '（Retry-After ' + ra + 's）' : ''));
+        return null;
+      }
+      const j = await res.json();
+      const text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+      const m = text.match(/\{[\s\S]*\}/);
+      const adv = m ? JSON.parse(m[0]) : null;
+      if (!adv) { log('AI 回覆無法解析：' + text.slice(0, 80)); return null; }
+      S.aiAdvice = adv; store.set('aiAdvice', adv);
+      log('AI 建議 ' + adv.action + (adv.target ? ' → ' + adv.target : '') + '：' + (adv.reason || ''));
+      notify('Claim Your Country', 'AI 建議：' + adv.action + (adv.target ? ' → ' + adv.target : ''));
+      if (S.aiAuto) aiApply(adv);
+      return adv;
+    } catch (e) {
+      aiFailAt = Date.now() + 60000;
+      log('AI 錯誤：' + (e && e.message ? e.message : e));
+      return null;
+    } finally { aiBusy = false; }
+  }
+
+  async function aiApply(adv) {
+    if (!adv) return;
+    try {
+      if (adv.action === 'defend') { S.defendFirst = true; store.set('defendFirst', true); await autoSwitchToAttacked(); }
+      else if (adv.action === 'attack') { S.attackMode = true; store.set('attackMode', true); await autoSwitchToAttacked(); }
+      else if (adv.action === 'vote') { S.autoVote = true; store.set('autoVote', true); autoVoteTick(); }
+      else { S.noDefendUntil = Date.now() + 60000; }
+    } catch (e) {}
+  }
+
+  function aiEdit() {
+    let k = null;
+    try { k = prompt('OpenCode Console API key（oc_sk_...）', S.aiKey || ''); } catch (e) {}
+    if (k === null) return;
+    S.aiKey = k.trim(); store.set('aiKey', S.aiKey);
+    let m = null;
+    try { m = prompt('模型（預設 deepseek-v4.1-flash-free；免費模型每日有 request 上限）', S.aiModel || 'deepseek-v4.1-flash-free'); } catch (e) {}
+    if (m !== null) { S.aiModel = m.trim() || 'deepseek-v4.1-flash-free'; store.set('aiModel', S.aiModel); }
+    let iv = null;
+    try { iv = prompt('每隔幾秒問一次 AI（預設 60）', String(S.aiInterval || 60)); } catch (e) {}
+    if (iv !== null) { const n = parseInt(iv, 10); if (n >= 10) { S.aiInterval = n; store.set('aiInterval', n); } }
+    let au = null;
+    try { au = prompt('自動套用 AI 建議？(y/n)', S.aiAuto ? 'y' : 'n'); } catch (e) {}
+    if (au !== null) { S.aiAuto = /^y/i.test(au.trim()); store.set('aiAuto', S.aiAuto); }
+    log('AI 顧問：' + (S.aiKey ? 'key 已設' : '無 key') + ' / ' + S.aiModel + ' / 每 ' + S.aiInterval + 's / 自動套用 ' + (S.aiAuto ? '開' : '關'));
+  }
+
+  function aiTick() {
+    if (!S.aiEnabled || !S.aiKey || !S.running) return;
+    aiAsk();
+  }
+
+  (function bindAiUi() {
+    try {
+      const on = $('cc-h-ai-on');
+      if (on) on.onchange = () => { S.aiEnabled = on.checked; store.set('aiEnabled', S.aiEnabled); };
+      const btn = $('cc-h-ai');
+      if (btn) btn.onclick = aiEdit;
     } catch (e) {}
   })();
 

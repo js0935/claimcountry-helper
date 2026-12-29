@@ -299,6 +299,29 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('bountyWon → 清除', NQ.bounty === null);
   ok('清除後 → 回到 id1', T.nqAttackPick(0, Date.now()) === 1);
 
+  // 21) 帝國休息前先守（me.rk[0]===1 → 下一 claim 就休息）
+  NQ.owners = [0, 0, 1]; NQ.holds = [900, 500, 500];
+  NQ.locks = [0, 0, 0]; NQ.cdUntil = 0; NQ.restUntil = 0; NQ.aliens = { on: false, inv: [] };
+  NQ.drifts = new Map(); NQ.fronts = { a: [], d: [], am: 3, dm: 3 }; NQ.pending = []; NQ.lastSnap = Date.now();
+  mt.clickers = new w.Int16Array([0, 1, 0]); mt.atk = new w.Int16Array([-1, -1, -1]); mt.atkUntil = new w.Float64Array([0, 0, 0]);
+  NQ.events = [{ type: 'war_hour', start: 0, end: Date.now() + 60000 }];
+  mt.me.rk = [3, 5];
+  ok('war_hour + rk[0]=3 → 先攻', T.nqStep().what === 'attack');
+  NQ.pending = [];
+  mt.me.rk = [1, 5];
+  ok('rk[0]=1（下一 claim 就休息）→ 先守', T.nqStep().what === 'defend');
+  NQ.pending = []; mt.me.rk = null; NQ.events = [];
+
+  // 22) votes.top 差 1 票 → 優先補給領先者
+  NQ.owners = [0, 1, 1]; NQ.holds = [1000, 500, 900]; NQ.resist = new Set(); NQ.bounty = null;
+  NQ.fronts = { a: [], d: [], am: 3, dm: 3 }; NQ.locks = [0, 0, 0]; NQ.aliens = { on: false, inv: [] };
+  mt.clickers = new w.Int16Array([0, 0, 0]);
+  NQ.votes = { on: true, t: -1, need: 3, top: [[2, 1]], go: 0, no: [], my: -1, myNo: -1 };
+  ok('top 差 2 票 → 仍選控制度較低的 id1', T.nqVotePick(0, Date.now()) === 1);
+  NQ.votes = { on: true, t: -1, need: 3, top: [[2, 2]], go: 0, no: [], my: -1, myNo: -1 };
+  ok('top 差 1 票 → 補給領先者 id2', T.nqVotePick(0, Date.now()) === 2);
+  NQ.votes = null;
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');
