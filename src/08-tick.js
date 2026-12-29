@@ -141,7 +141,7 @@
     } catch (e) {}
     if (location.href !== S.lastHref) { S.lastHref = location.href; log('P16 路由 → ' + location.pathname + location.search); }
     if (tickN % 2 === 0) { try { joinTick(); } catch (e) {} }
-    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} try { callHelpTick(); } catch (e) {} try { bountyTick(); } catch (e) {} try { if (tickN % 30 === 0 && S.patrol !== false) patrolOwned(); } catch (e) {} }
+    if (tickN % 5 === 0) { try { checkDisconnect(); } catch (e) {} try { autoVoteTick(); } catch (e) {} try { autoAllyTick(); } catch (e) {} try { callHelpTick(); } catch (e) {} try { bountyTick(); } catch (e) {} try { if (tickN % 30 === 0 && S.patrol !== false && !(S.nativeQueue && NQ.ready)) patrolOwned(); } catch (e) {} }
     if (tickN % 15 === 0) { try { chatTask(); } catch (e) {} try { allyTask(); } catch (e) {} }
     try { aiTick(); } catch (e) {}
   }

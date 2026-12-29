@@ -153,7 +153,7 @@
         status('保護中，' + Math.ceil(stt.waitMs / 1000) + 's 後自動續點'); stat();
         S.timer = WT.later(loop, Math.max(800, Math.min(30000, stt.waitMs + 600))); return;
       }
-      if (S.autoNext) { status(T.protected); autoNextTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 300 : 5000); }); return; }
+      if (S.autoNext && !(S.nativeQueue && NQ.ready)) { status(T.protected); autoNextTarget().then(ok => { if (S.running) S.timer = WT.later(loop, ok ? 300 : 5000); }); return; }
       S.paused = true; status(T.protected); S.timer = WT.later(loop, 1500); return;
     }
     // X14 / Y6：智慧防守 — 正在守自己國家且控制度已達門檻（預設 100，自適應開=60）→ 改去打目標國
