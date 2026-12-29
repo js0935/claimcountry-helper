@@ -197,6 +197,16 @@
     if (end > 0 && Number.isFinite(NQ.serverStart)) left = Math.max(left, (end - nqServerTime(now)) / NQ.timeScale);
     return Math.max(0, left);
   }
+  // 外星人事件是否進行中：aliens.on 且未過 end（避免沒收到 alienEnd／aliens on:false 時卡在事件中）
+  function nqAlienOn(now) {
+    const al = NQ.aliens;
+    if (!al || !al.on) return false;
+    if (Number.isFinite(al.end)) {
+      const t = Number.isFinite(now) ? nqServerTime(now) : nqServerTime(Date.now());
+      if (Number.isFinite(t) && al.end < t) return false;
+    }
+    return true;
+  }
   function nqFmtLeft(ms) {
     if (!Number.isFinite(ms)) return '--:--';
     const s = Math.ceil(ms / 1000);
@@ -205,7 +215,7 @@
   function nqCanDefend(id, teamId, now) {
     if (!NQ.mt || !NQ.mt.connected) return false;
     if (NQ.owners[id] !== teamId) return false;
-    if (NQ.aliens && NQ.aliens.on) return false;
+    if (nqAlienOn()) return false;
     if (id === teamId) return true;
     if (nqRestLeft(teamId, now) <= 0) return true;
     // 休整例外：取得時間距今 < restDefendMin（用鎖定截止時間回推）
@@ -232,7 +242,7 @@
     NQ.sinceUpdate.clear();
   }
 
-  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|myfr|events|drifts|resist|votes|season|bounty|bountyWon|gift|giftWon|newYear)"/;
+  const NQ_EV = /^42\["(hello|me|snap|t|rests|aliens|alienEnd|myfr|events|drifts|resist|votes|season|bounty|bountyWon|gift|giftWon|newYear)"/;
   function nqOnMessage(s, data) {
     if (typeof data !== 'string' || !NQ_EV.test(data)) return;   // O2：其他封包不 JSON.parse
     let arr;
@@ -288,6 +298,7 @@
     }
     if (ev === 'rests') { nqReadRests(d); return; }
     if (ev === 'aliens') { NQ.aliens = d; return; }
+    if (ev === 'alienEnd') { NQ.aliens = Object.assign({}, NQ.aliens || {}, { on: false, inv: [] }); return; }
     if (ev === 'myfr') { NQ.fronts = (d && Array.isArray(d.d) && Number.isInteger(d.dm)) ? d : null; return; }
     if (ev === 'events') { NQ.events = Array.isArray(d) ? d : []; return; }
     if (ev === 'drifts') { NQ.drifts = new Map(Array.isArray(d) ? d : []); return; }
@@ -448,7 +459,7 @@
     if (NQ.pending.length >= 8) { status('NQ 等待佇列確認 ' + NQ.pending.length + '/8'); return 'wait'; }
     if (NQ.pending.length && now - NQ.pending[0].at > 6000) { status('NQ 等待佇列確認（>6s）'); return 'wait'; }
     if (now - NQ.lastSnap > 6000) { status('NQ 等待最新戰況'); return 'wait'; }
-    if (NQ.aliens && NQ.aliens.on) return false;
+    if (nqAlienOn()) return false;
     const team = nqTeamId();
     if (team < 0) return false;
     if (!NQ.nation && m.me && m.me.nation) NQ.nation = m.me.nation;   // 沒收到 hello 時用狀態物件補
@@ -536,7 +547,7 @@
     if (id === myIdx) return false;
     const owner = NQ.owners[id];
     if (owner === myIdx || nqAllyOf(owner, myIdx)) return false;    // 只打非己方、非盟友
-    if (NQ.aliens && NQ.aliens.on) return false;
+    if (nqAlienOn()) return false;
     if (nqAlienInvLeft(id, now) > 0) return false;
     const war = nqEventOn('war_hour', now);
     if (!war && NQ.locks[id] > nqServerTime(now)) return false;     // 翻轉鎖定中
@@ -593,7 +604,7 @@
     nqSyncFromState();
     if (NQ.paused || m.paused === true) { status('NQ 遊戲暫停中'); return 'wait'; }
     if (NQ.uncertain) return false;
-    if (NQ.aliens && NQ.aliens.on) return false;
+    if (nqAlienOn()) return false;
     const now = Date.now();
     if (NQ.pending.length >= 8) { status('NQ 等待佇列確認 ' + NQ.pending.length + '/8'); return 'wait'; }
     if (NQ.pending.length && now - NQ.pending[0].at > 6000) { status('NQ 等待佇列確認（>6s）'); return 'wait'; }
@@ -649,7 +660,7 @@
       if (id === myIdx || id === exclude) continue;
       const owner = NQ.owners[id];
       if (owner === myIdx || nqAllyOf(owner, myIdx)) continue;
-      if (NQ.aliens && NQ.aliens.on) continue;
+      if (nqAlienOn()) continue;
       if (NQ.locks[id] > sNow) continue;                 // 鎖定中先別投
       const ck = m.clickers ? m.clickers[id] : 0;
       let score = 1000 - NQ.holds[id] + ck * 80;
@@ -753,13 +764,13 @@
     // 外星人事件：人類落後（hp > human）→ 提醒一次（外星人贏了各國掉 2–5 個征服地）
     try {
       const al = NQ.aliens;
-      if (al && al.on && Number.isFinite(al.hp) && Number.isFinite(al.human)) {
+      if (nqAlienOn() && al && Number.isFinite(al.hp) && Number.isFinite(al.human)) {
         if (al.hp > al.human && !NQ.warnedAlien) {
           NQ.warnedAlien = true;
           log('NQ 外星人領先（人類 ' + al.human + ' vs 外星人 ' + al.hp + '）→ 快打母艦');
           notify('Claim Your Country', '外星人領先，快打母艦避免掉國', 'warn');
         }
-      } else if (!al || !al.on) NQ.warnedAlien = false;
+      } else if (!nqAlienOn()) NQ.warnedAlien = false;
     } catch (e) {}
     // 活動預告（events）：war_hour 15 分前、aliens 5 分前 → 通知一次
     try {
@@ -787,7 +798,7 @@
   function nqAlienTap() {
     const m = NQ.mt;
     if (!m || !m.connected) return false;
-    if (!NQ.aliens || !NQ.aliens.on) return false;
+    if (!nqAlienOn()) return false;
     if (!m.me || m.me.canClick === false) return false;
     const now = Date.now();
     if (NQ.pending.length >= 8) return false;
@@ -851,9 +862,9 @@
       ready: NQ.ready, error: NQ.error, by: NQ.by, urls: [...NQ.urls],
       nation: NQ.nation, team: nqTeamId(), sent: NQ.sent, paid: NQ.paid,
       pending: NQ.pending.length, seq: NQ.seq, ack: NQ.ack, uncertain: NQ.uncertain,
-      rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: !!(NQ.aliens && NQ.aliens.on),
+      rests: NQ.rests.size, fronts: !!NQ.fronts, aliens: nqAlienOn(),
       restLeft: nqRestLeft(nqTeamId(), Date.now()),
       rk: NQ.mt && NQ.mt.me ? NQ.mt.me.rk : null,
     });
-    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit, nqNoteBundle, nqCheckRules };
+    window.__ccNqTest = { NQ, S, nqIdentify, nqPick, nqCanDefend, nqRestLeft, nqFrontOk, nqOnMessage, nqOnSend, nqSettle, nqDefendClick, nqStateShape, nqSnapshot, nqReadRests, nqTeamId, nqAttackable, nqAttackPick, nqAttackClick, nqEventOn, nqAllyOf, nqVotePick, nqVoteEmit, nqVoteTick, nqStep, nqAlienTap, nqTickHousekeeping, nqEmit, nqNoteBundle, nqCheckRules, nqAlienOn };
   } catch (e) {}

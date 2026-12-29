@@ -1,6 +1,6 @@
   // ── P18 外星人入侵模式 ─────────────────────────────
   function alienActive() {
-    return !!document.querySelector('.alien-ov.show') || !!document.querySelector('button.chip.event.aliens') || (document.body && document.body.classList.contains('invading')) || !!(NQ.ready && NQ.aliens && NQ.aliens.on);
+    return !!document.querySelector('.alien-ov.show') || !!document.querySelector('button.chip.event.aliens') || (document.body && document.body.classList.contains('invading')) || !!(NQ.ready && nqAlienOn());
   }
   function alienClicksLeft() {
     const m = document.querySelector('.ab-mine');
@@ -19,7 +19,7 @@
   }
   function alienStep() {
     // NQ：外星人入侵中 → 原生佇列直接打母艦（jr(9999)），不用開 overlay、不用點 DOM ship
-    if (S.nativeQueue && NQ.ready && NQ.aliens && NQ.aliens.on && nqAlienTap()) { S.alienSent++; return 'clicked'; }
+    if (S.nativeQueue && NQ.ready && nqAlienOn() && nqAlienTap()) { S.alienSent++; return 'clicked'; }
     const ov = document.querySelector('.alien-ov');
     if (!ov || !ov.classList.contains('show')) {
       const pill = document.querySelector('button.alien-pill');

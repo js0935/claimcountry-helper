@@ -408,6 +408,17 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('log 有 Frenzy 預告', (T.S.log || []).some(x => /Frenzy 約/.test(x)));
   NQ.events = []; NQ.warnedEvents = new Set();
 
+  // 30) 外星人事件結束（alienEnd / end 過期）→ nqAlienOn false（避免卡在「外星人事件中」）
+  NQ.aliens = { on: true, end: Date.now() + 600000, hp: 1, human: 2, inv: [] };
+  ok('事件中（end 未到）→ nqAlienOn true', T.nqAlienOn() === true);
+  NQ.aliens = { on: true, end: Date.now() - 60000, hp: 1, human: 2, inv: [] };
+  ok('end 已過 → nqAlienOn false', T.nqAlienOn() === false);
+  ok('end 已過 → nqAlienTap false', T.nqAlienTap() === false);
+  NQ.aliens = { on: true, end: Date.now() + 600000, hp: 1, human: 2, inv: [] };
+  T.nqOnMessage(null, '42["alienEnd",{}]');
+  ok('alienEnd 事件 → NQ.aliens.on false', NQ.aliens.on === false && T.nqAlienOn() === false);
+  NQ.aliens = { on: false, inv: [] };
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');
