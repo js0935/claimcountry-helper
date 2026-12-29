@@ -17,7 +17,7 @@
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
     bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0, warnedAlien: false,
-    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(),
+    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(), alienErr: '', warnedAlienOff: false,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -794,19 +794,26 @@
         }
       }
     } catch (e) {}
+    // 外星人入侵中但 alienMode 關閉 → log 一次（免得以為壞了）
+    try {
+      if (nqAlienOn() && !S.alienMode && !NQ.warnedAlienOff) {
+        NQ.warnedAlienOff = true;
+        log('NQ 外星人入侵中，但「外星人模式」關閉 → 不會打母艦');
+      } else if (!nqAlienOn()) NQ.warnedAlienOff = false;
+    } catch (e) {}
   }
   function nqAlienTap() {
     const m = NQ.mt;
-    if (!m || !m.connected) return false;
-    if (!nqAlienOn()) return false;
-    if (!m.me || m.me.canClick === false) return false;
+    if (!m || !m.connected) { NQ.alienErr = 'no mt'; return false; }
+    if (!nqAlienOn()) { NQ.alienErr = 'not on'; return false; }
+    if (!m.me || m.me.canClick === false) { NQ.alienErr = 'canClick false'; return false; }
     const now = Date.now();
-    if (NQ.pending.length >= 8) return false;
-    if (NQ.pending.length && now - NQ.pending[0].at > 6000) return false;
+    const full = NQ.pending.length >= 8 || (NQ.pending.length && now - NQ.pending[0].at > 6000);
     let ok = false;
     try { ok = NQ.V(9999) === true; } catch (e) { ok = false; }
-    if (!ok) return false;
-    NQ.pending.push({ id: 9999, at: now, seq: null, kind: 'alien' });
+    if (!ok) { NQ.alienErr = 'V(9999) false'; return false; }
+    if (!full) NQ.pending.push({ id: 9999, at: now, seq: null, kind: 'alien' });   // pending 滿了也照打（遊戲自己有佇列與 ack）
+    NQ.alienErr = '';
     NQ.sent++;
     S.nativeSent = (S.nativeSent || 0) + 1;
     S.sent++;

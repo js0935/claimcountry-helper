@@ -17,19 +17,24 @@
     el.dispatchEvent(new PointerEvent('pointerdown', o));
     return true;
   }
+  let alienErrLogged = false;
   function alienStep() {
     // NQ：外星人入侵中 → 原生佇列直接打母艦（jr(9999)），不用開 overlay、不用點 DOM ship
-    if (S.nativeQueue && NQ.ready && nqAlienOn() && nqAlienTap()) { S.alienSent++; return 'clicked'; }
+    if (S.nativeQueue && NQ.ready && nqAlienOn() && nqAlienTap()) { S.alienSent++; alienErrLogged = false; return 'clicked'; }
     const ov = document.querySelector('.alien-ov');
     if (!ov || !ov.classList.contains('show')) {
       const pill = document.querySelector('button.alien-pill');
       if (pill && pill.offsetParent !== null) { pill.click(); return 'open'; }
+      if (!alienErrLogged) { alienErrLogged = true; log('外星人模式：無法攻擊（' + (NQ.alienErr || '找不到外星人面板') + '）'); }
       return 'idle';
     }
     const left = alienClicksLeft();
     if (left !== null && left <= 0) return 'idle';
     const ship = ov.querySelector('button.ship');
-    if (!ship || ship.offsetParent === null) return 'idle';
+    if (!ship || ship.offsetParent === null) {
+      if (!alienErrLogged) { alienErrLogged = true; log('外星人模式：無法攻擊（找不到 button.ship）'); }
+      return 'idle';
+    }
     if (!alienTap(ship)) return 'idle';
     S.alienSent++;
     return 'clicked';
@@ -78,7 +83,7 @@
         }
       } else if (S.alienSent) {
         log('P18 外星人事件結束（共打 ' + S.alienSent + ' 次）');
-        S.alienSent = 0; alienClose();
+        S.alienSent = 0; alienErrLogged = false; alienClose();
       }
     }
     if (S.me && Date.now() - S.meAt < 60000) {

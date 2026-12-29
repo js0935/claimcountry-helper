@@ -419,6 +419,18 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('alienEnd 事件 → NQ.aliens.on false', NQ.aliens.on === false && T.nqAlienOn() === false);
   NQ.aliens = { on: false, inv: [] };
 
+  // 31) nqAlienTap：pending 滿了也照打（fire-and-forget）；canClick false → false + alienErr
+  NQ.aliens = { on: true, inv: [] };
+  mt.me.canClick = true;
+  NQ.pending = Array.from({ length: 8 }, (_, i) => ({ id: 1, at: Date.now(), seq: null }));
+  const s0 = NQ.sent;
+  ok('pending 8 筆時 nqAlienTap 仍送出', T.nqAlienTap() === true && NQ.sent === s0 + 1 && NQ.pending.length === 8);
+  NQ.pending = [];
+  mt.me.canClick = false;
+  ok('canClick false → nqAlienTap false + alienErr', T.nqAlienTap() === false && NQ.alienErr === 'canClick false');
+  mt.me.canClick = true;
+  NQ.aliens = { on: false, inv: [] };
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

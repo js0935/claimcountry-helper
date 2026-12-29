@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.52
+// @version      11.53
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -114,7 +114,7 @@
     aiSetAt: 0, aiPrev: store.get('aiPrev', null),
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
   };
-  const VERSION = '11.52';
+  const VERSION = '11.53';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -409,7 +409,7 @@
     cdUntil: 0, events: [], drifts: new Map(), resist: new Set(), votes: null,
     sock: null, voteAt: 0, warnedDrift: new Set(), season: null, warnedSeason: false, warnedMissions: false,
     bounty: null, gift: null, ruler: null, aiTarget: -1, aiTargetAt: 0, warnedAlien: false,
-    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(),
+    crewAt: 0, crewId: -1, helpAt: 0, warnedEvents: new Set(), alienErr: '', warnedAlienOff: false,
     // win30221/claimcountry v1 對 app-CZiVe9F7.js 量到的指紋（改版時只當快速路徑，失敗走結構辨識）
     enqueueHash: '3f2f3656b6933623d08cb14483bec8a55e8d7564a73b06c21166ce52df970a07',
     countHash: 'e970dc6d5c4531c7361f931e38872abde7abff517d7f12aea4779e00d8751a62',
@@ -1186,19 +1186,26 @@
         }
       }
     } catch (e) {}
+    // 外星人入侵中但 alienMode 關閉 → log 一次（免得以為壞了）
+    try {
+      if (nqAlienOn() && !S.alienMode && !NQ.warnedAlienOff) {
+        NQ.warnedAlienOff = true;
+        log('NQ 外星人入侵中，但「外星人模式」關閉 → 不會打母艦');
+      } else if (!nqAlienOn()) NQ.warnedAlienOff = false;
+    } catch (e) {}
   }
   function nqAlienTap() {
     const m = NQ.mt;
-    if (!m || !m.connected) return false;
-    if (!nqAlienOn()) return false;
-    if (!m.me || m.me.canClick === false) return false;
+    if (!m || !m.connected) { NQ.alienErr = 'no mt'; return false; }
+    if (!nqAlienOn()) { NQ.alienErr = 'not on'; return false; }
+    if (!m.me || m.me.canClick === false) { NQ.alienErr = 'canClick false'; return false; }
     const now = Date.now();
-    if (NQ.pending.length >= 8) return false;
-    if (NQ.pending.length && now - NQ.pending[0].at > 6000) return false;
+    const full = NQ.pending.length >= 8 || (NQ.pending.length && now - NQ.pending[0].at > 6000);
     let ok = false;
     try { ok = NQ.V(9999) === true; } catch (e) { ok = false; }
-    if (!ok) return false;
-    NQ.pending.push({ id: 9999, at: now, seq: null, kind: 'alien' });
+    if (!ok) { NQ.alienErr = 'V(9999) false'; return false; }
+    if (!full) NQ.pending.push({ id: 9999, at: now, seq: null, kind: 'alien' });   // pending 滿了也照打（遊戲自己有佇列與 ack）
+    NQ.alienErr = '';
     NQ.sent++;
     S.nativeSent = (S.nativeSent || 0) + 1;
     S.sent++;
@@ -2654,19 +2661,24 @@
     el.dispatchEvent(new PointerEvent('pointerdown', o));
     return true;
   }
+  let alienErrLogged = false;
   function alienStep() {
     // NQ：外星人入侵中 → 原生佇列直接打母艦（jr(9999)），不用開 overlay、不用點 DOM ship
-    if (S.nativeQueue && NQ.ready && nqAlienOn() && nqAlienTap()) { S.alienSent++; return 'clicked'; }
+    if (S.nativeQueue && NQ.ready && nqAlienOn() && nqAlienTap()) { S.alienSent++; alienErrLogged = false; return 'clicked'; }
     const ov = document.querySelector('.alien-ov');
     if (!ov || !ov.classList.contains('show')) {
       const pill = document.querySelector('button.alien-pill');
       if (pill && pill.offsetParent !== null) { pill.click(); return 'open'; }
+      if (!alienErrLogged) { alienErrLogged = true; log('外星人模式：無法攻擊（' + (NQ.alienErr || '找不到外星人面板') + '）'); }
       return 'idle';
     }
     const left = alienClicksLeft();
     if (left !== null && left <= 0) return 'idle';
     const ship = ov.querySelector('button.ship');
-    if (!ship || ship.offsetParent === null) return 'idle';
+    if (!ship || ship.offsetParent === null) {
+      if (!alienErrLogged) { alienErrLogged = true; log('外星人模式：無法攻擊（找不到 button.ship）'); }
+      return 'idle';
+    }
     if (!alienTap(ship)) return 'idle';
     S.alienSent++;
     return 'clicked';
@@ -2715,7 +2727,7 @@
         }
       } else if (S.alienSent) {
         log('P18 外星人事件結束（共打 ' + S.alienSent + ' 次）');
-        S.alienSent = 0; alienClose();
+        S.alienSent = 0; alienErrLogged = false; alienClose();
       }
     }
     if (S.me && Date.now() - S.meAt < 60000) {
