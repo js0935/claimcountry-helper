@@ -804,6 +804,17 @@
         }
       }
     } catch (e) {}
+    // 懸賞：用 state.bounty 同步 S.bounty（讓 DOM 側的懸賞顯示／優先邏輯也能用）
+    try {
+      const b = NQ.bounty;
+      if (b && Number.isInteger(b.i) && Number.isFinite(b.until) && b.until > Date.now()) {
+        if (!S.bounty || S.bounty.until !== b.until) {
+          const name = (NQ.codes && NQ.codes[b.i]) ? nqCodeName(NQ.codes[b.i]) : ('#' + b.i);
+          S.bounty = { name, until: b.until, at: Date.now() };
+          store.set('bounty', S.bounty);
+        }
+      }
+    } catch (e) {}
     // 外星人入侵中但 alienMode 關閉 → log 一次（免得以為壞了）
     try {
       if (nqAlienOn() && !S.alienMode && !NQ.warnedAlienOff) {

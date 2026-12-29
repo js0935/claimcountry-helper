@@ -443,6 +443,14 @@ const ok = (name, cond) => R.push((cond ? 'PASS ' : 'FAIL ') + name);
   ok('nqIdOfName 不存在 → -1', T.nqIdOfName('不存在國') === -1);
   NQ.codes = null;
 
+  // 34) state.bounty → S.bounty 同步（給 DOM 側懸賞邏輯用）
+  NQ.codes = ['TW', 'JP', 'US'];
+  NQ.bounty = { i: 1, until: Date.now() + 600000, min: 2000, max: 3000 };
+  T.S.bounty = null;
+  T.nqTickHousekeeping();
+  ok('S.bounty 由 NQ.bounty 同步（日本）', !!T.S.bounty && T.S.bounty.name === '日本' && T.S.bounty.until === NQ.bounty.until);
+  NQ.bounty = null; NQ.codes = null; T.S.bounty = null;
+
   // 8) 診斷 API
   const d = w.__ccNq();
   ok('__ccNq 回報欄位', d && d.nation === 'TW' && d.team === 0 && typeof d.sent === 'number');

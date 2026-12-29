@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.59
+// @version      11.60
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -115,7 +115,7 @@
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
     aiLog: store.get('aiLog', []) || [],
   };
-  const VERSION = '11.59';
+  const VERSION = '11.60';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -1194,6 +1194,17 @@
           NQ.warnedEvents.add(key);
           log('NQ ⚡ Frenzy 約 ' + nqFmtLeft(left) + ' 後開始');
           notify('Claim Your Country', '⚡ Frenzy 約 ' + nqFmtLeft(left) + ' 後開始', 'warn');
+        }
+      }
+    } catch (e) {}
+    // 懸賞：用 state.bounty 同步 S.bounty（讓 DOM 側的懸賞顯示／優先邏輯也能用）
+    try {
+      const b = NQ.bounty;
+      if (b && Number.isInteger(b.i) && Number.isFinite(b.until) && b.until > Date.now()) {
+        if (!S.bounty || S.bounty.until !== b.until) {
+          const name = (NQ.codes && NQ.codes[b.i]) ? nqCodeName(NQ.codes[b.i]) : ('#' + b.i);
+          S.bounty = { name, until: b.until, at: Date.now() };
+          store.set('bounty', S.bounty);
         }
       }
     } catch (e) {}
