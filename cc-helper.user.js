@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.27
+// @version      11.28
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -107,7 +107,7 @@
     smartSchedule: store.get('smartSchedule', false), events: store.get('events', []) || [],
     dailyStats: store.get('dailyStats', []) || [], profiles: store.get('profiles', {}) || {},
   };
-  const VERSION = '11.27';
+  const VERSION = '11.28';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -739,8 +739,16 @@
       if ((NQ.sinceUpdate.get(id) || 0) >= 8) continue;
       let gap = Math.max(1, cut * 10 - h);
       if (driftUrgent) gap += 4000 + Math.max(0, 30 * 60000 - driftLeft) / 1000;
-      // double_defense 時段：守本土計 2×
-      if (id === teamId && nqEventOn('double_defense', now)) gap += 1500;
+      if (id === teamId) {
+        if (nqEventOn('double_defense', now)) gap += 1500;
+        // 家園優勢（homeBoostMax 2×）：被更大的國家打時，守本土加權
+        const atk = m.atk ? m.atk[teamId] : -1;
+        if (atk >= 0 && atk !== teamId) {
+          let mine = 0, theirs = 0;
+          for (let i = 0; i < NQ.owners.length; i++) { if (NQ.owners[i] === teamId) mine++; else if (NQ.owners[i] === atk) theirs++; }
+          if (theirs > mine) gap += 1000;
+        }
+      }
       pool.push({ id, gap });
     }
     if (!pool.length) return -1;
@@ -759,7 +767,8 @@
   }
 
   function nqNextWait() {
-    const base = Math.max(125, 1000 / Math.max(1, S.cps), NQ.cpsRule > 0 ? 1000 / NQ.cpsRule : 0);
+    const cps = S.frenzy ? Math.min(8, S.cps + 2) : S.cps;   // Frenzy 時 cps+2（上限 8）
+    const base = Math.max(125, 1000 / Math.max(1, cps), NQ.cpsRule > 0 ? 1000 / NQ.cpsRule : 0);
     return base * (S.antiDetect ? Math.max(0.8, Math.min(1.3, 1 + gauss() * 0.12)) : (0.8 + Math.random() * 0.4));
   }
 
@@ -940,7 +949,7 @@
       const ck = m.clickers ? m.clickers[id] : 0;
       let score = 1000 - NQ.holds[id] + ck * 80;
       if (id === top) score += 300;                      // 收斂到目前領先者
-      if (noMap.get(id)) score -= 400;                   // 有人投反對票
+      if (noMap.get(owner)) score -= 400;                // 有人投反對票（votes.no 以國家為單位）
       if (owner !== id && NQ.resist && NQ.resist.has(owner)) score += 150;  // 反抗期打大國征服地 1.5×
       if (score > bestScore) { bestScore = score; best = id; }
     }
@@ -954,7 +963,7 @@
     } catch (e) { return false; }
   }
   function nqVoteTick() {
-    if (!S.nativeQueue || !S.autoVote || !NQ.ready) return false;
+    if (!S.nativeQueue || !NQ.ready) return false;   // 大國沒有投票目標就完全不能 claim → 自動投一票
     const v = NQ.votes;
     if (!v || !v.on || v.t >= 0) return false;          // 沒開投票或已有目標
     const now = Date.now();

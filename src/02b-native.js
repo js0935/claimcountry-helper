@@ -354,8 +354,16 @@
       if ((NQ.sinceUpdate.get(id) || 0) >= 8) continue;
       let gap = Math.max(1, cut * 10 - h);
       if (driftUrgent) gap += 4000 + Math.max(0, 30 * 60000 - driftLeft) / 1000;
-      // double_defense 時段：守本土計 2×
-      if (id === teamId && nqEventOn('double_defense', now)) gap += 1500;
+      if (id === teamId) {
+        if (nqEventOn('double_defense', now)) gap += 1500;
+        // 家園優勢（homeBoostMax 2×）：被更大的國家打時，守本土加權
+        const atk = m.atk ? m.atk[teamId] : -1;
+        if (atk >= 0 && atk !== teamId) {
+          let mine = 0, theirs = 0;
+          for (let i = 0; i < NQ.owners.length; i++) { if (NQ.owners[i] === teamId) mine++; else if (NQ.owners[i] === atk) theirs++; }
+          if (theirs > mine) gap += 1000;
+        }
+      }
       pool.push({ id, gap });
     }
     if (!pool.length) return -1;
@@ -374,7 +382,8 @@
   }
 
   function nqNextWait() {
-    const base = Math.max(125, 1000 / Math.max(1, S.cps), NQ.cpsRule > 0 ? 1000 / NQ.cpsRule : 0);
+    const cps = S.frenzy ? Math.min(8, S.cps + 2) : S.cps;   // Frenzy 時 cps+2（上限 8）
+    const base = Math.max(125, 1000 / Math.max(1, cps), NQ.cpsRule > 0 ? 1000 / NQ.cpsRule : 0);
     return base * (S.antiDetect ? Math.max(0.8, Math.min(1.3, 1 + gauss() * 0.12)) : (0.8 + Math.random() * 0.4));
   }
 
@@ -555,7 +564,7 @@
       const ck = m.clickers ? m.clickers[id] : 0;
       let score = 1000 - NQ.holds[id] + ck * 80;
       if (id === top) score += 300;                      // 收斂到目前領先者
-      if (noMap.get(id)) score -= 400;                   // 有人投反對票
+      if (noMap.get(owner)) score -= 400;                // 有人投反對票（votes.no 以國家為單位）
       if (owner !== id && NQ.resist && NQ.resist.has(owner)) score += 150;  // 反抗期打大國征服地 1.5×
       if (score > bestScore) { bestScore = score; best = id; }
     }
@@ -569,7 +578,7 @@
     } catch (e) { return false; }
   }
   function nqVoteTick() {
-    if (!S.nativeQueue || !S.autoVote || !NQ.ready) return false;
+    if (!S.nativeQueue || !NQ.ready) return false;   // 大國沒有投票目標就完全不能 claim → 自動投一票
     const v = NQ.votes;
     if (!v || !v.on || v.t >= 0) return false;          // 沒開投票或已有目標
     const now = Date.now();
