@@ -58,6 +58,7 @@ await build({
     directories: pkg.build.directories,
     win: pkg.build.win,
     nsis: pkg.build.nsis,
+    portable: pkg.build.portable,
   },
 });
 // AG6：清掉 electron-builder 的中間檔（*.nsis.7z）
@@ -67,5 +68,22 @@ try {
     if (/\.nsis\.7z$/.test(f)) fs.rmSync(path.join(outDir, f), { force: true });
   }
 } catch (e) {}
+
+// AG7：檢查 latest.yml 的檔案名和 dist-app 裡的實際檔名一致（GitHub 會把空白換成點，會讓自動更新 404）
+try {
+  const outDir = path.join(root, 'dist-app');
+  const ymlPath = path.join(outDir, 'latest.yml');
+  if (!dirOnly && fs.existsSync(ymlPath)) {
+    const yml = fs.readFileSync(ymlPath, 'utf8');
+    const urls = [...yml.matchAll(/^\s*-\s*url:\s*(.+)$/gm)].map(m => m[1].trim());
+    const bad = urls.filter(u => !fs.existsSync(path.join(outDir, u)) || /\s/.test(u));
+    if (bad.length) {
+      console.error('❌ latest.yml 裡的檔名對不上：' + bad.join(', '));
+      process.exitCode = 1;
+    } else {
+      console.log('✅ latest.yml 檔名一致：' + urls.join(', '));
+    }
+  }
+} catch (e) { console.error('AG7 檢查失敗', e && e.message); }
 
 console.log('\n✅ 桌面版打包完成 → ' + path.join(root, 'dist-app'));

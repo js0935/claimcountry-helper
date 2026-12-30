@@ -1,7 +1,7 @@
 {
   "name": "claimcountry-helper-app",
   "productName": "Claim Country Helper",
-  "version": "11.60.0",
+  "version": "11.61.0",
   "description": "Claim Your Country 點擊助手 — 桌面應用版（不需要瀏覽器）",
   "main": "main.js",
   "author": "js0935",
@@ -39,7 +39,8 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "artifactName": "Claim-Country-Helper-Setup-${version}.${ext}"
     },
     "publish": [
       {
@@ -47,7 +48,10 @@
         "owner": "js0935",
         "repo": "claimcountry-helper"
       }
-    ]
+    ],
+    "portable": {
+      "artifactName": "Claim-Country-Helper-${version}.${ext}"
+    }
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
