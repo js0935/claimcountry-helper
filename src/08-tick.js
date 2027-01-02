@@ -262,6 +262,34 @@
           return;
         } catch (e) {}
       }
+      // 桌面版（Electron）：頁面 CSP 擋 fetch，且沒有 GM_xmlhttpRequest → 由主程序代送（preload 的 ccApp.aiHttp）
+      if (typeof window !== 'undefined' && window.ccApp && typeof window.ccApp.aiHttp === 'function') {
+        try {
+          window.ccApp.aiHttp({ url, headers, body, timeout: 30000 }).then(r => {
+            if (!r || typeof r.status !== 'number') { reject(new Error((r && r.error) || 'aiHttp error')); return; }
+            resolve({ status: r.status, text: r.text || '', retryAfter: r.retryAfter });
+          }, reject);
+          return;
+        } catch (e) {}
+      }
+      // Chrome 擴充：MAIN world 受頁面 CSP 限制 → 透過 bridge.js（隔離世界）→ background 代送
+      if (document.documentElement && document.documentElement.hasAttribute('data-cc-bridge')) {
+        try {
+          const id = 'ai' + Date.now() + Math.random().toString(36).slice(2, 8);
+          let done = false;
+          const onMsg = ev => {
+            const d = ev.data;
+            if (!d || d.__ccAiHttpRes !== true || d.id !== id || done) return;
+            done = true; clearTimeout(to); window.removeEventListener('message', onMsg);
+            if (d.error) { reject(new Error(d.error)); return; }
+            resolve({ status: d.status, text: d.text || '', retryAfter: d.retryAfter });
+          };
+          const to = setTimeout(() => { if (done) return; done = true; window.removeEventListener('message', onMsg); reject(new Error('bridge timeout')); }, 32000);
+          window.addEventListener('message', onMsg);
+          window.postMessage({ __ccAiHttpReq: true, id, url, headers, body, timeout: 30000 }, '*');
+          return;
+        } catch (e) {}
+      }
       fetch(url, { method: 'POST', headers, body }).then(async res => {
         resolve({ status: res.status, text: await res.text(), retryAfter: res.headers.get('retry-after') });
       }, reject);

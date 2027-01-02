@@ -33,3 +33,25 @@
   setInterval(send, 2000);
   send();
 })();
+
+
+// AI 顧問：MAIN world 的助手受頁面 CSP 限制（fetch 連不出去）→ postMessage 到這裡 → background 代送
+(function () {
+  try {
+    document.documentElement.setAttribute('data-cc-bridge', '1');
+    window.addEventListener('message', function (ev) {
+      if (ev.source !== window) return;
+      const d = ev.data;
+      if (!d || d.__ccAiHttpReq !== true) return;
+      try {
+        chrome.runtime.sendMessage({ type: 'cc-ai-http', url: d.url, headers: d.headers, body: d.body, timeout: d.timeout }, function (res) {
+          try {
+            window.postMessage(Object.assign({ __ccAiHttpRes: true, id: d.id }, res && res.ok ? { status: res.status, text: res.text, retryAfter: res.retryAfter } : { error: (res && res.error) || 'bridge failed' }), '*');
+          } catch (e) {}
+        });
+      } catch (e) {
+        try { window.postMessage({ __ccAiHttpRes: true, id: d.id, error: String((e && e.message) || e) }, '*'); } catch (e2) {}
+      }
+    });
+  } catch (e) {}
+})();

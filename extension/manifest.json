@@ -2,10 +2,16 @@
   "manifest_version": 3,
   "default_locale": "zh_TW",
   "name": "__MSG_appName__",
-  "version": "11.62",
+  "version": "11.63",
   "description": "__MSG_appDesc__",
   "homepage_url": "https://claimcountry.world/",
-  "permissions": ["contextMenus", "storage"],
+  "permissions": [
+    "contextMenus",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://*/*"
+  ],
   "options_page": "options.html",
   "action": {
     "default_title": "開啟 Claim Your Country",
@@ -21,14 +27,24 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://claimcountry.world/*", "https://www.claimcountry.world/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://claimcountry.world/*",
+        "https://www.claimcountry.world/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle",
       "world": "MAIN"
     },
     {
-      "matches": ["https://claimcountry.world/*", "https://www.claimcountry.world/*"],
-      "js": ["bridge.js"],
+      "matches": [
+        "https://claimcountry.world/*",
+        "https://www.claimcountry.world/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
       "run_at": "document_idle"
     }
   ]

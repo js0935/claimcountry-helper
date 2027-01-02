@@ -766,6 +766,24 @@ app.whenReady().then(() => {
   applyPower();
   registerShortcuts();
   initAutoUpdater();
+  // AI 顧問代送（AG8）：頁面 CSP connect-src 擋掉 fetch，且頁面沒有 GM_xmlhttpRequest → 由主程序代送
+  try {
+    ipcMain.handle('cc-ai-http', async (_ev, opts) => {
+      try {
+        const url = String((opts && opts.url) || '');
+        if (!/^https?:\/\//i.test(url)) return { error: 'bad url' };
+        const ctl = new AbortController();
+        const ms = Math.min(60000, Math.max(5000, Number(opts && opts.timeout) || 30000));
+        const timer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, ms);
+        try {
+          const r = await fetch(url, { method: String((opts && opts.method) || 'POST'), headers: (opts && opts.headers) || {}, body: opts && opts.body, signal: ctl.signal });
+          const text = await r.text();
+          const ra = r.headers.get('retry-after');
+          return { status: r.status, text, retryAfter: ra || undefined };
+        } finally { clearTimeout(timer); }
+      } catch (e) { return { error: e && e.message ? e.message : String(e) }; }
+    });
+  } catch (e) {}
   // AC3：小工具視窗 IPC
   try {
     ipcMain.on('widget:show-main', () => showWin());

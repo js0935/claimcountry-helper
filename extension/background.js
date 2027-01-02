@@ -28,3 +28,27 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   chrome.action.setBadgeBackgroundColor({ color: msg.running ? '#2d6cdf' : '#3a6' });
   sendResponse && sendResponse({ ok: true });
 });
+
+
+// AI 顧問代送：頁面 MAIN world 受 CSP 限制連不出去 → 由 service worker 代送（manifest host_permissions）
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg.type !== 'cc-ai-http') return;
+  (async () => {
+    try {
+      const url = String(msg.url || '');
+      if (!/^https?:\/\//i.test(url)) throw new Error('bad url');
+      const ctl = new AbortController();
+      const ms = Math.min(60000, Math.max(5000, Number(msg.timeout) || 30000));
+      const timer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, ms);
+      try {
+        const r = await fetch(url, { method: String(msg.method || 'POST'), headers: msg.headers || {}, body: msg.body || undefined, signal: ctl.signal });
+        const text = await r.text();
+        const ra = r.headers.get('retry-after');
+        sendResponse({ ok: true, status: r.status, text, retryAfter: ra || undefined });
+      } finally { clearTimeout(timer); }
+    } catch (e) {
+      sendResponse({ ok: false, error: e && e.message ? e.message : String(e) });
+    }
+  })();
+  return true;   // async sendResponse
+});

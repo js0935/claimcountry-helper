@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.62
+// @version      11.63
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -115,7 +115,7 @@
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
     aiLog: store.get('aiLog', []) || [],
   };
-  const VERSION = '11.62';
+  const VERSION = '11.63';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -3259,6 +3259,34 @@
             onerror: () => reject(new Error('GM_xmlhttpRequest error')),
             ontimeout: () => reject(new Error('timeout')),
           });
+          return;
+        } catch (e) {}
+      }
+      // 桌面版（Electron）：頁面 CSP 擋 fetch，且沒有 GM_xmlhttpRequest → 由主程序代送（preload 的 ccApp.aiHttp）
+      if (typeof window !== 'undefined' && window.ccApp && typeof window.ccApp.aiHttp === 'function') {
+        try {
+          window.ccApp.aiHttp({ url, headers, body, timeout: 30000 }).then(r => {
+            if (!r || typeof r.status !== 'number') { reject(new Error((r && r.error) || 'aiHttp error')); return; }
+            resolve({ status: r.status, text: r.text || '', retryAfter: r.retryAfter });
+          }, reject);
+          return;
+        } catch (e) {}
+      }
+      // Chrome 擴充：MAIN world 受頁面 CSP 限制 → 透過 bridge.js（隔離世界）→ background 代送
+      if (document.documentElement && document.documentElement.hasAttribute('data-cc-bridge')) {
+        try {
+          const id = 'ai' + Date.now() + Math.random().toString(36).slice(2, 8);
+          let done = false;
+          const onMsg = ev => {
+            const d = ev.data;
+            if (!d || d.__ccAiHttpRes !== true || d.id !== id || done) return;
+            done = true; clearTimeout(to); window.removeEventListener('message', onMsg);
+            if (d.error) { reject(new Error(d.error)); return; }
+            resolve({ status: d.status, text: d.text || '', retryAfter: d.retryAfter });
+          };
+          const to = setTimeout(() => { if (done) return; done = true; window.removeEventListener('message', onMsg); reject(new Error('bridge timeout')); }, 32000);
+          window.addEventListener('message', onMsg);
+          window.postMessage({ __ccAiHttpReq: true, id, url, headers, body, timeout: 30000 }, '*');
           return;
         } catch (e) {}
       }

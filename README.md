@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `https://claimcountry.world/`（**Claim Your Country**）的**自動點擊助手**：
-**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.62**。
+**Tampermonkey userscript** ＋ **Chrome MV3 擴充** ＋ **Windows 桌面應用** 三用，目前版本 **v11.63**。
 
 > 只監看 socket `c` 封包（不偽造 `seq`/`VP`）、不做多帳號並行；所有資料只存在你的瀏覽器 `localStorage`。
 
@@ -490,6 +490,7 @@ npm run test:dom       # 只跑 jsdom 端到端測試
 | v11.0 | Z1 自動呼叫支援、Z3 手機文件、Z4 Webhook 事件過濾、Z5 成功率折線、Z6 目標切換紀錄、Z7 mock 頁 JOIN/SHARE、Z8 pageText 降頻、Z9 預設組 5 組、Z10 外星人倒數、Z11 Turnstile 提示、Z12 上限動態分配、Z13 歷史 168 小時、Z14 長按開始＝只守、Z15 popup 更多狀態 |
 | v11.1 | Z2 面板文字多語系（`I18N` 字典 + `localizeUi()`，en 全譯、ja/ko fallback） |
 | v11.2 | Y22 W10 新版提示改用 `GM_xmlhttpRequest`（`@grant`＋`@connect`），修正遊戲頁 CSP 擋 `fetch` 的 console 紅字 |
+| v11.63 | 修：AI 顧問在 Chrome 擴充／桌面版不能動作（頁面 CSP 擋 fetch、沒有 GM_xmlhttpRequest）→ 擴充走 bridge→background 代送、桌面版走主程序 IPC 代送 |
 | v11.62 | 修：Turnstile 驗證卡期間 `checkDisconnect` 不再自動重載（避免重載→重新要 token 的驗證迴圈） |
 | v11.61 | 修：桌面版自動更新 404 — electron-builder 產物名含空白（GitHub 轉成點），`latest.yml` 卻寫破折號；改用無空白 `artifactName`，build-app 新增檔名一致性檢查 |
 | v11.60 | NQ：`state.bounty` 同步到 `S.bounty`（DOM 側懸賞顯示／優先邏輯也能用） |

@@ -179,6 +179,11 @@ ok('Z7 dom-test 有 JOIN/SHARE 測試', fs.readFileSync(path.join(root, 'tests/d
 ok('Z14 長按切換只守', user.includes('longPressDefend') && user.includes('Z14 長按'));
 ok('Z2 面板文字多語系', user.includes('const I18N') && user.includes('function localizeUi') && user.includes("'Home'"));
 ok('Y22 W10 改用 GM_xmlhttpRequest（不受頁面 CSP 限制）', user.includes('@grant        GM_xmlhttpRequest') && user.includes('@connect      raw.githubusercontent.com') && user.includes('typeof GM_xmlhttpRequest') && !/fetch\('https:\/\/raw\.githubusercontent\.com/.test(user));
+ok('AG8 AI 代送（擴充）：background cc-ai-http', read('extension/background.js').includes('cc-ai-http') && read('extension/background.js').includes('retry-after'));
+ok('AG8 AI 代送（擴充）：bridge postMessage', read('extension/bridge.js').includes('__ccAiHttpReq') && read('extension/bridge.js').includes('data-cc-bridge'));
+ok('AG8 AI 代送（擴充）：manifest host_permissions', Array.isArray(manifest.host_permissions) && manifest.host_permissions.includes('https://*/*'));
+ok('AG8 AI 代送（桌面）：preload aiHttp + main ipc', read('app/preload.js').includes('aiHttp') && read('app/main.js').includes('cc-ai-http'));
+ok('AG8 AI 代送（助手）：aiPost 走 ccApp.aiHttp／data-cc-bridge', user.includes('window.ccApp.aiHttp') && user.includes('data-cc-bridge') && user.includes('__ccAiHttpReq'));
 ok('Y13 src/ 合併與 cc-helper.user.js 一致', (function () {
   const d = path.join(root, 'src');
   if (!fs.existsSync(d)) return false;
