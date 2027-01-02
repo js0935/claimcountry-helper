@@ -2,7 +2,7 @@
 // @name         Claim Your Country 點擊助手
 // @name:en      Claim Your Country Auto Clicker
 // @namespace    cc-helper
-// @version      11.61
+// @version      11.62
 // @description  自動點擊／佔領、配額與控制度顯示、自動切換目標與投票、外星人入侵模式、Frenzy 偵測、智慧防守、反偵測強化、統計與 Webhook 通知（支援多語系）。claimcountry.world 自動點擊器／claim helper。
 // @description:en  Auto clicker / claim helper for claimcountry.world (Claim Your Country): quota & hold display, auto target switch & vote, alien invasion mode, Frenzy detection, smart defend, anti-detection, stats & webhook notifications.
 // @author       js0935
@@ -115,7 +115,7 @@
     aiManage: store.get('aiManage', true), aiChanges: store.get('aiChanges', []) || [],
     aiLog: store.get('aiLog', []) || [],
   };
-  const VERSION = '11.61';
+  const VERSION = '11.62';
   try { T.title = T.title.replace(/v\d+(\.\d+)?$/, 'v' + VERSION); } catch (e) {}
 
   // ── P6 背景計時：Worker 計時器（背景分頁不被 1s 節流）──────────
@@ -2661,6 +2661,8 @@
   // ── N2 斷線偵測 → 自動重載 ──────────────────────────
   function checkDisconnect() {
     if (!S.running) return;
+    // 驗證卡（Turnstile）期間不要重載：重載會重新要 token，可能造成「一直出現驗證」的迴圈
+    if (turnstile()) return;
     if (S.wsClosed) { log('N2 WebSocket 已斷 → 重載'); setTimeout(() => location.reload(), 1200); return; }
     if (S.me && Date.now() - S.meAt > 90000) { log('N2 me 事件超時 → 重載'); setTimeout(() => location.reload(), 1200); }
   }

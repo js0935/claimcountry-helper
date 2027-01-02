@@ -396,6 +396,8 @@
   // ── N2 斷線偵測 → 自動重載 ──────────────────────────
   function checkDisconnect() {
     if (!S.running) return;
+    // 驗證卡（Turnstile）期間不要重載：重載會重新要 token，可能造成「一直出現驗證」的迴圈
+    if (turnstile()) return;
     if (S.wsClosed) { log('N2 WebSocket 已斷 → 重載'); setTimeout(() => location.reload(), 1200); return; }
     if (S.me && Date.now() - S.meAt > 90000) { log('N2 me 事件超時 → 重載'); setTimeout(() => location.reload(), 1200); }
   }

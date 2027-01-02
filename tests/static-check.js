@@ -171,6 +171,7 @@ ok('Z6 目標切換紀錄', user.includes('switchLog'));
 ok('Z9 預設組擴充', user.includes("'只守'") && user.includes("'Frenzy 衝刺'"));
 ok('Z10 外星人倒數', user.includes('外星人模式 · 剩餘'));
 ok('Z11 Turnstile 提示', user.includes('tsWarned') && user.includes("ui.style.borderColor = '#ff7b72'"));
+ok('Z11b Turnstile 期間不重載（防驗證迴圈）', /function checkDisconnect\(\) \{\s*if \(!S\.running\) return;\s*\/\/[^\n]*\n\s*if \(turnstile\(\)\) return;/.test(user));
 ok('Z12 上限動態分配', user.includes('Z12：上限動態分配'));
 ok('Z13 歷史 168 小時', user.includes('while (hist.length > 168)'));
 ok('Z8 pageText 降頻＋DOM 變動失效', (user.includes('now - cachedAt > 2000') || user.includes('now - cachedAt > 3000')) && user.includes('cachedAt = 0'));
